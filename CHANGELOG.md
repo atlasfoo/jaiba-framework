@@ -1,5 +1,20 @@
 # CHANGELOG
 
+## v4.0.0 (2026-12-02)
+
+### BREAKING CHANGE
+
+- jaiba-configure no longer writes standalone per-agent silos (adds python3 requirement and removes static assets/agents/opencode/ fork); existing setups migrate losslessly via harvest-legacy.
+
+### Feat
+
+- migrate jaiba-configure to global ~/.jaiba/ SSOT and multi-agent orchestration
+
+### Fix
+
+- **ssot**: isolate disabled agents host, enforce symlink containment, and complete PR #23 doc notes
+- fixed PR observations and workage with orchestrators on conduct
+
 ## v3.6.0 (2026-11-23)
 
 ### Feat
