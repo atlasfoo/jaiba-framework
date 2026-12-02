@@ -77,7 +77,11 @@ Per ADR-017, `researcher.md` must always be installed with **no `model:` field**
    `jaiba-configure.yaml`), run `python3 scripts/jaiba_ssot.py harvest-legacy`
    first (and `--write` after explicit consent) to consolidate them into
    `~/.jaiba/`.
-2. **SSOT projection (`jaiba_ssot.py project`):** Project the canonical
+2. **Model & effort mappings (`~/.jaiba/mappings.yaml`):** Record consented
+   model and effort pins for `github-copilot` under `hosts.github-copilot` in
+   `~/.jaiba/mappings.yaml` (keeping `researcher` unpinned per ADR-017) and
+   validate with `python3 scripts/jaiba_ssot.py validate-mapping`.
+3. **SSOT projection (`jaiba_ssot.py project`):** Project the canonical
    behavioral contract (`~/.jaiba/contract/jaiba-contract.md`) and base
    subagent templates (`~/.jaiba/agents/base/*.md`, seeded from
    `skills/jaiba-configure/assets/agents/*.md`) into
@@ -85,11 +89,11 @@ Per ADR-017, `researcher.md` must always be installed with **no `model:` field**
    `~/.github/copilot/agents/<role>.md` via `python3 scripts/jaiba_ssot.py project`
    (previewing with `--dry-run` or preserving existing files with `--backup` as
    needed).
-3. **Instruction linkage:** Keep `global-instruction-file: "pointer"` in
+4. **Instruction linkage:** Keep `global-instruction-file: "pointer"` in
    `~/.jaiba/config.yaml`, or link `~/.github/copilot/jaiba-contract.md` via a
    pointer reference in the user's global instruction file after obtaining
    consent.
-4. **Shared skills (Option A):** Install and discover shared global skills in
+5. **Shared skills (Option A):** Install and discover shared global skills in
    `~/.agents/skills/` (`skills-dir: "~/.agents/skills"` in
    `~/.jaiba/config.yaml`), or manage global packages with `npx skills` (`-g`),
    with `~/.github/copilot/skills/` as an optional host-specific fallback.

@@ -136,7 +136,11 @@ Per ADR-017, `researcher.md` must always be installed with **no `model:` field**
    `jaiba-configure.yaml`), run `python3 scripts/jaiba_ssot.py harvest-legacy`
    first (and `--write` after explicit consent) to consolidate them into
    `~/.jaiba/`.
-2. **SSOT projection (`jaiba_ssot.py project`):** Project the canonical
+2. **Model & effort mappings (`~/.jaiba/mappings.yaml`):** Record consented
+   model and effort pins for `opencode` under `hosts.opencode` in
+   `~/.jaiba/mappings.yaml` (keeping `researcher` unpinned per ADR-017) and
+   validate with `python3 scripts/jaiba_ssot.py validate-mapping`.
+3. **SSOT projection (`jaiba_ssot.py project`):** Project the canonical
    behavioral contract (`~/.jaiba/contract/jaiba-contract.md`) to
    `~/.config/opencode/jaiba-contract.md` and project OpenCode-native subagents
    from canonical base templates (`~/.jaiba/agents/base/*.md`, seeded from
@@ -144,11 +148,11 @@ Per ADR-017, `researcher.md` must always be installed with **no `model:` field**
    `~/.config/opencode/agents/<role>.md` via `python3 scripts/jaiba_ssot.py project`
    (previewing with `--dry-run` or preserving existing files with `--backup` as
    needed).
-3. **Global instructions linkage:** Matching `global-instruction-file: "AGENTS.md"`,
+4. **Global instructions linkage:** Matching `global-instruction-file: "AGENTS.md"`,
    show the developer the exact line to append to
    `~/.config/opencode/AGENTS.md` and obtain consent:
    `Follow the JAIBA Behavioral Contract in ~/.config/opencode/jaiba-contract.md.`
-4. **Shared skills (Option A):** Install and discover shared global skills in
+5. **Shared skills (Option A):** Install and discover shared global skills in
    `~/.agents/skills/` (`skills-dir: "~/.agents/skills"` in
    `~/.jaiba/config.yaml`), or manage global packages with `npx skills` (`-g`),
    with `~/.config/opencode/skills/` as an optional host-specific fallback.

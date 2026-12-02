@@ -259,8 +259,11 @@ projection, with no repo marker:
   diff -q --strip-trailing-cr ~/.jaiba/contract/jaiba-contract.md <this-skill>/assets/jaiba-contract.md
   ```
 
-  - Missing → **Broken** (sessions risk running ruleless); route to
-    `jaiba-configure` (step 2 installs or refreshes `~/.jaiba/`).
+  - Missing → **Broken** (sessions risk running ruleless), unless
+    `~/.jaiba/config.yaml` is absent and legacy per-agent JAIBA files are
+    present (see **Pre-SSOT legacy fallback** below, classified
+    **`⚠️ Degraded`**); route to `jaiba-configure` (step 2 installs or
+    refreshes `~/.jaiba/`).
   - Different → **Degraded**: the machine SSOT runs older (or hand-edited)
     rules than the framework ships. Report *that* it drifted (quote the
     version marker in the file's first line if present); the fix is
@@ -292,8 +295,9 @@ projection, with no repo marker:
     present) against `<this-skill>/assets/jaiba-contract.md` to surface any
     contract drift, list every detected legacy file grouped **per host**, and
     route the developer to `/jaiba-configure` (`jaiba-configure:migrate` via
-    `harvest-legacy`) to consolidate existing per-host setups into the
-    `~/.jaiba/` SSOT. `doctor` remains strictly read-only and self-contained:
+    `harvest-legacy`) to migrate models, effort settings, `native-plan-client`,
+    and memory adapters losslessly into the `~/.jaiba/` SSOT. `doctor` remains
+    strictly read-only and self-contained:
     never mutate host or SSOT files yourself, and never invoke
     `../jaiba-configure/scripts/jaiba_ssot.py` or any sibling skill script path.
 - **Legacy monolith.** A repo `AGENTS.md` that still contains the full

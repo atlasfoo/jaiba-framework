@@ -87,19 +87,23 @@ control**.
    `~/.gemini/config/` (such as `jaiba-configure.yaml`), run
    `python3 scripts/jaiba_ssot.py harvest-legacy` first (and `--write` after
    explicit consent) to consolidate them into `~/.jaiba/`.
-2. **SSOT projection (`jaiba_ssot.py project`):** Project the canonical
+2. **Model & effort mappings (`~/.jaiba/mappings.yaml`):** Record consented
+   model and effort pins for `antigravity` under `hosts.antigravity` in
+   `~/.jaiba/mappings.yaml` (keeping `researcher` unpinned per ADR-017) and
+   validate with `python3 scripts/jaiba_ssot.py validate-mapping`.
+3. **SSOT projection (`jaiba_ssot.py project`):** Project the canonical
    behavioral contract (`~/.jaiba/contract/jaiba-contract.md`) and base
    subagent templates (`~/.jaiba/agents/base/*.md`, seeded from
    `skills/jaiba-configure/assets/agents/*.md`) into
    `~/.gemini/config/jaiba-contract.md` and `~/.gemini/config/agents/<role>.md`
    via `python3 scripts/jaiba_ssot.py project` (previewing with `--dry-run` or
    preserving existing files with `--backup` as needed).
-3. **Global instruction linkage:** Keep `global-instruction-file: "pointer"` in
+4. **Global instruction linkage:** Keep `global-instruction-file: "pointer"` in
    `~/.jaiba/config.yaml`, or if linking via a vendor instructions file (e.g.,
    `~/.gemini/config/GEMINI.md`), show the exact one-line reference to
    `~/.gemini/config/jaiba-contract.md` and obtain explicit user consent before
    appending.
-4. **Shared skills (Option A):** Install and discover shared global skills in
+5. **Shared skills (Option A):** Install and discover shared global skills in
    `~/.agents/skills/` (`skills-dir: "~/.agents/skills"` in
    `~/.jaiba/config.yaml`), or manage global packages with `npx skills` using
    `-g` (`npx skills list -g`).
