@@ -90,13 +90,25 @@ apply to `researcher`.
 
 ## Installation Recommendations
 
-1. **Contract installation:** Copy `assets/jaiba-contract.md` to
-   `~/.claude/jaiba-contract.md`.
-2. **Global instructions linkage:** If `~/.claude/CLAUDE.md` exists or is to be
-   updated, show the developer the exact one-line reference being appended:
+1. **SSOT registration & legacy harvest:** Register `claude-code` as enabled in
+   `~/.jaiba/config.yaml` (`enabled: true`, `config-root: "~/.claude"`,
+   `global-instruction-file: "CLAUDE.md"`). If pre-SSOT files exist under
+   `~/.claude/` (such as `jaiba-configure.yaml`), run
+   `python3 scripts/jaiba_ssot.py harvest-legacy` first (and `--write` after
+   explicit consent) to consolidate them into `~/.jaiba/`.
+2. **SSOT projection (`jaiba_ssot.py project`):** Project the canonical
+   behavioral contract (`~/.jaiba/contract/jaiba-contract.md`) and base
+   subagent templates (`~/.jaiba/agents/base/*.md`, seeded from
+   `skills/jaiba-configure/assets/agents/*.md`) into
+   `~/.claude/jaiba-contract.md` and `~/.claude/agents/<role>.md` via
+   `python3 scripts/jaiba_ssot.py project` (previewing with `--dry-run` or
+   preserving existing files with `--backup` as needed).
+3. **Global instructions linkage:** If `~/.claude/CLAUDE.md` exists or is to be
+   updated (matching `global-instruction-file: "CLAUDE.md"`), show the
+   developer the exact one-line reference being appended:
    `Follow the JAIBA Behavioral Contract in ~/.claude/jaiba-contract.md.`
    Obtain explicit consent before writing. Never append silently.
-3. **Subagent battery:** Copy agent templates from
-   `skills/jaiba-configure/assets/agents/*.md` into `~/.claude/agents/`.
-4. **Skills installation:** Install global skills into `~/.claude/skills/` or
-   manage them via `npx skills list -g`.
+4. **Shared skills (Option A):** Install shared global skills in
+   `~/.agents/skills/` (`skills-dir: "~/.agents/skills"` in
+   `~/.jaiba/config.yaml`) or manage global packages via `npx skills list -g`
+   (`-g`), keeping host-specific `~/.claude/skills/` optional.

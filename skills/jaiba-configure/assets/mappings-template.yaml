@@ -1,5 +1,6 @@
 # JAIBA Global SSOT Model & Effort Mappings Template (~/.jaiba/mappings.yaml)
-# Defines model tiers, role overrides, tier affinity, and cross-agent bridges.
+# Defines per-host model & effort pins (hosts.<id>.{tiers, roles}) only.
+# Orchestration routing (phases, tiers, roles, driver, adapter) lives in ~/.jaiba/conduct.yaml.
 # Managed and validated by jaiba_ssot.py.
 
 schema_version: 1
@@ -59,22 +60,3 @@ schema_version: 1
 #         model: "flash"
 #         provenance: "user"
 hosts: {}
-
-# Pattern 1: Tier affinity for multi-agent environments (N > 1)
-# Directs task execution to preferred hosts per tier in tasks.md when multiple agents are active.
-# Example:
-# tier-affinity:
-#   high: claude-code
-#   medium: opencode
-#   low: antigravity
-tier-affinity: {}
-
-# Pattern 3: Cross-agent dispatch bridge via CLI or ACP
-# Enables orchestrator to dispatch executor subagents to secondary host agents.
-# Example:
-# cross-agent-bridge:
-#   bridge: cli
-#   host: claude-code
-#   command: "claude"
-#   timeout: 300
-cross-agent-bridge: {}

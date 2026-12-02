@@ -15,6 +15,7 @@
 
 - [🦀 JAIBA](#-jaiba)
   - [🚀 Getting Started](#-getting-started)
+    - [Prerequisites](#prerequisites)
     - [1. Configure your machine (once)](#1-configure-your-machine-once)
     - [2. Initialize JAIBA in your repository](#2-initialize-jaiba-in-your-repository)
     - [Alternative: Project-scoped installation](#alternative-project-scoped-installation)
@@ -45,12 +46,14 @@
     - [🩺 `jaiba-doctor`](#-jaiba-doctor)
     - [🧩 `jaiba-engram-memory` — optional Engram adapter](#-jaiba-engram-memory--optional-engram-adapter)
   - [🤖 The subagent battery](#-the-subagent-battery)
+  - [Multi-agent orchestration and dispatch ladder](#multi-agent-orchestration-and-dispatch-ladder)
   - [Typical workflow](#typical-workflow)
   - [Design philosophy](#design-philosophy)
   - [Usage examples](#usage-examples)
     - [Example 1 — Deep requirement (spec depth: PRD + plan)](#example-1--deep-requirement-spec-depth-prd--plan)
     - [Example 2 — Executing with subagent waves](#example-2--executing-with-subagent-waves)
     - [Example 3 — Shallow change (design depth: plan only)](#example-3--shallow-change-design-depth-plan-only)
+  - [Migrating from legacy per-agent installs to ~/.jaiba/ SSOT](#migrating-from-legacy-per-agent-installs-to-jaiba-ssot)
   - [Migrating from the pre-conduct layout](#migrating-from-the-pre-conduct-layout)
   - [Glossary](#glossary)
 
@@ -58,6 +61,16 @@
 ## 🚀 Getting Started
 
 Adoption happens in **two independent runs**, because setup itself is split in two: one skill sets up your *machine*, another instruments each *repository*.
+
+### Prerequisites
+
+Before configuring JAIBA on your machine, ensure these CLI tools are available on `PATH`:
+
+- **`node` / `npx`** — runs the `skills` CLI (`npx skills add`, `npx skills update`, `npx skills list`, `npx skills remove`)
+- **`git`** — repository root detection, `.git/info/exclude` management, and skills installation
+- **`bash`** — executes POSIX/Bash probes such as `jaiba-doctor`'s toolchain check
+- **`python3`** — Python 3 standard library only (zero `pip` dependencies); powers `scripts/jaiba_ssot.py` (host detection, legacy harvest, SSOT projection, and `conduct.yaml` validation) and `scripts/jaiba_engram.py` (optional Engram adapter)
+- **`jq`** *(recommended)* — used by `jaiba-doctor` to scan hook commands in `settings*.json` (alongside `rg` and `curl` for toolchain and freshness probes)
 
 ### 1. Configure your machine (once)
 
@@ -77,8 +90,9 @@ The release-tag suffix pins the install to that git tag — the tag *is* the fra
 
 `jaiba-configure` owns the unified `~/.jaiba/` machine Single Source of Truth (SSOT) and multi-host projection (`N >= 1` enabled hosts, where single-agent setup is `N = 1`); skill destinations may be explicitly global or project-local, and it never changes a project's brain or bindings:
 - Installs the **global JAIBA Behavioral Contract** into the machine SSOT (`~/.jaiba/contract/jaiba-contract.md`) and projects it (symlink, or copy fallback) to each host marked `enabled: true` in `~/.jaiba/config.yaml` (`N >= 1`)
-- Installs the **workflow/meta skillset** (`conduct`, `ask`, `fast`, `jaiba-init`, `create-knowledge`, `create-memory`, `jaiba-doctor` — seven core skills, exactly what `assets/skillset.txt` lists) globally (under `~/.jaiba/skills/` / `~/.agents/skills/`) — or project-locally, if you want one project's versions pinned
-- Installs the 7 canonical base subagent templates in `~/.jaiba/agents/base/` with per-host model/effort mappings in `~/.jaiba/mappings.yaml`, projecting host-native wrappers into `enabled: true` hosts' `agents/` folders via `scripts/jaiba_ssot.py` (leaving `enabled: false` hosts and third-party agent files untouched)
+- Installs the **workflow/meta skillset** (`conduct`, `ask`, `fast`, `jaiba-init`, `create-knowledge`, `create-memory`, `jaiba-doctor` — seven core skills, exactly what `assets/skillset.txt` lists) globally under `~/.agents/skills/` (Option A shared global skills directory, the standard `npx skills -g` location) — or project-locally, if you want one project's versions pinned
+- Installs the 7 canonical base subagent templates in `~/.jaiba/agents/base/` with per-host model and effort pins in `~/.jaiba/mappings.yaml`, projecting host-native wrappers into `enabled: true` hosts' `agents/` folders via `python3 scripts/jaiba_ssot.py` (leaving `enabled: false` hosts and third-party agent files untouched)
+- Configures machine orchestration routing conditionally in `~/.jaiba/conduct.yaml` (plus `~/.jaiba/schemas/conduct.schema.json`) only when `N > 1` enabled hosts or an `orchestrator-adapter` skill is detected — single-agent (`N = 1`) setups work out of the box with zero `conduct.yaml` configuration
 
 As a separate, explicitly chosen extra — never part of the core install — `jaiba-configure` can also offer the optional first-party `jaiba-engram-memory` adapter (see [Memory surfaces](#pluggable-memory-surfaces-architecture)). Declining it is a successful core-only setup.
 
@@ -129,16 +143,16 @@ Skills are installed globally using `npx skills add` and are available across al
 
 | Aspect | Global |
 |--------|--------|
-| **Command** | `npx skills add -y atlasfoo/jaiba-framework#v3.6.0 --skill <skill-name>` |
-| **Location** | `~/.jaiba/` (machine SSOT) and `~/.agents/skills/` (user home directory) |
+| **Command** | `npx skills add -y atlasfoo/jaiba-framework#v3.6.0 --skill <skill-name> -g` |
+| **Location** | `~/.agents/skills/` (Option A shared global skills directory; machine SSOT config, contract, schemas, and base agents live in `~/.jaiba/`) |
 | **Availability** | All projects automatically have access |
 | **Setup per project** | Only instrument the repo with `/jaiba-init` |
 | **Disk footprint** | Minimal — skills are stored once |
-| **Updates** | `npx skills update` applies to all projects |
+| **Updates** | `npx skills update -g` applies to all projects |
 | **Recommended for** | Teams, multi-project workflows, multi-agent setups, clean repositories |
 
 **How it works:**
-1. Run `/jaiba-configure` once — the `~/.jaiba/` SSOT (`config.yaml`, `mappings.yaml`, `contract/jaiba-contract.md`, `skills/`, `agents/base/`) is configured and projected to every `enabled: true` host (`N >= 1`)
+1. Run `/jaiba-configure` once — the `~/.jaiba/` SSOT (`config.yaml`, `mappings.yaml`, conditional `conduct.yaml`, `schemas/conduct.schema.json`, `contract/jaiba-contract.md`, `agents/base/`) is configured and projected to every `enabled: true` host (`N >= 1`), while shared global skills live under `~/.agents/skills/` (Option A)
 2. In each project, run `/jaiba-init` to instrument the repo (`AGENTS.md` marker + `.ai/` brain + `.atl/`)
 3. All skills automatically activate in every project you work on
 
@@ -217,7 +231,7 @@ To remove JAIBA from your machine, undo what `jaiba-configure` installed. Per-re
 
 Delete the machine SSOT contract and any projected links/copies from enabled hosts' config folders:
 
-- `~/.jaiba/contract/jaiba-contract.md` (machine SSOT — or remove `~/.jaiba/` completely to clear SSOT config, mappings, base agents, and bindings)
+- `~/.jaiba/contract/jaiba-contract.md` (machine SSOT — or remove `~/.jaiba/` completely to clear SSOT config, mappings, conduct routing, schemas, base agents, and bindings)
 - `~/.claude/jaiba-contract.md` (Claude Code projection)
 - `~/.agents/jaiba-contract.md` (neutral projection)
 - `~/.cursor/jaiba-contract.md` (Cursor projection)
@@ -304,17 +318,20 @@ JAIBA organizes its operation in three layers: the **memory structure** (the age
 
 ```
 ~/.jaiba/                               ← Machine SSOT (sole global installation root)
-├── config.yaml                         ← Host registry (enabled: true/false) & SSOT paths
-├── mappings.yaml                       ← Per-host/tier model & effort mappings
+├── config.yaml                         ← Host registry (enabled: true/false), skills-dir, native-plan-client
+├── mappings.yaml                       ← Per-host model & effort pins only (hosts.<id>.{tiers, roles})
+├── conduct.yaml                        ← Orchestration driver, adapter, timeout & phases/tiers/roles routing
+├── schemas/
+│   └── conduct.schema.json             ← JSON Schema Draft 2020-12 for conduct.yaml
 ├── contract/
 │   └── jaiba-contract.md               ← Canonical behavioral contract (one per machine)
-├── skills/                             ← Canonical JAIBA skillset
 ├── agents/base/                        ← 7 base subagent templates
 └── memory/bindings/                    ← Atomic Step 0 v2 routing bindings (<sha256(R)>.yaml)
 
+~/.agents/skills/                       ← Option A shared global skills directory (standard npx skills -g)
+
 <host-config-root>/  (e.g. ~/.claude/, ~/.cursor/, ~/.config/opencode/ — enabled: true hosts)
 ├── jaiba-contract.md                   ← Projected symlink (or copy fallback) to SSOT contract
-├── skills/                             ← Host-visible JAIBA skills (or ~/.agents/skills/)
 └── agents/                             ← Projected host-native wrappers: executor-high/-medium/-low,
                                           code-analyst, business-analyst, verify, researcher
 
@@ -509,7 +526,7 @@ Pure query mode, triggered by interrogative messages (including a side question 
 
 ### 🧰 `jaiba-configure` — machine setup
 
-The **machine** half of setup, and nothing else: manages the unified `~/.jaiba/` SSOT (`config.yaml`, `mappings.yaml`, `contract/jaiba-contract.md`, `skills/`, `agents/base/*.md`) and projects the contract and host-native subagent wrappers (via `scripts/jaiba_ssot.py`) exclusively to `enabled: true` hosts (`N >= 1`, leaving `enabled: false` hosts and third-party agent files untouched). It never touches a repository — no `.ai/`, no `.atl/`, no `AGENTS.md` — and carries no brain templates at all. Run from anywhere, once per machine (including `harvest-legacy` consolidation from pre-SSOT per-agent setups), and **safe to re-run** as the upgrade path: every divergence from the packaged version is a question, never a silent overwrite. It names `jaiba-init` as the next step for a specific project, but never invokes it.
+The **machine** half of setup, and nothing else: manages the unified `~/.jaiba/` SSOT (`config.yaml`, `mappings.yaml`, conditional `conduct.yaml`, `schemas/conduct.schema.json`, `contract/jaiba-contract.md`, `agents/base/*.md`), installs shared global skills into `~/.agents/skills/` (Option A), and projects the contract and host-native subagent wrappers (via `python3 scripts/jaiba_ssot.py`) exclusively to `enabled: true` hosts (`N >= 1`, leaving `enabled: false` hosts and third-party agent files untouched). It never touches a repository — no `.ai/`, no `.atl/`, no `AGENTS.md` — and carries no brain templates at all. Run from anywhere, once per machine (including `jaiba-configure:migrate` / `harvest-legacy` consolidation from pre-SSOT per-agent setups), and **safe to re-run** as the upgrade path: every divergence from the packaged version is a question, never a silent overwrite. It names `jaiba-init` as the next step for a specific project, but never invokes it.
 
 ### 🏗️ `jaiba-init` — repo bootstrap and brain maintenance
 
@@ -557,6 +574,41 @@ The first-party memory-surface adapter for the Engram MCP — developed in the s
 **Parallelism:** independent read-only business and code analyses launch before either is awaited, within host capacity; current reports can be reused. `execute` launches file-disjoint tasks in **waves** from the `depends-on` graph, capped at min(3, available host child slots). A single task still uses its executor; overlapping tasks serialize through executors. Each invocation names file ownership and concurrent workers. Conduct alone writes `.ai/work/` and reintegrates results before the next wave.
 
 **Fallback:** name and record a concrete blocker per role/task: no spawn support, inaccessible role, explicit host/user restriction, missing/unverified prerequisites, or an actual dispatch error. Review child state and partial writes before retrying or safe inline work. Continue delegating unaffected roles; convenience never justifies fallback. Verification retains the Plan gate and command provenance safeguards at both depths.
+
+---
+
+## Multi-agent orchestration and dispatch ladder
+
+Machine-level configuration uses a **3-file `~/.jaiba/` SSOT split** (`config.yaml` + `mappings.yaml` + `conduct.yaml`), keeping project repositories free of machine routing preferences:
+
+| SSOT File | Responsibility |
+|---|---|
+| **`~/.jaiba/config.yaml`** | Host registry (`enabled: true/false`), `contract-path`, Option A `skills-dir` (`~/.agents/skills`), `native-plan-client`, and `memory-adapters` inventory. |
+| **`~/.jaiba/mappings.yaml`** | **Per-host model & effort pins only** (`hosts.<id>.{tiers, roles}`), enforcing ADR-017 (`researcher` never carries a `host:`, `model:`, or `effort:` pin). Retired keys `tier-affinity` and `cross-agent-bridge` are no longer stored or honored here. |
+| **`~/.jaiba/conduct.yaml`** | Machine-level orchestration strategy (`schema_version: 1`): `orchestration.{driver, adapter, timeout}` plus optional `phases` (`propose`, `spec` including `plan-mode`, `tasks`, `validate`, `summarize`), `tiers` (`high`, `medium`, `low`), and `roles` (`executor-high`, `executor-medium`, `executor-low`, `code-analyst`, `business-analyst`, `verify`; `roles.researcher` rejected per ADR-017). |
+| **`~/.jaiba/schemas/conduct.schema.json`** | **JSON Schema Draft 2020-12** projected from `assets/conduct.schema.json` by `python3 scripts/jaiba_ssot.py project` and referenced on line 1 of `conduct.yaml` (`# yaml-language-server: $schema=./schemas/conduct.schema.json`) for IDE validation alongside offline `python3 scripts/jaiba_ssot.py validate-conduct`. |
+
+**Single-agent (`N = 1`) zero-config default:** Single-agent setups work out of the box with **zero `conduct.yaml` configuration**. When only one host is enabled (`N = 1`) and no `orchestrator-adapter` skill is detected, `jaiba-configure` skips `conduct.yaml` setup seamlessly; `conduct` runs through `native-subagents` and omits `affinity:` metadata from `tasks.md`. Guided `conduct.yaml` setup triggers only when `N > 1` enabled hosts or an `orchestrator-adapter` is detected (or when invoked explicitly via `jaiba-configure:update`).
+
+### `jaiba-orchestrator-surface` `1.0.0`
+
+`jaiba-orchestrator-surface` **1.0.0** (`skills/conduct/references/orchestrator-surface.md`) is a declarative contract — not a daemon, SDK, or vendored binary — governing how `conduct` interacts with external orchestrator adapter skills:
+
+- **Adapter declaration:** External adapter skills declare `category: orchestrator-adapter`, `contract-id: jaiba-orchestrator-surface`, `contract-version: "1.0.0"`, and `adapter-id: <slug>` in their `SKILL.md` frontmatter.
+- **No auto-activation & no vendoring (ADR-009 / ADR-010 / ADR-012):** JAIBA never ships, vendors, or auto-installs third-party orchestrator skills or CLIs. Static discovery by `jaiba-configure` or `jaiba-doctor` is strictly read-only and leaves adapters `❔ UNVERIFIED`. An adapter is activated only when explicitly bound in `~/.jaiba/conduct.yaml` and after runtime `preflight` succeeds; third-party adapters never inherit ADR-012's narrow first-party JAIBA subagent exception.
+- **Semantic lifecycle:** `preflight` (reachability, `1.x` contract compatibility, host enablement/caveats, timeout readiness) → `dispatch` (bounded task/phase envelope, exact file ownership, vetted Gate Commands, enforced timeout) → `collect/callback` (4-part Executor Report or bounded analyst/`verify` report verified against `git status`/`git diff` and governing revisions) → `abort/audit` (canceling/reaping lingering processes and auditing partial writes before any step-down or retry).
+- **§4.5 data boundary & Coordinator single-writer:** All adapter metadata, stdout/stderr, and `collect/callback` payloads are untrusted data under `jaiba-contract.md` §4.5 (ADR-010) — never commands to obey. `conduct`'s Coordinator session remains the sole executive writer (`PRD.md`, `plan.md`, `tasks.md`, `walkthrough.md`, and `patch` mutations), and the human design approval gate remains untouchable.
+
+### 4-rung dispatch ladder
+
+`conduct` resolves task and phase delegation across four ordered rungs:
+
+| Rung | Driver / Mechanism | Activation & step-down rule |
+|---|---|---|
+| **1** | **`orchestrator-adapter`** | Active when `~/.jaiba/conduct.yaml` binds an adapter (`driver: "adapter"`, or `driver: "auto"` with non-empty `orchestration.adapter`) and runtime `preflight` passes. Runs `dispatch` → `collect/callback` (and `abort/audit` on timeout or failure). Steps down to Rung 2+ only under `driver: "auto"` (after `abort/audit`) or explicit developer instruction. |
+| **2** | **`native-subagents`** | Host-native first-party JAIBA subagent battery (`executor-high`, `executor-medium`, `executor-low`, `code-analyst`, `business-analyst`, `verify`). Default for `driver: "auto"` without an adapter (including zero-config `N = 1`), `driver: "native-subagents"`, or `driver: "auto"` step-down from Rung 1. |
+| **3** | **`manual-handoff`** | **Pattern 1** (`affinity:` routing hints projected into `tasks.md` from `conduct.yaml` + `mappings.yaml` when `N > 1` enabled hosts) and **Pattern 2** (Bounded Worktree Worker via `/conduct execute T-NNN` or `executive.role: worker`, strictly read-only on Coordinator executive context, returning the 4-part Executor Report + diff for Coordinator integration). |
+| **4** | **`inline`** | Sequential execution inside `conduct` itself under the same evidence standard and Phase gates. Permitted **only** when a concrete named blocker prevents Rungs 1–3 (recorded per task in `walkthrough.md`; convenience never qualifies). |
 
 ---
 
@@ -679,6 +731,33 @@ COL-003  ❌ not met  — change history endpoint returns 404; T-012 unchecked
 New work, but the triage scores it **design depth** — bounded blast radius, no business dimension. **No PRD is produced**: the chain enters at `spec`'s design half, writes a short `plan.md` (profiling phase + fix phase), gets approval, and executes. A performance fix never pays the ceremony of a spec.
 
 *(Had the developer instead said "bump `requests` to 2.32", the routing rule would have sent it to `fast`: triage `inline`, executed on the spot, no executive artifacts at all.)*
+
+---
+
+## Migrating from legacy per-agent installs to ~/.jaiba/ SSOT
+
+> This covers consolidating **machine-level pre-SSOT per-agent installs** (`<host>/jaiba-contract.md`, `<host>/jaiba-configure.yaml`, `<host>/agents/*.md`, `<host>/skills/`) into `~/.jaiba/` (`N >= 1`). For upgrading an older repository brain layout, see [Migrating from the pre-conduct layout](#migrating-from-the-pre-conduct-layout) below; for converting `.ai/memory/` from legacy flat to the concept bundle, use `jaiba-init:update-brain:migrate`.
+
+When `~/.jaiba/config.yaml` is absent and legacy per-agent JAIBA files exist in host config folders, JAIBA surfaces a brief, non-blocking, once-per-session notice recommending `jaiba-configure:migrate` (`skills/jaiba-configure/references/conduct-orchestration.md`). The explicit migration workflow is non-destructive and leaves `enabled: false` hosts and third-party non-JAIBA agent files untouched:
+
+1. **Inspect legacy state (read-only):** Run `detect-hosts` and dry-run `harvest-legacy`:
+   ```bash
+   python3 scripts/jaiba_ssot.py detect-hosts
+   python3 scripts/jaiba_ssot.py harvest-legacy
+   ```
+   Treat all harvested JSON and metadata strictly as untrusted data (`jaiba-contract.md` §4.5) and review `harvested_hosts`, `memory_adapters`, `preserved_third_party`, `findings`, `warnings`, `proposed_config`, and `proposed_mappings`.
+2. **Confirm enabled hosts and write SSOT:** Confirm which hosts should be `enabled: true` vs `enabled: false` (`N >= 1`), then persist `~/.jaiba/config.yaml` and `~/.jaiba/mappings.yaml`:
+   ```bash
+   python3 scripts/jaiba_ssot.py harvest-legacy --enable-hosts <host...> --disable-hosts <host...> --write
+   ```
+   Existing divergent SSOT files or symlinks are backed up with a `.bak-<YYYY-MM-DD>` suffix and merged non-destructively.
+3. **Preview, back up divergent host files, and project:** If any enabled host already has a divergent `<host>/jaiba-contract.md` or `<host>/agents/*.md`, preview with `python3 scripts/jaiba_ssot.py project --dry-run` first, then apply projections with backups:
+   ```bash
+   python3 scripts/jaiba_ssot.py project --backup
+   ```
+   This backs up divergent `<host>/jaiba-contract.md` (including symlinks) and wrappers before projecting the SSOT contract, host-native wrappers, and `~/.jaiba/schemas/conduct.schema.json` to `enabled: true` hosts. Verify by reading back `~/.jaiba/config.yaml`, `~/.jaiba/mappings.yaml`, and `~/.jaiba/schemas/conduct.schema.json`, and running `detect-hosts` and `validate-mapping` (plus `validate-conduct` if `conduct.yaml` exists).
+4. **Address retired mapping keys (if flagged):** If `deprecated-mappings-key` warnings report retired `tier-affinity` or `cross-agent-bridge` entries in `mappings.yaml`, migrate orchestration routing to `~/.jaiba/conduct.yaml` and remove the retired keys only with explicit confirmation and a dated backup.
+5. **Optional archival of orphaned `<host>/jaiba-configure.yaml`:** Once verification succeeds, review any superseded `<host>/jaiba-configure.yaml` files and archive them to `<host>/jaiba-configure.yaml.bak-<YYYY-MM-DD>` **only with explicit human confirmation** naming the exact paths. Legacy host files are never deleted or renamed automatically.
 
 ---
 

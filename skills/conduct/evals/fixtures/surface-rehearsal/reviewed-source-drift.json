@@ -3,7 +3,7 @@
   "purpose": "reviewed source drift for immutable Phase4 T-021 historical rehearsal recordings",
   "source_hash_algorithm": "SHA-256 of canonical compact JSON encoding of decoded UTF-8 source text (surface_rehearsal.digest); no source normalization",
   "recording_policy": "Recorded journals and index are immutable; replay validates historical protocol evidence, not current-source execution. No recapture or fresh model run is claimed.",
-  "review_scope": "The Phase4 T-021 recordings predate T-023 and T-024. Reviewed post-recording source paths cover ADR-014 (jaiba-memory-surface 1.1.0), ADR-015/ADR-016/ADR-017 (native-plan-client, lane routing, researcher model policy), ADR-019/PR-22 (3-level memory notices, local routing-sync, 1.1.0 archive receipts), and ADE Phases 2-3 (T-006 atomic v2 bindings, T-008 Pattern 1 affinity/SSOT config, T-009 Pattern 2 Worktree Worker Link, T-010 Pattern 3 cross-agent bridge). T-033 is not the provenance of any listed change.",
+  "review_scope": "The Phase4 T-021 recordings predate T-023 and T-024. Reviewed post-recording source paths cover ADR-014 (jaiba-memory-surface 1.1.0), ADR-015/ADR-016/ADR-017 (native-plan-client, lane routing, researcher model policy), ADR-019/PR-22 (3-level memory notices, local routing-sync, 1.1.0 archive receipts), ADE Phases 2-3 (T-006 atomic v2 bindings, T-008 Pattern 1 affinity/SSOT config, T-009 Pattern 2 Worktree Worker Link), and ssot-conduct-orchestration-and-pr23-fixes (retired cross-agent-bridge/tier-affinity, ~/.jaiba/conduct.yaml with roles > tiers and phases.spec.plan-mode, jaiba-orchestrator-surface 1.0.0, 4-rung dispatch ladder, and Option A .agents/skills/ + researcher projection notes). T-033 is not the provenance of any listed change.",
   "changed_sources": {
     "skills/create-memory/references/resolution.md": {
       "recorded_source_sha256": "2875ae3fa180b27058ae47485199b0fa53950d37b2a142bfad03d7df15922c2e",
@@ -25,27 +25,27 @@
     },
     "skills/conduct/SKILL.md": {
       "recorded_source_sha256": "7f461749b3ec9bbdf06033c9d16fab24a23200c54ebb2a913fbbc5ef81f4fe22",
-      "current_source_sha256": "ce6e7b6b938be67fa1d34eee77a31d156fee7691662e3411a8e7edbdb8989561",
+      "current_source_sha256": "91e6c74f454de2b14cc7f17a08afd91c742e7d16a8580acb779e76a7202f6b88",
       "classification": "known post-recording T-009 source change",
-      "reason": "T-009: added 1.1.0 consumer discovery, native-plan-client/3-level memory notices, and Pattern 2 /conduct execute T-NNN + Worktree Worker Link routing."
+      "reason": "T-009: added 1.1.0 consumer discovery, native-plan-client/3-level memory notices, Pattern 2 /conduct execute T-NNN + Worktree Worker Link routing, and ssot-conduct-orchestration-and-pr23-fixes 4-rung dispatch ladder (`orchestrator-adapter`, `native-subagents`, `manual-handoff`, `inline`), `~/.jaiba/conduct.yaml` (`roles > tiers`, `phases.spec.plan-mode`), and `jaiba-orchestrator-surface` 1.0.0 delegation governance."
     },
     "skills/conduct/references/execute-mode.md": {
       "recorded_source_sha256": "0a0c2428b7bbe10a3e46c7ecbb356ffb029f0d78ea6ec566128c2bfde29aa7a2",
-      "current_source_sha256": "43fc42b710c9b3a9625d220efa2947ab492ba324965bcda228487b147f30da03",
+      "current_source_sha256": "8a36737d639a59d125571ef980ddd93f1788a713d1340de083dd06c870ed1f83",
       "classification": "known post-recording T-010 source change",
-      "reason": "T-010: combines 1.1.0 patch recovery, T-009 Pattern 2 Bounded Worker Flow & Coordinator Integration, and Pattern 3 cross-agent bridge wave/fallback hooks."
+      "reason": "T-010: combines 1.1.0 patch recovery, T-009 Pattern 2 Bounded Worker Flow & Coordinator Integration, and ssot-conduct-orchestration-and-pr23-fixes 4-rung dispatch ladder (`orchestrator-adapter` preflight/dispatch/collect/callback/abort/audit, `native-subagents`, `manual-handoff`, `inline`) replacing legacy Pattern 3 bridge hooks."
     },
     "skills/conduct/references/spec-mode.md": {
       "recorded_source_sha256": "36c00cf108dab0bcae2711e538040788ab193f8419267d6b5eb88892d6ce50a4",
-      "current_source_sha256": "f48c0f07ec8fd415e64a82b8f42f0d71e8937d9f68735b63318a30d5006b35c6",
+      "current_source_sha256": "610a89d2896352fab6f6f5c5c20ebab08776dc5cae38097f960ed941e0b64cae",
       "classification": "known post-recording ADR-015 source change",
-      "reason": "ADR-015: integrated 1.1.0 O(delta) patch/render drafting, native-plan-client conversion, and ADR-018 local-evidence ticket linking."
+      "reason": "ADR-015: integrated 1.1.0 O(delta) patch/render drafting, ADR-018 local-evidence ticket linking, and ssot-conduct-orchestration-and-pr23-fixes `plan-mode` precedence (`~/.jaiba/conduct.yaml` `phases.spec.plan-mode` > `~/.jaiba/config.yaml` `native-plan-client`) and `phases.spec` `jaiba-orchestrator-surface` routing."
     },
     "skills/conduct/references/subagents.md": {
       "recorded_source_sha256": "2762d55ce7ab1c233e012d56442d79bd596093ef84e6f9e445f08712d22b7cdd",
-      "current_source_sha256": "a7d7d4ce4587cc3476414639f520c1b86aee796799f2599debe5841ec870aa06",
+      "current_source_sha256": "29d3f0e3632d46ae40888323540ad8a0b0792514ff1a79a4acbb00d9506e29f1",
       "classification": "known post-recording T-010 source change",
-      "reason": "T-010: added 1.1.0 memory scope/role access rules and Pattern 3 optional cross-agent CLI/ACP bridge verification, §4.5 boundary, and 3-step audit/fallback."
+      "reason": "T-010: added 1.1.0 memory scope/role access rules and ssot-conduct-orchestration-and-pr23-fixes retirement of `cross-agent-bridge`/`tier-affinity` in favor of `jaiba-orchestrator-surface` 1.0.0, `~/.jaiba/conduct.yaml` (`roles > tiers`, ADR-017 unpinned `researcher`), and the 4-rung dispatch ladder with `abort/audit`."
     },
     "skills/conduct/references/summarize-mode.md": {
       "recorded_source_sha256": "327deca81a3b1b0128049ee101517b42e9de92b6b2170b8665884606ec65da48",
@@ -55,9 +55,9 @@
     },
     "skills/conduct/references/tasks-mode.md": {
       "recorded_source_sha256": "d6b4e9697974968853a6534421f332048ff3bfdda95ad187581da1ab6b9b2fb7",
-      "current_source_sha256": "ef525eca21199282ac103abbb915d1cd87a4e04ef11e9b375df5f06d867fdadf",
+      "current_source_sha256": "e64311b940ba17a00f54fa87623af80d3a3ed8d89458b494de97f807982c1d34",
       "classification": "known post-recording T-008 source change",
-      "reason": "T-008: added 1.1.0 patch/render preconditions and Pattern 1 optional affinity:<host[/model]> projection from ~/.jaiba/config.yaml and ~/.jaiba/mappings.yaml."
+      "reason": "T-008: added 1.1.0 patch/render preconditions and Pattern 1 / Rung 3 `manual-handoff` optional `affinity:<host[/model]>` projection updated by ssot-conduct-orchestration-and-pr23-fixes to resolve `~/.jaiba/conduct.yaml` (`roles > tiers`) + `~/.jaiba/mappings.yaml` and omit cleanly when `N = 1`."
     },
     "skills/conduct/references/triage.md": {
       "recorded_source_sha256": "88edcba52c690804b4d5c542c8b25f5f45c23910b28ce2b1b45902a9381420e9",
@@ -73,9 +73,9 @@
     },
     "skills/conduct/assets/tasks-template.md": {
       "recorded_source_sha256": "080dbb499fd599732e8547ed85c208daad8791aad05f2c210e51724663889439",
-      "current_source_sha256": "a67644c143410f1389560d2366f27860cf15c37dfdc96c571d909a43ecf11a0d",
+      "current_source_sha256": "239c0555d1e8e9d1a47c070c2b70f33c5b7b3b37875408bc1e352146cd44c0fb",
       "classification": "known post-recording T-008 source change",
-      "reason": "T-008: documented optional Pattern 1 affinity:<host[/model]> task metadata line when N > 1 enabled hosts configure tier-affinity."
+      "reason": "T-008: documented optional Pattern 1 / Rung 3 `affinity:<host[/model]>` task metadata line updated by ssot-conduct-orchestration-and-pr23-fixes for `N > 1` enabled hosts using `~/.jaiba/conduct.yaml` (`roles > tiers`) + `~/.jaiba/mappings.yaml`."
     },
     "skills/conduct/scripts/archive.sh": {
       "recorded_source_sha256": "b8252ffa0a101c5535f9996228e113ccc1abf83b412f1a529a35b755d3af8c97",
@@ -85,15 +85,15 @@
     },
     "skills/ask/SKILL.md": {
       "recorded_source_sha256": "5f881d2e0707ba00488ca98b6d6e6f2dc97b2623d089864a931adf9c3ed13fa8",
-      "current_source_sha256": "4d3f15af382a49ed5aff5426151b679deb15487034a2a040b525e551670653b6",
+      "current_source_sha256": "0296efae22cddd15449829a3a51b74512bca02d197279bddff4e02789a23b751",
       "classification": "known post-recording T-006 source change",
-      "reason": "T-006: aligns ask lane with 1.1.0 Step 0, ADR-016 side-question routing, ADR-019 local routing-sync exception, and atomic temp+rename v2 binding auto-generation."
+      "reason": "T-006: aligns ask lane with 1.1.0 Step 0, ADR-016 side-question routing, ADR-019 local routing-sync exception, atomic temp+rename v2 binding auto-generation, and ssot-conduct-orchestration-and-pr23-fixes Option A `.agents/skills/` + `~/.jaiba/agents/base/researcher.md` projection notes."
     },
     "skills/ask/references/handoff.md": {
       "recorded_source_sha256": "d6c2669896d94bea3d2bc6335614e9f68f2804f61e7d01c5c6784a692307f21c",
-      "current_source_sha256": "ed7d1702751b0ea7e0f48c4ea4bb5abc323f2d3b2fdc8748a00f2f8c6f66fa94",
+      "current_source_sha256": "f54c0eeb66ffe5c5c95be1e60137e94203c5a2b19d7d9524cfa7ec8e3c8b60a5",
       "classification": "known post-recording ADR-017 source change",
-      "reason": "ADR-017: documents read-only researcher dispatch without model: pin and 1.1.0 render bounds."
+      "reason": "ADR-017: documents read-only researcher dispatch without `model:` pin, 1.1.0 render bounds, and ssot-conduct-orchestration-and-pr23-fixes `~/.jaiba/agents/base/researcher.md` + host projection note."
     },
     "skills/ask/references/orientation.md": {
       "recorded_source_sha256": "a14d558ae6bc2c89a18fc4d814320068b447392e58cbebc9c9d16538626e8d60",

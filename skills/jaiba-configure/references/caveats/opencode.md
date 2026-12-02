@@ -129,13 +129,26 @@ Per ADR-017, `researcher.md` must always be installed with **no `model:` field**
 
 ## Installation Recommendations
 
-1. **Native templates:** Project OpenCode-native subagents from canonical base
-   templates (`~/.jaiba/agents/base/*.md` / `skills/jaiba-configure/assets/agents/*.md`)
-   into `~/.config/opencode/agents/` via `jaiba_ssot.py`.
-2. **Contract installation:** Copy `assets/jaiba-contract.md` to
-   `~/.config/opencode/jaiba-contract.md`.
-3. **Global instructions linkage:** Show the developer the exact line to append
-   to `~/.config/opencode/AGENTS.md` and obtain consent:
+1. **SSOT registration & legacy harvest:** Register `opencode` as enabled in
+   `~/.jaiba/config.yaml` (`enabled: true`,
+   `config-root: "~/.config/opencode"`, `global-instruction-file: "AGENTS.md"`).
+   If pre-SSOT files exist under `~/.config/opencode/` (such as
+   `jaiba-configure.yaml`), run `python3 scripts/jaiba_ssot.py harvest-legacy`
+   first (and `--write` after explicit consent) to consolidate them into
+   `~/.jaiba/`.
+2. **SSOT projection (`jaiba_ssot.py project`):** Project the canonical
+   behavioral contract (`~/.jaiba/contract/jaiba-contract.md`) to
+   `~/.config/opencode/jaiba-contract.md` and project OpenCode-native subagents
+   from canonical base templates (`~/.jaiba/agents/base/*.md`, seeded from
+   `skills/jaiba-configure/assets/agents/*.md`) into
+   `~/.config/opencode/agents/<role>.md` via `python3 scripts/jaiba_ssot.py project`
+   (previewing with `--dry-run` or preserving existing files with `--backup` as
+   needed).
+3. **Global instructions linkage:** Matching `global-instruction-file: "AGENTS.md"`,
+   show the developer the exact line to append to
+   `~/.config/opencode/AGENTS.md` and obtain consent:
    `Follow the JAIBA Behavioral Contract in ~/.config/opencode/jaiba-contract.md.`
-4. **Skills discovery:** OpenCode discovers skills installed in
-   `~/.config/opencode/skills/` or host-visible directories.
+4. **Shared skills (Option A):** Install and discover shared global skills in
+   `~/.agents/skills/` (`skills-dir: "~/.agents/skills"` in
+   `~/.jaiba/config.yaml`), or manage global packages with `npx skills` (`-g`),
+   with `~/.config/opencode/skills/` as an optional host-specific fallback.

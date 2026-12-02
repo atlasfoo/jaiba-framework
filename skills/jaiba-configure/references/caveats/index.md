@@ -22,7 +22,7 @@ hosts:
 This directory contains the modular per-agent caveats catalog for JAIBA host
 configuration (`jaiba-configure`). Each host specification defines the host's
 configuration root, global instructions file, subagent frontmatter syntax, model
-catalog and probing rules, effort control syntax, and installation
+catalog and probing rules, effort control syntax, and SSOT projection
 recommendations.
 
 ## Host Taxonomy & Summary Matrix
@@ -37,18 +37,39 @@ recommendations.
 | `windsurf` | Windsurf | `~/.windsurf/` | Pointer-based | Standard (`name`, `description`, `requires`) | CLI first / ACP fallback | None (unset, ADR-017) |
 | `github-copilot` | GitHub Copilot | `~/.github/copilot/` | Pointer-based | Standard (`name`, `description`, `requires`) | CLI first / ACP fallback | None (unset, ADR-017) |
 
+## Machine SSOT & Host Projection (`~/.jaiba/`)
+
+JAIBA stores canonical machine configuration under `~/.jaiba/` (`config.yaml`,
+`mappings.yaml`, `contract/jaiba-contract.md`, `agents/base/*.md`, and optional
+`conduct.yaml`). Rather than installing standalone per-host copies,
+`jaiba_ssot.py project` projects files only into host config folders with
+`enabled: true` in `~/.jaiba/config.yaml`:
+
+- **Projected behavioral contract:** `<host-config-root>/jaiba-contract.md`
+- **Projected subagent battery:** `<host-config-root>/agents/<role>.md`
+- **Shared skills directory (Option A):** `~/.agents/skills/` (`skills-dir` in
+  `~/.jaiba/config.yaml`)
+- **Legacy migration:** Pre-SSOT per-host configs (such as
+  `<host-config-root>/jaiba-configure.yaml`) are consolidated into `~/.jaiba/`
+  via `jaiba_ssot.py harvest-legacy`.
+
 ## Fallback Neutral Root: `~/.agents/`
 
 When `jaiba-configure` cannot determine the host agent by introspecting the
 running environment, or when the environment resolves to more than one plausible
-vendor, it falls back to the vendor-neutral default root:
+vendor, it falls back to the vendor-neutral `agents` host entry:
 
-- **Global config root:** `~/.agents/`
-- **Subagent battery path:** `~/.agents/agents/`
-- **Behavioral contract path:** `~/.agents/jaiba-contract.md`
-- **Configuration metadata:** `~/.agents/jaiba-configure.yaml`
-- **Global instruction file:** Pointer-based via `~/.agents/jaiba-contract.md` or
-  `~/.jaiba/contract/jaiba-contract.md`
+- **Global config root (`config-root`):** `~/.agents/`
+- **Subagent battery path:** `~/.agents/agents/<role>.md` (projected from
+  `~/.jaiba/agents/base/` via `jaiba_ssot.py project` when `hosts.agents.enabled: true`)
+- **Behavioral contract path:** `~/.agents/jaiba-contract.md` (projected from
+  `~/.jaiba/contract/jaiba-contract.md` via `jaiba_ssot.py project`)
+- **Shared skills directory (Option A):** `~/.agents/skills/` (`skills-dir` in
+  `~/.jaiba/config.yaml`)
+- **Configuration metadata:** `~/.jaiba/config.yaml` (machine SSOT; legacy
+  `~/.agents/jaiba-configure.yaml` is `harvest-legacy` migration input only)
+- **Global instruction file:** `pointer` (via `~/.agents/jaiba-contract.md` or
+  `~/.jaiba/contract/jaiba-contract.md`)
 - **Subagent frontmatter flavor:** Standard generic battery (`name`,
   `description`, `requires`), omitting `model:` to inherit the parent model
 - **Effort syntax:** Unset (no effort control)

@@ -66,12 +66,24 @@ Per ADR-017, `researcher.md` must always be installed with **no `model:` field**
 
 ## Installation Recommendations
 
-1. **Battery installation:** Copy standard agent templates from
-   `skills/jaiba-configure/assets/agents/*.md` into `~/.gemini/agents/`.
-2. **Contract installation:** Copy `assets/jaiba-contract.md` to
-   `~/.gemini/jaiba-contract.md`.
-3. **Global instructions linkage:** Show the developer the exact reference line
-   being added to `~/.gemini/GEMINI.md` and obtain consent before writing:
+1. **SSOT registration & legacy harvest:** Register `gemini-cli` as enabled in
+   `~/.jaiba/config.yaml` (`enabled: true`, `config-root: "~/.gemini"`,
+   `global-instruction-file: "GEMINI.md"`). If pre-SSOT files exist under
+   `~/.gemini/` (such as `jaiba-configure.yaml`), run
+   `python3 scripts/jaiba_ssot.py harvest-legacy` first (and `--write` after
+   explicit consent) to consolidate them into `~/.jaiba/`.
+2. **SSOT projection (`jaiba_ssot.py project`):** Project the canonical
+   behavioral contract (`~/.jaiba/contract/jaiba-contract.md`) and base
+   subagent templates (`~/.jaiba/agents/base/*.md`, seeded from
+   `skills/jaiba-configure/assets/agents/*.md`) into
+   `~/.gemini/jaiba-contract.md` and `~/.gemini/agents/<role>.md` via
+   `python3 scripts/jaiba_ssot.py project` (previewing with `--dry-run` or
+   preserving existing files with `--backup` as needed).
+3. **Global instructions linkage:** Matching `global-instruction-file: "GEMINI.md"`,
+   show the developer the exact reference line being added to
+   `~/.gemini/GEMINI.md` and obtain consent before writing:
    `Follow the JAIBA Behavioral Contract in ~/.gemini/jaiba-contract.md.`
-4. **Skills discovery:** Gemini CLI discovers skills in `~/.gemini/skills/` or
-   via global skill paths.
+4. **Shared skills (Option A):** Install and discover shared global skills in
+   `~/.agents/skills/` (`skills-dir: "~/.agents/skills"` in
+   `~/.jaiba/config.yaml`), or manage global packages with `npx skills` (`-g`),
+   with `~/.gemini/skills/` as an optional host-specific fallback.

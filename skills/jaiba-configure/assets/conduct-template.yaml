@@ -1,0 +1,95 @@
+# yaml-language-server: $schema=./schemas/conduct.schema.json
+# JAIBA Global SSOT Orchestration & Routing Template (~/.jaiba/conduct.yaml)
+# Defines orchestration driver, phase routing, tier defaults, and role overrides.
+# Managed and validated by jaiba_ssot.py.
+
+schema_version: 1
+
+orchestration:
+  # Orchestration dispatch driver
+  # Allowed values: auto | adapter | native-subagents | manual-handoff
+  # - "auto": auto-detect the best available dispatch mechanism
+  # - "adapter": dispatch through the configured cross-agent adapter
+  # - "native-subagents": use the active host's native subagent mechanism
+  # - "manual-handoff": emit handoff instructions for manual execution
+  driver: "auto"
+
+  # Adapter command or identifier used when driver is "adapter"
+  adapter: ""
+
+  # Dispatch timeout in seconds (integer >= 1)
+  timeout: 300
+
+# Optional per-phase routing overrides
+# Each phase allows: host, model, effort.
+# Only 'spec' additionally allows: plan-mode ("native" | "jaiba" | "auto").
+# Effort controls are only valid on hosts where documented by host caveats.
+# phases:
+#   propose:
+#     host: "claude-code"
+#     model: "claude-3-7-sonnet-20250219"
+#     effort: "medium"
+#   spec:
+#     host: "claude-code"
+#     model: "claude-3-7-sonnet-20250219"
+#     effort: "high"
+#     plan-mode: "auto"   # Allowed values: native | jaiba | auto
+#   tasks:
+#     host: "claude-code"
+#     model: "claude-3-7-sonnet-20250219"
+#     effort: "medium"
+#   validate:
+#     host: "claude-code"
+#     model: "claude-3-7-sonnet-20250219"
+#     effort: "high"
+#   summarize:
+#     host: "claude-code"
+#     model: "claude-3-5-haiku-20241022"
+#     effort: "low"
+
+# Optional execution tier routing defaults
+# Each tier allows: host, model, effort.
+# tiers:
+#   high:
+#     host: "claude-code"
+#     model: "claude-3-7-sonnet-20250219"
+#     effort: "high"
+#   medium:
+#     host: "claude-code"
+#     model: "claude-3-7-sonnet-20250219"
+#     effort: "medium"
+#   low:
+#     host: "claude-code"
+#     model: "claude-3-5-haiku-20241022"
+#     effort: "low"
+
+# Optional per-role routing overrides
+# Allowed keys: executor-high, executor-medium, executor-low, code-analyst, business-analyst, verify.
+# Each role allows: host, model, effort.
+# ADR-017: 'researcher' MUST NEVER carry a model, effort, or host pin anywhere
+# (neither in conduct.yaml, mappings.yaml, nor projected subagent frontmatter).
+# roles:
+#   executor-high:
+#     host: "claude-code"
+#     model: "claude-3-7-sonnet-20250219"
+#     effort: "high"
+#   executor-medium:
+#     host: "claude-code"
+#     model: "claude-3-7-sonnet-20250219"
+#     effort: "medium"
+#   executor-low:
+#     host: "claude-code"
+#     model: "claude-3-5-haiku-20241022"
+#     effort: "low"
+#   code-analyst:
+#     host: "claude-code"
+#     model: "claude-3-7-sonnet-20250219"
+#     effort: "medium"
+#   business-analyst:
+#     host: "claude-code"
+#     model: "claude-3-7-sonnet-20250219"
+#     effort: "medium"
+#   verify:
+#     host: "claude-code"
+#     model: "claude-3-7-sonnet-20250219"
+#     effort: "high"

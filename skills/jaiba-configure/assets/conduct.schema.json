@@ -1,0 +1,162 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://jaiba.dev/schemas/conduct.schema.json",
+  "title": "JAIBA Orchestration & Routing Configuration (conduct.yaml)",
+  "description": "Schema for ~/.jaiba/conduct.yaml defining orchestration driver, phase routing, tier defaults, and role overrides.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "orchestration"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "integer",
+      "const": 1,
+      "description": "Configuration schema version (must be 1)."
+    },
+    "orchestration": {
+      "type": "object",
+      "description": "Orchestration dispatch driver and runtime settings.",
+      "additionalProperties": false,
+      "required": [
+        "driver"
+      ],
+      "properties": {
+        "driver": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "adapter",
+            "native-subagents",
+            "manual-handoff"
+          ],
+          "description": "Orchestration dispatch driver."
+        },
+        "adapter": {
+          "type": "string",
+          "description": "Adapter command or identifier when driver is 'adapter'."
+        },
+        "timeout": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Dispatch timeout in seconds."
+        }
+      }
+    },
+    "phases": {
+      "type": "object",
+      "description": "Optional per-phase routing overrides.",
+      "additionalProperties": false,
+      "properties": {
+        "propose": {
+          "$ref": "#/$defs/routingTarget"
+        },
+        "spec": {
+          "type": "object",
+          "description": "Routing override and plan-mode preference for the spec phase.",
+          "additionalProperties": false,
+          "properties": {
+            "host": {
+              "type": "string",
+              "description": "Target host identifier."
+            },
+            "model": {
+              "type": "string",
+              "description": "Exact model identifier."
+            },
+            "effort": {
+              "type": "string",
+              "description": "Effort control value supported by the target host."
+            },
+            "plan-mode": {
+              "type": "string",
+              "enum": [
+                "native",
+                "jaiba",
+                "auto"
+              ],
+              "description": "Plan mode preference for the spec phase."
+            }
+          }
+        },
+        "tasks": {
+          "$ref": "#/$defs/routingTarget"
+        },
+        "validate": {
+          "$ref": "#/$defs/routingTarget"
+        },
+        "summarize": {
+          "$ref": "#/$defs/routingTarget"
+        }
+      }
+    },
+    "tiers": {
+      "type": "object",
+      "description": "Optional execution tier routing defaults.",
+      "additionalProperties": false,
+      "properties": {
+        "high": {
+          "$ref": "#/$defs/routingTarget"
+        },
+        "medium": {
+          "$ref": "#/$defs/routingTarget"
+        },
+        "low": {
+          "$ref": "#/$defs/routingTarget"
+        }
+      }
+    },
+    "roles": {
+      "type": "object",
+      "description": "Optional per-role routing overrides. Per ADR-017, 'researcher' MUST NEVER carry a pin.",
+      "additionalProperties": false,
+      "not": {
+        "required": [
+          "researcher"
+        ]
+      },
+      "properties": {
+        "executor-high": {
+          "$ref": "#/$defs/routingTarget"
+        },
+        "executor-medium": {
+          "$ref": "#/$defs/routingTarget"
+        },
+        "executor-low": {
+          "$ref": "#/$defs/routingTarget"
+        },
+        "code-analyst": {
+          "$ref": "#/$defs/routingTarget"
+        },
+        "business-analyst": {
+          "$ref": "#/$defs/routingTarget"
+        },
+        "verify": {
+          "$ref": "#/$defs/routingTarget"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "routingTarget": {
+      "type": "object",
+      "description": "Target host, model, and effort routing pin.",
+      "additionalProperties": false,
+      "properties": {
+        "host": {
+          "type": "string",
+          "description": "Target host identifier."
+        },
+        "model": {
+          "type": "string",
+          "description": "Exact model identifier."
+        },
+        "effort": {
+          "type": "string",
+          "description": "Effort control value supported by the target host."
+        }
+      }
+    }
+  }
+}

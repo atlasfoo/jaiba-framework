@@ -58,19 +58,24 @@ not "work on the collaborator model". Each task carries:
   criterion in the PRD schema must be covered by at least one task —
   an uncovered criterion is undeliverable by construction; surface it
   and fix the decomposition before asking for anything else.
-- **`affinity`** *(optional, Pattern 1)* — `<host>` or `<host>/<model>`,
+- **`affinity`** *(optional, Pattern 1 / Rung 3 `manual-handoff`)* — `<host>` or `<host>/<model>`,
   projected onto the task metadata line (`load: <tier> · depends-on: [...] · covers: [...] · affinity: <host>` or `<host>/<model>`)
   only when `~/.jaiba/config.yaml` has multiple hosts marked
-  `enabled: true` (`N > 1`) and `~/.jaiba/mappings.yaml` configures
-  `tier-affinity.<load>` for that task's `load` tier (with `<host>`
-  enabled). If the target host also pins a concrete model in
-  `~/.jaiba/mappings.yaml` under `hosts.<host>.roles.executor-<load>.model`
-  (precedence) or `hosts.<host>.tiers.<load>.model` (excluding
-  `"inherit"` or unset), format as `<host>/<model>`; otherwise format as
-  `<host>`. When `N = 1` (single enabled host), `~/.jaiba/config.yaml`
-  or `~/.jaiba/mappings.yaml` is absent/unreadable, or `tier-affinity` /
-  host affinity for that tier is unconfigured, **omit** the `affinity:`
-  token cleanly without blocking task decomposition.
+  `enabled: true` (`N > 1`) and `~/.jaiba/conduct.yaml` configures
+  multi-host routing for that task's `load` tier (`roles.executor-<load>`
+  overriding `tiers.<load>`, i.e., `roles > tiers`, with `<host>` enabled
+  in `~/.jaiba/config.yaml`). Resolve the optional `/<model>` suffix from
+  `~/.jaiba/conduct.yaml` (`roles.executor-<load>.model` >
+  `tiers.<load>.model`) or, when unset there, from verified model pins in
+  `~/.jaiba/mappings.yaml` (`hosts.<host>.roles.executor-<load>.model` >
+  `hosts.<host>.tiers.<load>.model`, excluding `"inherit"` or unset). Format
+  as `<host>/<model>` when a concrete model is resolved; otherwise format
+  as `<host>`. Preserve ADR-017: `researcher` never receives a `host:`,
+  `model:`, or `effort:` pin anywhere. When `N = 1` (single enabled
+  host), `~/.jaiba/conduct.yaml` or `~/.jaiba/config.yaml` is
+  absent/unreadable, or no multi-host tier/role routing is configured for
+  that task, **omit** the `affinity:` token cleanly without blocking task
+  decomposition.
 
 ## Phases: multisession checkpoints
 
@@ -83,9 +88,11 @@ chronology. Each phase:
 - Is the unit of human review and the unit of session recovery:
   the selected executive context is durable and multisession, so a fresh session
   resumes from the first phase with unchecked tasks.
-- Supports **Pattern 1 phase-boundary handoff** across enabled hosts:
-  because `v2` bindings in `~/.jaiba/memory/bindings/<sha256(R)>.yaml`
-  and `~/.jaiba/config.yaml` are shared across all enabled hosts on the
+- Supports **Pattern 1 phase-boundary handoff** (Rung 3 `manual-handoff`
+  under `references/orchestrator-surface.md`) across enabled hosts:
+  because `v2` bindings in `~/.jaiba/memory/bindings/<sha256(R)>.yaml`,
+  `~/.jaiba/config.yaml`, `~/.jaiba/conduct.yaml`, and
+  `~/.jaiba/mappings.yaml` are shared across all enabled hosts on the
   machine, any enabled host agent can resume the next phase or wave
   using the `affinity:` hints in `tasks.md` without re-configuring
   JAIBA or migrating constitutive/executive memory.
@@ -111,20 +118,29 @@ chronology. Each phase:
    still define "done".
 4. **Wire the graph.** Assign IDs in reading order, declare only real
    `depends-on` edges, label `load`, map `covers`, and project optional
-   Pattern 1 `affinity` metadata when configured. Inspect
-   `~/.jaiba/config.yaml` and `~/.jaiba/mappings.yaml`: only when multiple
-   hosts are marked `enabled: true` (`N > 1`) and `tier-affinity.<load>`
-   names an enabled host, append `· affinity: <host>` (or
-   `· affinity: <host>/<model>` when `hosts.<host>.roles.executor-<load>.model`
-   or `hosts.<host>.tiers.<load>.model` pins a concrete model other than
-   `inherit`); when `N <= 1`, either SSOT file is absent/unreadable, or
-   affinity for that tier is unconfigured, omit `affinity:` cleanly and
-   continue without blocking. Identify each task's
-   concrete file ownership in its statement or plan context so execute
-   can partition disjoint tasks safely; do not invent dependency edges
-   solely to avoid executor concurrency. Check every criterion is covered.
-   At design depth, check every Scope (In) deliverable has task coverage
-   without inventing PRD criteria or changing the `covers: —` convention.
+   Pattern 1 `affinity` metadata (part of Rung 3 `manual-handoff` /
+   `conduct.yaml` routing) when configured. Inspect
+   `~/.jaiba/config.yaml`, `~/.jaiba/conduct.yaml`, and
+   `~/.jaiba/mappings.yaml`: only when multiple hosts are marked
+   `enabled: true` (`N > 1`) and `conduct.yaml` routes that task's tier
+   to an enabled host (`roles.executor-<load>.host` overriding
+   `tiers.<load>.host`, i.e., `roles > tiers`), append
+   `· affinity: <host>` — or `· affinity: <host>/<model>` when a
+   concrete model (other than `"inherit"` or unset) is resolved from
+   `conduct.yaml` (`roles.executor-<load>.model` > `tiers.<load>.model`)
+   or, when unset there, from verified model pins in `mappings.yaml`
+   (`hosts.<host>.roles.executor-<load>.model` >
+   `hosts.<host>.tiers.<load>.model`). Preserve ADR-017 (`researcher`
+   never carries a `host:`, `model:`, or `effort:` pin anywhere). When
+   `N = 1`, `~/.jaiba/conduct.yaml` or `~/.jaiba/config.yaml` is
+   absent/unreadable, or no multi-host tier/role routing is configured,
+   omit `affinity:` cleanly and continue without blocking. Identify each
+   task's concrete file ownership in its statement or plan context so
+   execute can partition disjoint tasks safely; do not invent dependency
+   edges solely to avoid executor concurrency. Check every criterion is
+   covered. At design depth, check every Scope (In) deliverable has task
+   coverage without inventing PRD criteria or changing the `covers: —`
+   convention.
 5. **Create `tasks`** from the template; **create the walkthrough stub**
    from its template in this context only. Those first writes are `create`:
    they are the bases. Check exact authoritative absence first; existing

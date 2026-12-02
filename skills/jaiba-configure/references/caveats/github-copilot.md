@@ -70,12 +70,26 @@ Per ADR-017, `researcher.md` must always be installed with **no `model:` field**
 
 ## Installation Recommendations
 
-1. **Battery installation:** Copy standard agent templates from
-   `skills/jaiba-configure/assets/agents/*.md` into
-   `~/.github/copilot/agents/`.
-2. **Contract installation:** Copy `assets/jaiba-contract.md` to
-   `~/.github/copilot/jaiba-contract.md`.
-3. **Instruction linkage:** Link the global behavioral contract via a pointer
-   reference in the user's global instruction file after obtaining consent.
-4. **Skills discovery:** Discover skills via `~/.github/copilot/skills/` or
-   global skill directories.
+1. **SSOT registration & legacy harvest:** Register `github-copilot` as enabled
+   in `~/.jaiba/config.yaml` (`enabled: true`,
+   `config-root: "~/.github/copilot"`, `global-instruction-file: "pointer"`). If
+   pre-SSOT files exist under `~/.github/copilot/` (such as
+   `jaiba-configure.yaml`), run `python3 scripts/jaiba_ssot.py harvest-legacy`
+   first (and `--write` after explicit consent) to consolidate them into
+   `~/.jaiba/`.
+2. **SSOT projection (`jaiba_ssot.py project`):** Project the canonical
+   behavioral contract (`~/.jaiba/contract/jaiba-contract.md`) and base
+   subagent templates (`~/.jaiba/agents/base/*.md`, seeded from
+   `skills/jaiba-configure/assets/agents/*.md`) into
+   `~/.github/copilot/jaiba-contract.md` and
+   `~/.github/copilot/agents/<role>.md` via `python3 scripts/jaiba_ssot.py project`
+   (previewing with `--dry-run` or preserving existing files with `--backup` as
+   needed).
+3. **Instruction linkage:** Keep `global-instruction-file: "pointer"` in
+   `~/.jaiba/config.yaml`, or link `~/.github/copilot/jaiba-contract.md` via a
+   pointer reference in the user's global instruction file after obtaining
+   consent.
+4. **Shared skills (Option A):** Install and discover shared global skills in
+   `~/.agents/skills/` (`skills-dir: "~/.agents/skills"` in
+   `~/.jaiba/config.yaml`), or manage global packages with `npx skills` (`-g`),
+   with `~/.github/copilot/skills/` as an optional host-specific fallback.
