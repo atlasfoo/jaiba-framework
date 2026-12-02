@@ -13,6 +13,12 @@
 
 ---
 
+> [!IMPORTANT]
+> **New `~/.jaiba/` Global SSOT Mode (Breaking Change from v3.x and earlier):**
+> JAIBA now manages machine-level configuration from a single unified Single Source of Truth in `~/.jaiba/` instead of isolated per-agent directories. Previously, running JAIBA across multiple coding agents meant maintaining duplicated contracts, diverging subagent templates, and separate per-host configs that drifted out of sync whenever the framework or your models changed. With `~/.jaiba/` SSOT, the behavioral contract, canonical base subagents, model/effort mappings, and optional multi-agent orchestration live in one place and project cleanly only to hosts marked `enabled: true` (leaving disabled hosts and third-party agent files untouched).
+>
+> **Upgrading from v3.x or earlier?** Follow the non-destructive step-by-step migration guide in [Migrating from legacy per-agent installs to `~/.jaiba/` SSOT](#migrating-from-legacy-per-agent-installs-to-jaiba-ssot) (or run `/jaiba-configure` / `jaiba-configure:migrate` to harvest your existing models, effort settings, `native-plan-client`, and memory adapters losslessly).
+
 - [🦀 JAIBA](#-jaiba)
   - [🚀 Getting Started](#-getting-started)
     - [Prerequisites](#prerequisites)
