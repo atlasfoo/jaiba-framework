@@ -49,7 +49,8 @@ Cursor model discovery follows the standard procedure in `model-discovery.md`:
    and verify its supported models.
 2. **ACP fallback:** Eligible when CLI probing is unavailable or uninterpretable.
 3. **No custom scaffold:** Do not invent a custom Cursor scaffold or custom
-   directories. Install directly into `~/.cursor/agents/`.
+   directories. Project wrappers directly into `~/.cursor/agents/` via
+   `jaiba_ssot.py project`.
 
 ## Effort Control Syntax
 
@@ -79,17 +80,21 @@ Per ADR-017, `researcher.md` must always be installed with **no `model:` field**
    `~/.cursor/` (such as `jaiba-configure.yaml`), run
    `python3 scripts/jaiba_ssot.py harvest-legacy` first (and `--write` after
    explicit consent) to consolidate them into `~/.jaiba/`.
-2. **SSOT projection (`jaiba_ssot.py project`):** Project the canonical
+2. **Model & effort mappings (`~/.jaiba/mappings.yaml`):** Record consented
+   model and effort pins for `cursor` under `hosts.cursor` in
+   `~/.jaiba/mappings.yaml` (keeping `researcher` unpinned per ADR-017) and
+   validate with `python3 scripts/jaiba_ssot.py validate-mapping`.
+3. **SSOT projection (`jaiba_ssot.py project`):** Project the canonical
    behavioral contract (`~/.jaiba/contract/jaiba-contract.md`) and base
    subagent templates (`~/.jaiba/agents/base/*.md`, seeded from
    `skills/jaiba-configure/assets/agents/*.md`) into
    `~/.cursor/jaiba-contract.md` and `~/.cursor/agents/<role>.md` via
    `python3 scripts/jaiba_ssot.py project` (with no custom Cursor scaffold).
-3. **Instruction linkage:** Keep `global-instruction-file: "pointer"` in
+4. **Instruction linkage:** Keep `global-instruction-file: "pointer"` in
    `~/.jaiba/config.yaml`, or link `~/.cursor/jaiba-contract.md` via a pointer
    in Cursor's global instruction or rules configuration after obtaining user
    consent.
-4. **Shared skills (Option A):** Install and discover shared global skills in
+5. **Shared skills (Option A):** Install and discover shared global skills in
    `~/.agents/skills/` (`skills-dir: "~/.agents/skills"` in
    `~/.jaiba/config.yaml`), or manage global packages with `npx skills` (`-g`),
    with `~/.cursor/skills/` as an optional host-specific fallback.

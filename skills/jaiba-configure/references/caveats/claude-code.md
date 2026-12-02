@@ -96,19 +96,23 @@ apply to `researcher`.
    `~/.claude/` (such as `jaiba-configure.yaml`), run
    `python3 scripts/jaiba_ssot.py harvest-legacy` first (and `--write` after
    explicit consent) to consolidate them into `~/.jaiba/`.
-2. **SSOT projection (`jaiba_ssot.py project`):** Project the canonical
+2. **Model & effort mappings (`~/.jaiba/mappings.yaml`):** Record consented
+   model and effort pins for `claude-code` under `hosts.claude-code` in
+   `~/.jaiba/mappings.yaml` (keeping `researcher` unpinned per ADR-017) and
+   validate with `python3 scripts/jaiba_ssot.py validate-mapping`.
+3. **SSOT projection (`jaiba_ssot.py project`):** Project the canonical
    behavioral contract (`~/.jaiba/contract/jaiba-contract.md`) and base
    subagent templates (`~/.jaiba/agents/base/*.md`, seeded from
    `skills/jaiba-configure/assets/agents/*.md`) into
    `~/.claude/jaiba-contract.md` and `~/.claude/agents/<role>.md` via
    `python3 scripts/jaiba_ssot.py project` (previewing with `--dry-run` or
    preserving existing files with `--backup` as needed).
-3. **Global instructions linkage:** If `~/.claude/CLAUDE.md` exists or is to be
+4. **Global instructions linkage:** If `~/.claude/CLAUDE.md` exists or is to be
    updated (matching `global-instruction-file: "CLAUDE.md"`), show the
    developer the exact one-line reference being appended:
    `Follow the JAIBA Behavioral Contract in ~/.claude/jaiba-contract.md.`
    Obtain explicit consent before writing. Never append silently.
-4. **Shared skills (Option A):** Install shared global skills in
+5. **Shared skills (Option A):** Install shared global skills in
    `~/.agents/skills/` (`skills-dir: "~/.agents/skills"` in
    `~/.jaiba/config.yaml`) or manage global packages via `npx skills list -g`
    (`-g`), keeping host-specific `~/.claude/skills/` optional.

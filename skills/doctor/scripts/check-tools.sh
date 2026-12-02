@@ -95,7 +95,7 @@ add_agent_dir() {  # add_agent_dir <agent-dir>
   fi
 }
 
-add_skills_dir() {  # add_skills_dir <skills-dir>
+add_skills_dir_only() {  # add_skills_dir_only <skills-dir> (does NOT register dirname as an agent dir)
   local d="$1" key
   [ -z "$d" ] && return 0
   key="$(canon_dir_key "$d")"
@@ -103,6 +103,12 @@ add_skills_dir() {  # add_skills_dir <skills-dir>
     SEEN_SKILLS_DIR[$key]=1
     SKILLS_DIRS+=("$d")
   fi
+}
+
+add_skills_dir() {  # add_skills_dir <skills-dir>
+  local d="$1"
+  [ -z "$d" ] && return 0
+  add_skills_dir_only "$d"
   add_agent_dir "$(dirname "$d")"
 }
 
@@ -825,7 +831,7 @@ if [ -f "$CONFIG_YAML" ]; then
   done < <(parse_ssot_config "$CONFIG_YAML")
 
   # Inventory SSOT shared skills and base subagent battery
-  [ -d "$SSOT_SKILLS_DIR" ] && add_skills_dir "$SSOT_SKILLS_DIR"
+  [ -d "$SSOT_SKILLS_DIR" ] && add_skills_dir_only "$SSOT_SKILLS_DIR"
   [ -d "$SSOT_ROOT/agents/base" ] && add_agent_dir "$SSOT_ROOT"
 
   # Inventory enabled hosts only (disabled hosts remain skipped and untouched)

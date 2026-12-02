@@ -5,6 +5,7 @@ Pure Python 3 stdlib unittest suite executed in isolated temporary directories.
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import subprocess
@@ -447,6 +448,80 @@ class CheckToolsSsotAndAdapterTests(unittest.TestCase):
             self.assertIn("- **SSOT shared skills:** present (`~/.agents/skills`)", report)
             self.assertIn("`agents-default-skill`", report)
             self.assertIn("`agents-default-cli`", report)
+
+    def test_default_ssot_skills_dir_preserves_disabled_agents_host_isolation(self) -> None:
+        """Default SSOT skills dir (~/.agents/skills) must not scan disabled host ~/.agents agents or hooks."""
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            home = tmp_path / "home"
+            ssot = home / ".jaiba"
+            project = tmp_path / "project"
+            home.mkdir(parents=True)
+            ssot.mkdir(parents=True)
+            project.mkdir(parents=True)
+            (home / ".claude").mkdir(parents=True)
+
+            _write_skill(
+                home / ".agents" / "skills" / "shared-option-a-skill" / "SKILL.md",
+                "shared-option-a-skill",
+                "shared-option-a-cli",
+                jaiba_tag=True,
+            )
+            _write_agent(
+                home / ".agents" / "agents" / "agents-disabled-sentinel.md",
+                "agents-disabled-sentinel",
+                "agents-disabled-agent-cli",
+            )
+            (home / ".agents" / "settings.json").write_text(
+                json.dumps(
+                    {
+                        "hooks": {
+                            "PreToolUse": [
+                                {
+                                    "matcher": "",
+                                    "hooks": [
+                                        {
+                                            "type": "command",
+                                            "command": "agents-disabled-hook-cli --flag",
+                                        }
+                                    ],
+                                }
+                            ]
+                        }
+                    }
+                ),
+                encoding="utf-8",
+            )
+            (ssot / "config.yaml").write_text(
+                "schema_version: 1\n"
+                "hosts:\n"
+                "  claude-code:\n"
+                "    enabled: true\n"
+                '    config-root: "~/.claude"\n'
+                "  agents:\n"
+                "    enabled: false\n"
+                '    config-root: "~/.agents"\n',
+                encoding="utf-8",
+            )
+
+            res = _run_check_tools(
+                ["--auto", str(project)],
+                cwd=project,
+                home=home,
+                ssot_root=ssot,
+            )
+            self.assertEqual(res.returncode, 0, res.stderr)
+
+            report = (project / ".atl" / "tool-layout.md").read_text(encoding="utf-8")
+            self.assertIn("`shared-option-a-skill`", report)
+            self.assertIn("`shared-option-a-cli`", report)
+            self.assertIn("- **Disabled hosts (untouched, not scanned):** `agents`", report)
+            for forbidden in (
+                "agents-disabled-sentinel",
+                "agents-disabled-agent-cli",
+                "agents-disabled-hook-cli",
+            ):
+                self.assertNotIn(forbidden, report)
 
     def test_pre_ssot_legacy_notice_with_and_without_legacy_markers(self) -> None:
         """Pre-SSOT mode emits the harvest-legacy notice iff legacy JAIBA markers are detected."""

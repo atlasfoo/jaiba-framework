@@ -184,6 +184,15 @@ class ReadBoundedTextTests(unittest.TestCase):
             self.assertEqual(ctx_read.exception.code, "file-too-large")
             self.assertIn("(>16 bytes)", ctx_read.exception.detail)
 
+    def test_rejects_invalid_utf8_encoding(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            bad = Path(tmp) / "invalid-utf8.txt"
+            bad.write_bytes(b"\xff\xfe\x80")
+
+            with self.assertRaises(jaiba_ssot.SsotError) as ctx:
+                jaiba_ssot.read_bounded_text(bad)
+            self.assertEqual(ctx.exception.code, "invalid-encoding")
+
 
 class ValidateSafePathTests(unittest.TestCase):
     def test_accepts_valid_home_and_absolute_paths(self):
@@ -267,6 +276,45 @@ class ValidateSafePathTests(unittest.TestCase):
                     self.assertEqual(out["errors"][0]["error"], expected_code)
                     self.assertFalse((ssot / "schemas" / "conduct.schema.json").exists())
                     self.assertFalse((home / ".claude" / "agents").exists())
+
+    def test_rejects_symlink_escaping_home_and_project_fails_closed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp) / "home"
+            outside = Path(tmp) / "outside"
+            home.mkdir()
+            outside.mkdir()
+            (home / ".claude").symlink_to(outside)
+            in_home_target = home / ".dotfiles" / "claude"
+            in_home_target.mkdir(parents=True)
+            (home / ".claude-in-home").symlink_to(in_home_target)
+
+            self.assertEqual(
+                jaiba_ssot.validate_safe_path("~/.claude-in-home", "config-root", home=home),
+                home / ".claude-in-home",
+            )
+
+            with self.assertRaises(jaiba_ssot.SsotError) as ctx:
+                jaiba_ssot.validate_safe_path("~/.claude", "config-root", home=home)
+            self.assertEqual(ctx.exception.code, "path-traversal")
+
+            ssot = home / ".jaiba"
+            ssot.mkdir()
+            (ssot / "config.yaml").write_text(
+                'schema_version: 1\nhosts:\n  claude-code:\n    enabled: true\n    config-root: "~/.claude"\n',
+                encoding="utf-8",
+            )
+
+            code, out = run_cli([
+                "--home", str(home),
+                "--ssot-root", str(ssot),
+                "--caveats-dir", str(CAVEATS_DIR),
+                "--base-agents-dir", str(BASE_AGENTS_DIR),
+                "project",
+            ])
+            self.assertEqual(code, 2, out)
+            self.assertFalse(out["ok"])
+            self.assertEqual(out["errors"][0]["error"], "path-traversal")
+            self.assertEqual(list(outside.iterdir()), [])
 
 
 class HarvestLegacyTests(unittest.TestCase):

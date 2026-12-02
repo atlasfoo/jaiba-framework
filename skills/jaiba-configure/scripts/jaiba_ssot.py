@@ -747,6 +747,19 @@ def validate_safe_path(
         cand_norm = Path(os.path.normpath(str(resolved_path)))
         if cand_norm != home_norm and not cand_norm.is_relative_to(home_norm):
             raise SsotError("path-traversal", f"{field_name} escapes home directory: '{raw}'")
+        try:
+            home_real = effective_home.resolve(strict=False)
+            cand_real = resolved_path.resolve(strict=False)
+        except (OSError, RuntimeError) as exc:
+            raise SsotError(
+                "path-traversal",
+                f"{field_name} could not be resolved safely: '{raw}'",
+            ) from exc
+        if cand_real != home_real and not cand_real.is_relative_to(home_real):
+            raise SsotError(
+                "path-traversal",
+                f"{field_name} resolves outside home directory via symlink: '{raw}'",
+            )
 
     if allowed_roots is not None:
         real_target = resolved_path.resolve(strict=False)
