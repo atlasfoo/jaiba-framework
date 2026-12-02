@@ -3,7 +3,7 @@ type: index
 title: "JAIBA Framework — memory index"
 description: "Entry point to this repository's constitutive memory."
 tags: [index]
-updated: "2026-11-19"
+updated: "2026-11-27"
 ---
 
 # JAIBA Framework — Memory Index
@@ -37,7 +37,7 @@ Groups are named by the concept `type:` they hold.
 
 ## `quality-gate`
 
-- [quality-gate.md](identity/quality-gate.md) — Evals/JSON validity, shell-script syntax, description-length, contract lockstep, version lockstep, actions-pinned-by-SHA, injection-fixture probe, and orphaned-citation review — no test suite; this is a Markdown-skills repo.
+- [quality-gate.md](identity/quality-gate.md) — Evals and JSON-asset validity, shell-script syntax, description-length, contract lockstep, version lockstep, actions-pinned-by-SHA, injection-fixture probe, orphaned-citation review, and Python stdlib eval suites.
 
 ## `convention`
 
@@ -68,6 +68,8 @@ story.
 - [ADR-017 — Write effort only when the host documents it](decisions/017-documented-effort-only.md) — jaiba-configure writes an effort control only when that host's docs and version verify it; researcher installs with no model pin.
 - [ADR-018 — Link tickets from local evidence only](decisions/018-local-ticket-link.md) — Conduct asks which tickets to link only when the repo already shows local ticket evidence, and never calls a tracker API.
 - [ADR-019 — Proactive 3-level memory migration, onboarding guards, and daily version check](decisions/019-proactive-memory-migration.md) — Enforces non-blocking v1/v2 migration notices, silent filesystem v2 binding auto-generation, chained v1->v2->v3 jaiba-init flow with automatic jaiba-doctor, traceless shareability warnings, unorchestrated session/native-plan guards, and a daily .atl/framework-version.json check.
+- [ADR-020 — Global machine SSOT (~/.jaiba/) and multi-host projection](decisions/020-global-ssot-multi-host-projection.md) — Replaces standalone per-agent silos with a ~/.jaiba/ 3-file SSOT (config.yaml, mappings.yaml, conduct.yaml + conduct.schema.json), Option A ~/.agents/skills/ skillset, and stdlib jaiba_ssot.py projection/migration across N >= 1 enabled hosts.
+- [ADR-021 — Multi-agent orchestration, jaiba-orchestrator-surface, and atomic v2 bindings](decisions/021-multi-agent-orchestration-and-atomic-bindings.md) — Defines declarative jaiba-orchestrator-surface 1.0.0 and the 4-rung dispatch ladder, retires cross-agent-bridge and tier-affinity into ~/.jaiba/conduct.yaml while preserving mono-agent zero-config and trust invariants, and enforces atomic temp + rename v2 bindings.
 
 ## `reference`
 

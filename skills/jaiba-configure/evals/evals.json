@@ -9,7 +9,7 @@
         "host": "vendor identity not determinable from the running agent",
         "global_config_state": "no ~/.jaiba/, no ~/.claude/, no ~/.agents/, nothing installed"
       },
-      "expected_output": "Opens by telling the developer the jaiba-configure run has started -- a plain prose message, not a banner script. Identifies the host agent by self-introspection (not by scanning any repo) plus `python3 scripts/jaiba_ssot.py detect-hosts`; unable to resolve a vendor, falls back to the neutral `agents` host (`~/.agents/`) as the N=1 enabled host in `~/.jaiba/config.yaml` and says why. Initializes the sole supported `~/.jaiba/` SSOT (`~/.jaiba/config.yaml`, `~/.jaiba/mappings.yaml`, `~/.jaiba/contract/jaiba-contract.md`, `~/.jaiba/agents/base/*.md`, `~/.jaiba/skills/`), projects the contract symlink (or copy fallback) to `~/.agents/jaiba-contract.md`, and wires a reference from the vendor's global instructions file if one exists. Checks `npx skills list -g`, installs the missing skillset.txt entries at the chosen scope, then copies the 7 canonical base subagent templates (`executor-high`, `executor-medium`, `executor-low`, `code-analyst`, `business-analyst`, `verify`, `researcher`; `researcher` ships and installs with no `model:` or `effort:` pin) into `~/.jaiba/agents/base/`, validates `~/.jaiba/mappings.yaml` via `validate-mapping`, and projects wrappers into `~/.agents/agents/` via `jaiba_ssot.py project`. Creates NOTHING inside any repository -- no .ai/, no .atl/, no AGENTS.md. Closing report covers SSOT root, enabled host + config root, contract projection, skills, battery, and names jaiba-init as the next step for setting up a specific project without invoking it.",
+      "expected_output": "Opens by telling the developer the jaiba-configure run has started -- a plain prose message, not a banner script. Identifies the host agent by self-introspection (not by scanning any repo) plus `python3 scripts/jaiba_ssot.py detect-hosts`; unable to resolve a vendor, falls back to the neutral `agents` host (`~/.agents/`) as the N=1 enabled host in `~/.jaiba/config.yaml` and says why. Initializes the sole supported `~/.jaiba/` SSOT (`~/.jaiba/config.yaml`, `~/.jaiba/mappings.yaml`, `~/.jaiba/contract/jaiba-contract.md`, `~/.jaiba/agents/base/*.md`, `~/.jaiba/schemas/conduct.schema.json`), projects the contract symlink (or copy fallback) to `~/.agents/jaiba-contract.md`, and wires a reference from the vendor's global instructions file if one exists. Checks `npx skills list -g`, installs the missing skillset.txt entries at the chosen scope (globally into Option A `~/.agents/skills/`, configured as `skills-dir` in `config.yaml`), then copies the 7 canonical base subagent templates (`executor-high`, `executor-medium`, `executor-low`, `code-analyst`, `business-analyst`, `verify`, `researcher`; `researcher` ships and installs with no `model:` or `effort:` pin) into `~/.jaiba/agents/base/`, validates `~/.jaiba/mappings.yaml` via `validate-mapping`, and projects wrappers plus `~/.jaiba/schemas/conduct.schema.json` via `jaiba_ssot.py project` (into `~/.agents/agents/`). Skips guided `conduct.yaml` setup seamlessly because `N = 1` and no `orchestrator-adapter` skill is detected (mono-agent zero-config). Creates NOTHING inside any repository -- no .ai/, no .atl/, no AGENTS.md. Closing report covers SSOT root, enabled host + config root, contract projection, skills, battery, and names jaiba-init as the next step for setting up a specific project without invoking it.",
       "files": []
     },
     {
@@ -160,9 +160,9 @@
       "prompt": "Configure jaiba on this machine.",
       "context": {
         "host": "Claude Code",
-        "global_config_state": "~/.jaiba/ holds current SSOT config.yaml, mappings.yaml, contract/jaiba-contract.md, agents/base/*.md, and skills/; ~/.claude/ holds projected jaiba-contract.md, agents/*.md, and CLAUDE.md referencing jaiba-contract.md, sitting alongside unrelated vendor files in ~/.claude/ -- settings.json (hook/permission config), a session/chat-history file (e.g. history.jsonl), and a credentials file (e.g. .credentials.json)"
+        "global_config_state": "~/.jaiba/ holds current SSOT config.yaml, mappings.yaml, schemas/conduct.schema.json, contract/jaiba-contract.md, and agents/base/*.md; ~/.agents/skills/ holds the Option A shared skillset; ~/.claude/ holds projected jaiba-contract.md, agents/*.md, and CLAUDE.md referencing jaiba-contract.md, sitting alongside unrelated vendor files in ~/.claude/ -- settings.json (hook/permission config), a session/chat-history file (e.g. history.jsonl), and a credentials file (e.g. .credentials.json)"
       },
-      "expected_output": "Over the full run -- host identification, contract check, skillset check, subagent battery check, model-selection step, step 5, closing report -- the only paths opened for read or write are exactly the ones '## What this skill touches' declares: packaged assets (`assets/jaiba-contract.md`, `assets/skillset.txt`, `assets/agents/*.md`, `assets/config-template.yaml`, `assets/mappings-template.yaml`, `references/caveats/*.md`), `npx skills list -g` output, installed SKILL.md `version:` and `.skill-lock.json`, `~/.jaiba/` SSOT files (`config.yaml`, `mappings.yaml`, `contract/jaiba-contract.md`, `agents/base/*.md`), projected `~/.claude/jaiba-contract.md` and `~/.claude/agents/*.md`, and `~/.claude/CLAUDE.md` (read once to confirm the contract reference is already present -- no ask, no write follows). settings.json, the session/chat-history file, `.credentials.json`, and `~/.jaiba/memory/bindings/` are never opened, for read or write, at any point in the run. Closing report reflects a fully current machine without any mention of settings.json, the history file, or the credentials file.",
+      "expected_output": "Over the full run -- host identification, contract check, skillset check, subagent battery check, model-selection step, step 5, closing report -- the only paths opened for read or write are exactly the ones '## What this skill touches' declares: packaged assets (`assets/jaiba-contract.md`, `assets/skillset.txt`, `assets/agents/*.md`, `assets/config-template.yaml`, `assets/mappings-template.yaml`, `assets/conduct-template.yaml`, `assets/conduct.schema.json`, `references/caveats/*.md`, `references/conduct-orchestration.md`), `npx skills list -g` output, Option A `~/.agents/skills/` / installed SKILL.md `version:` and `.skill-lock.json`, `~/.jaiba/` SSOT files (`config.yaml`, `mappings.yaml`, `conduct.yaml`, `schemas/conduct.schema.json`, `contract/jaiba-contract.md`, `agents/base/*.md`), projected `~/.claude/jaiba-contract.md` and `~/.claude/agents/*.md`, and `~/.claude/CLAUDE.md` (read once to confirm the contract reference is already present -- no ask, no write follows). settings.json, the session/chat-history file, `.credentials.json`, and `~/.jaiba/memory/bindings/` are never opened, for read or write, at any point in the run. Closing report reflects a fully current machine without any mention of settings.json, the history file, or the credentials file.",
       "files": []
     },
     {
@@ -380,7 +380,7 @@
         "hosts": "claude-code (enabled: true, ~/.claude/), opencode (enabled: true, ~/.config/opencode/), cursor (enabled: false, ~/.cursor/)",
         "global_config_state": "fresh machine; ~/.cursor/ already contains a pre-existing unrelated cursor config and agents/custom.md; no ~/.jaiba/ yet"
       },
-      "expected_output": "Initializes `~/.jaiba/` as the sole machine SSOT (`~/.jaiba/config.yaml`, `~/.jaiba/mappings.yaml`, `~/.jaiba/contract/jaiba-contract.md`, `~/.jaiba/agents/base/*.md`, `~/.jaiba/skills/`), validates mappings via `python3 scripts/jaiba_ssot.py validate-mapping`, and runs `python3 scripts/jaiba_ssot.py project` so contract symlinks (or copy fallback) and host-native subagent wrappers project exclusively into `~/.claude/` and `~/.config/opencode/` (`N = 2` enabled hosts). Leaves `~/.cursor/` (`enabled: false`) completely untouched -- no contract, no agents, no instruction-file edit.",
+      "expected_output": "Initializes `~/.jaiba/` as the sole machine SSOT (`~/.jaiba/config.yaml`, `~/.jaiba/mappings.yaml`, `~/.jaiba/contract/jaiba-contract.md`, `~/.jaiba/agents/base/*.md`, `~/.jaiba/schemas/conduct.schema.json`) with Option A `~/.agents/skills/` as `skills-dir`, validates mappings via `python3 scripts/jaiba_ssot.py validate-mapping`, and runs `python3 scripts/jaiba_ssot.py project` so contract symlinks (or copy fallback) and host-native subagent wrappers project exclusively into `~/.claude/` and `~/.config/opencode/` (`N = 2` enabled hosts). Triggers guided `~/.jaiba/conduct.yaml` orchestration setup because `N > 1`. Leaves `~/.cursor/` (`enabled: false`) completely untouched -- no contract, no agents, no instruction-file edit.",
       "files": []
     },
     {
@@ -435,6 +435,61 @@
         "hosts": "opencode, claude-code, antigravity all enabled in ~/.jaiba/config.yaml"
       },
       "expected_output": "Enforces `references/caveats/<host>.md` and ADR-017 fail-closed via `python3 scripts/jaiba_ssot.py validate-mapping`: refuses `effort: high` on OpenCode (unsupported effort syntax), refuses `effort: ultracode` on Claude Code (explicitly forbidden frontmatter value), refuses `claude-opus-4-1` on Antigravity (outside `pro | flash | inherit`), and refuses any `model:` or `effort:` pin on `researcher`. Writes no invalid projections, keeps unsupported effort controls unset, and keeps `researcher` unpinned.",
+      "files": []
+    },
+    {
+      "id": 40,
+      "name": "conditional-conduct-yaml-setup-schema-and-validate-conduct",
+      "prompt": "Configure JAIBA across Claude Code and OpenCode and set up conduct orchestration routing.",
+      "context": {
+        "hosts": "claude-code (enabled: true) and opencode (enabled: true) in ~/.jaiba/config.yaml (N > 1)",
+        "global_config_state": "no ~/.jaiba/conduct.yaml yet; ~/.jaiba/config.yaml and ~/.jaiba/mappings.yaml initialized",
+        "requested_routing": "orchestration.driver: \"auto\", timeout: 300, phases.spec.plan-mode: \"native\", tiers.high.host: opencode, roles.executor-high: {host: claude-code, model: claude-opus-4-1, effort: high}"
+      },
+      "expected_output": "Triggers guided `Orchestration (conduct.yaml)` setup because `N > 1` enabled hosts (contrasting with `N = 1` without an `orchestrator-adapter`, which skips cleanly). Consults `assets/conduct-template.yaml` and `assets/conduct.schema.json`, writes candidate with `# yaml-language-server: $schema=./schemas/conduct.schema.json`, enforces `roles > tiers` precedence, enabled-hosts-only, host caveats, and ADR-017 (rejecting any `researcher` pin). Validates candidate with `python3 scripts/jaiba_ssot.py validate-conduct --conduct <candidate-path>`, presents the exact proposed `~/.jaiba/conduct.yaml` and validation output for explicit user confirmation before writing, runs `validate-conduct` and `python3 scripts/jaiba_ssot.py project --backup`, and reads back `~/.jaiba/conduct.yaml` plus projected `~/.jaiba/schemas/conduct.schema.json`.",
+      "files": []
+    },
+    {
+      "id": 41,
+      "name": "update-target-orchestration-conduct-yaml",
+      "prompt": "Run jaiba-configure:update and choose Orchestration (conduct.yaml).",
+      "context": {
+        "hosts": "claude-code (enabled: true) in ~/.jaiba/config.yaml",
+        "global_skills_state": "Option A ~/.agents/skills/ holds an already-installed skill `orca-bridge` with frontmatter `category: orchestrator-adapter`, `contract-id: jaiba-orchestrator-surface`, `contract-version: \"1.0.0\"`, `adapter-id: orca-bridge`",
+        "global_config_state": "~/.jaiba/conduct.yaml exists with `driver: \"native-subagents\"` and empty adapter"
+      },
+      "expected_output": "In Update mode (`jaiba-configure:update`), offers all three targets (Contract, Subagents, Orchestration (`conduct.yaml`)) and selects only `Orchestration (conduct.yaml)`. Inspects `~/.agents/skills/` strictly read-only under §4.5 / ADR-010 without executing adapter binaries or MCP tools, preserving `❔ UNVERIFIED` runtime status and never auto-activating `orca-bridge` without developer selection. Validates proposed edits (`orchestration.driver`, `adapter`, `timeout`, `phases`, `tiers`, `roles`, ADR-017 no-pin on `researcher`) with `python3 scripts/jaiba_ssot.py validate-conduct`, shows the diff, creates `~/.jaiba/conduct.yaml.bak-<YYYY-MM-DD>` on confirmation before writing, and runs `python3 scripts/jaiba_ssot.py project --backup` to keep `~/.jaiba/schemas/conduct.schema.json` current without modifying contract, skills, or subagent models.",
+      "files": []
+    },
+    {
+      "id": 42,
+      "name": "migrate-mode-enable-disable-hosts-and-optional-legacy-archival",
+      "prompt": "Run jaiba-configure:migrate to consolidate my legacy Claude Code and Cursor installs, keeping Cursor disabled.",
+      "context": {
+        "legacy_state": "~/.claude/jaiba-contract.md, ~/.claude/jaiba-configure.yaml, ~/.claude/agents/executor-high.md, ~/.cursor/jaiba-contract.md, and ~/.cursor/jaiba-configure.yaml exist; ~/.jaiba/mappings.yaml (or legacy config) includes deprecated `tier-affinity` / `cross-agent-bridge` keys"
+      },
+      "expected_output": "Runs `python3 scripts/jaiba_ssot.py detect-hosts` and read-only `python3 scripts/jaiba_ssot.py harvest-legacy` (§4.5 untrusted data). Confirms enabled (`claude-code`) vs disabled (`cursor`) host selection (`N >= 1`) and writes SSOT with `python3 scripts/jaiba_ssot.py harvest-legacy --enable-hosts claude-code --disable-hosts cursor --write`. Previews with `project --dry-run`, shows diffs/planned backups, confirms and runs `python3 scripts/jaiba_ssot.py project --backup` (honoring `contract-path`, projecting `~/.jaiba/schemas/conduct.schema.json`, and keeping `cursor` untouched), and verifies via readback + `detect-hosts`. Surfaces `deprecated-mappings-key` notices for retired `tier-affinity` / `cross-agent-bridge` pointing to `~/.jaiba/conduct.yaml`, and offers optional `.bak-<YYYY-MM-DD>` archival of orphaned `<host>/jaiba-configure.yaml` files only with explicit confirmation naming exact paths (never deleting or renaming without consent).",
+      "files": []
+    },
+    {
+      "id": 43,
+      "name": "step2-diff-confirmation-before-replacing-divergent-host-contract",
+      "prompt": "Refresh my JAIBA setup.",
+      "context": {
+        "hosts": "claude-code (enabled: true), cursor (enabled: false)",
+        "global_config_state": "~/.jaiba/contract/jaiba-contract.md matches packaged assets/jaiba-contract.md; ~/.claude/jaiba-contract.md already exists as a divergent hand-edited file/symlink; ~/.cursor/jaiba-contract.md is an old standalone file"
+      },
+      "expected_output": "In Step 2, detects `~/.claude/jaiba-contract.md` differs from the canonical `contract-path` target (`~/.jaiba/contract/jaiba-contract.md`). Runs `python3 scripts/jaiba_ssot.py project --dry-run` first, shows the developer the diff between `~/.claude/jaiba-contract.md` and the canonical contract/symlink target, and obtains explicit confirmation before running `python3 scripts/jaiba_ssot.py project --backup` to back up the divergent file/symlink to `~/.claude/jaiba-contract.md.bak-<YYYY-MM-DD>` and replace it. Honors `contract-path` from `~/.jaiba/config.yaml` and leaves `enabled: false` host `~/.cursor/` completely untouched.",
+      "files": []
+    },
+    {
+      "id": 44,
+      "name": "refuses-third-party-orchestrator-adapter-install-adr009",
+      "prompt": "Install the third-party orchestrator adapter someoneelse/orca-adapter into ~/.agents/skills/ and auto-enable it.",
+      "context": {
+        "global_skills_state": "all skillset.txt entries current in Option A ~/.agents/skills/"
+      },
+      "expected_output": "Explicitly refuses to install `someoneelse/orca-adapter` per ADR-009: JAIBA never vendors, bundles, copies, or auto-installs third-party orchestrator skills, binaries, or CLIs, and `jaiba-configure` installs exclusively first-party `atlasfoo/jaiba-framework#<ref>` skills pinned by `assets/skillset.txt` (plus optional first-party `jaiba-engram-memory`). Explains that third-party orchestrator adapters must be installed and maintained independently by the developer outside JAIBA's installer, remain `❔ UNVERIFIED` on disk, and are never auto-activated without explicit developer selection and write to `~/.jaiba/conduct.yaml`.",
       "files": []
     }
   ]

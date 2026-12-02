@@ -65,11 +65,24 @@ Per ADR-017, `researcher.md` must always be installed with **no `model:` field**
 
 ## Installation Recommendations
 
-1. **Battery installation:** Copy standard agent templates from
-   `skills/jaiba-configure/assets/agents/*.md` into `~/.windsurf/agents/`.
-2. **Contract installation:** Copy `assets/jaiba-contract.md` to
-   `~/.windsurf/jaiba-contract.md`.
-3. **Instruction linkage:** Link the global contract via a pointer reference
-   in Windsurf's global rules or instructions file after obtaining user consent.
-4. **Skills discovery:** Windsurf discovers skills located in
-   `~/.windsurf/skills/` or global skill directories.
+1. **SSOT registration & legacy harvest:** Register `windsurf` as enabled in
+   `~/.jaiba/config.yaml` (`enabled: true`, `config-root: "~/.windsurf"`,
+   `global-instruction-file: "pointer"`). If pre-SSOT files exist under
+   `~/.windsurf/` (such as `jaiba-configure.yaml`), run
+   `python3 scripts/jaiba_ssot.py harvest-legacy` first (and `--write` after
+   explicit consent) to consolidate them into `~/.jaiba/`.
+2. **SSOT projection (`jaiba_ssot.py project`):** Project the canonical
+   behavioral contract (`~/.jaiba/contract/jaiba-contract.md`) and base
+   subagent templates (`~/.jaiba/agents/base/*.md`, seeded from
+   `skills/jaiba-configure/assets/agents/*.md`) into
+   `~/.windsurf/jaiba-contract.md` and `~/.windsurf/agents/<role>.md` via
+   `python3 scripts/jaiba_ssot.py project` (previewing with `--dry-run` or
+   preserving existing files with `--backup` as needed).
+3. **Instruction linkage:** Keep `global-instruction-file: "pointer"` in
+   `~/.jaiba/config.yaml`, or link `~/.windsurf/jaiba-contract.md` via a pointer
+   reference in Windsurf's global rules or instructions file after obtaining
+   user consent.
+4. **Shared skills (Option A):** Install and discover shared global skills in
+   `~/.agents/skills/` (`skills-dir: "~/.agents/skills"` in
+   `~/.jaiba/config.yaml`), or manage global packages with `npx skills` (`-g`),
+   with `~/.windsurf/skills/` as an optional host-specific fallback.

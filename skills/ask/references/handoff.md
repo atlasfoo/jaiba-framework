@@ -82,10 +82,11 @@ investigation inline. Neither `ask` nor `researcher` writes executive
 memory (`.ai/work/` or the executive category). Dispatching
 `researcher` stays inside `ask`; it is not a route to `execute`.
 
-A file at `skills/jaiba-configure/assets/agents/researcher.md` or
-`skills/jaiba-configure/assets/agents/opencode/researcher.md` is not
-proof the role is callable on this host. Callability is a runtime
-check.
+A file at `~/.jaiba/agents/base/researcher.md` (from
+`skills/jaiba-configure/assets/agents/researcher.md`, projected to
+enabled host folders; see
+`skills/jaiba-configure/references/caveats/opencode.md`) is not proof
+the role is callable on this host. Callability is a runtime check.
 
 If `researcher` is missing, not callable, or misconfigured, alert with
 the role and the concrete blocker before that fallback, then answer

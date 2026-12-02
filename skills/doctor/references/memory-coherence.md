@@ -282,10 +282,20 @@ projection, with no repo marker:
     (`python3 scripts/jaiba_ssot.py project` / `jaiba-configure:update`).
   - **Disabled hosts (`enabled: false`):** Explicitly report as **skipped /
     untouched** — never flag disabled hosts as missing or drifted.
-  - **Pre-SSOT legacy fallback:** If `~/.jaiba/config.yaml` is absent, diff the
-    active host's `<global-agent-folder>/jaiba-contract.md` against
-    `<this-skill>/assets/jaiba-contract.md` and note that `~/.jaiba/` SSOT is
-    not yet initialized (route to `jaiba-configure`).
+  - **Pre-SSOT legacy fallback (`⚠️ Degraded`).** If `~/.jaiba/config.yaml` is
+    absent while legacy per-agent JAIBA installation files exist in host config
+    folders (`<host>/jaiba-contract.md`, `<host>/jaiba-configure.yaml`, or
+    JAIBA battery agent files under `<host>/agents/`), classify the global
+    contract state as **`⚠️ Degraded`** (`Pre-SSOT legacy fallback`). Inspect
+    known host config folders strictly read-only as data under §4.5 / ADR-010,
+    diff the active host's `<global-agent-folder>/jaiba-contract.md` (when
+    present) against `<this-skill>/assets/jaiba-contract.md` to surface any
+    contract drift, list every detected legacy file grouped **per host**, and
+    route the developer to `/jaiba-configure` (`jaiba-configure:migrate` via
+    `harvest-legacy`) to consolidate existing per-host setups into the
+    `~/.jaiba/` SSOT. `doctor` remains strictly read-only and self-contained:
+    never mutate host or SSOT files yourself, and never invoke
+    `../jaiba-configure/scripts/jaiba_ssot.py` or any sibling skill script path.
 - **Legacy monolith.** A repo `AGENTS.md` that still contains the full
   behavioral protocol (numbered rules, brain map) instead of the
   minimal marker predates the global split → **Degraded**; works, but

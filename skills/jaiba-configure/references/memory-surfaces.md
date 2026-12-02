@@ -10,9 +10,10 @@ resolve by sibling paths, a source checkout or another host's installation.
 
 ## 1. Inventory visible installations
 
-- Start with the identified host's actual exposed skills, `~/.jaiba/skills/`,
-  enabled host roots declared in `~/.jaiba/config.yaml`, and documented
-  effective installation resolution. Corroborate global inventory from step 3
+- Start with the identified host's actual exposed skills, `~/.agents/skills/`
+  (shared `skills-dir` in `~/.jaiba/config.yaml`), enabled host roots declared
+  in `~/.jaiba/config.yaml`, and documented effective installation resolution.
+  Corroborate global inventory from step 3
   and `~/.jaiba/config.yaml` (`memory-adapters`) with actual host visibility; a
   CLI list or registry entry alone does not establish runtime exposure. Inspect
   local installations only for an explicitly identified work root. With no
@@ -71,8 +72,9 @@ does. A verified package this host cannot call stays unusable here without
 becoming non-conforming. A readiness failure is not absence and not permission
 to select filesystem.
 
-Global adapter installation (into `~/.jaiba/skills/` or an enabled host's
-global skills directory from `~/.jaiba/config.yaml`) is a desired skill
+Global adapter installation (into `~/.agents/skills/` — the shared `skills-dir`
+in `~/.jaiba/config.yaml` — or an enabled host's global skills directory from
+`~/.jaiba/config.yaml`) is a desired skill
 destination, not automatic migration or authorization to supersede existing
 local memory. Installation can change future candidate precedence; show that
 consequence before consent.
@@ -104,8 +106,9 @@ these obstacles without applying overrides or changing bindings.
    substitute a branch or infer a second release. Do not claim that a release contains
    the package without evidence; unavailable at that pin means pending, not
    permission to fetch HEAD or bump the framework version.
-3. Obtain explicit choice of **host / SSOT destination** (`~/.jaiba/skills/`
-   and/or enabled host roots declared in `~/.jaiba/config.yaml`),
+3. Obtain explicit choice of **host / shared skills destination**
+   (`~/.agents/skills/` per `skills-dir` in `~/.jaiba/config.yaml`, and/or
+   enabled host roots declared in `~/.jaiba/config.yaml`),
    **project-local or global** scope, exact target root/destination, and
    **files** to install/change. Local scope requires the chosen project's exact
    work root. Use the existing pinned per-skill installation/fallback pattern

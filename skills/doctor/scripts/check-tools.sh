@@ -343,6 +343,154 @@ origin_of() {  # origin_of <SKILL.md path>
   printf 'external\n'
 }
 
+# Extract top-level orchestrator-adapter metadata keys from YAML frontmatter.
+# Only top-level frontmatter lines (between opening `---` and closing `---`)
+# are read; duplicate keys or indented multiline blocks under tracked keys are
+# flagged as `ERR:<key>` so downstream validation rejects them cleanly.
+adapter_meta_of() {  # adapter_meta_of <SKILL.md path>
+  awk '
+    function ltrim(s) { sub(/^[ \t]+/, "", s); return s }
+    function rtrim(s) { sub(/[ \t]+$/, "", s); return s }
+    function trim(s)  { return rtrim(ltrim(s)) }
+    function unquote(s) {
+      s = trim(s)
+      if ((substr(s, 1, 1) == "\"" && substr(s, length(s), 1) == "\"") ||
+          (substr(s, 1, 1) == "'"'"'" && substr(s, length(s), 1) == "'"'"'")) {
+        if (length(s) >= 2) s = substr(s, 2, length(s) - 2)
+      }
+      return s
+    }
+    BEGIN { in_fm = 0; last_key = "" }
+    {
+      line = $0
+      sub(/\r$/, "", line)
+      if (NR == 1) {
+        if (line ~ /^---[ \t]*$/) { in_fm = 1; next }
+        exit
+      }
+      if (!in_fm) exit
+      if (line ~ /^---[ \t]*$/ || line ~ /^\.\.\.[ \t]*$/) exit
+      if (line ~ /^[ \t]*$/ || line ~ /^[ \t]*#/) next
+
+      if (line ~ /^[ \t]/) {
+        if (last_key != "") bad[last_key] = 1
+        next
+      }
+
+      last_key = ""
+      colon = index(line, ":")
+      if (colon == 0) next
+      key = trim(substr(line, 1, colon - 1))
+      if (key == "category" || key == "adapter-id" || key == "contract-id" || key == "contract-version") {
+        last_key = key
+        if (seen[key]) bad[key] = 1
+        seen[key] = 1
+        vals[key] = unquote(substr(line, colon + 1))
+      }
+    }
+    END {
+      if (!in_fm) exit
+      if (seen["category"]) {
+        if (bad["category"]) print "ERR:category"
+        else print "CAT:" vals["category"]
+      }
+      if (seen["adapter-id"]) {
+        if (bad["adapter-id"]) print "ERR:adapter-id"
+        else print "AID:" vals["adapter-id"]
+      }
+      if (seen["contract-id"]) {
+        if (bad["contract-id"]) print "ERR:contract-id"
+        else print "CID:" vals["contract-id"]
+      }
+      if (seen["contract-version"]) {
+        if (bad["contract-version"]) print "ERR:contract-version"
+        else print "CVER:" vals["contract-version"]
+      }
+    }
+  ' "$1"
+}
+
+CATEGORY_RE='^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$'
+ADAPTER_ID_RE='^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$'
+CONTRACT_ID_RE='^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$'
+CONTRACT_VER_RE='^[0-9]+\.[0-9]+\.[0-9]+([+-][A-Za-z0-9._-]+)?$'
+
+declare -a ORCH_ADAPTER_LABELS=()
+declare -A ORCH_ADAPTER_ID
+declare -A ORCH_CONTRACT_ID
+declare -A ORCH_CONTRACT_VER
+
+inspect_orchestrator_adapter() {  # inspect_orchestrator_adapter <skill-label> <SKILL.md>
+  local label="$1" f="$2"
+  local seen_cat=0 seen_aid=0 seen_cid=0 seen_cver=0
+  local err_cat=0 err_aid=0 err_cid=0 err_cver=0
+  local val_cat="" val_aid="" val_cid="" val_cver=""
+  local line
+
+  while IFS= read -r line; do
+    case "$line" in
+      ERR:category)         seen_cat=1; err_cat=1 ;;
+      ERR:adapter-id)       seen_aid=1; err_aid=1 ;;
+      ERR:contract-id)      seen_cid=1; err_cid=1 ;;
+      ERR:contract-version) seen_cver=1; err_cver=1 ;;
+      CAT:*)                seen_cat=1; val_cat="${line#CAT:}" ;;
+      AID:*)                seen_aid=1; val_aid="${line#AID:}" ;;
+      CID:*)                seen_cid=1; val_cid="${line#CID:}" ;;
+      CVER:*)               seen_cver=1; val_cver="${line#CVER:}" ;;
+    esac
+  done < <(adapter_meta_of "$f")
+
+  [ "$seen_cat" -eq 0 ] && return 0
+
+  if [ "$err_cat" -eq 1 ] || [[ "$val_cat" =~ [[:cntrl:]] ]] || [[ ! "$val_cat" =~ $CATEGORY_RE ]] || [[ "$val_cat" == *".."* ]]; then
+    reject "$label" "invalid category metadata"
+    return 0
+  fi
+
+  [ "$val_cat" = "orchestrator-adapter" ] || return 0
+
+  local ok=1
+  if [ "$err_aid" -eq 1 ]; then
+    reject "$label" "invalid adapter-id metadata"
+    ok=0
+  elif [ "$seen_aid" -eq 0 ] || [ -z "$val_aid" ]; then
+    reject "$label" "missing adapter-id metadata"
+    ok=0
+  elif [[ "$val_aid" =~ [[:cntrl:]] ]] || [[ ! "$val_aid" =~ $ADAPTER_ID_RE ]] || [[ "$val_aid" == *".."* ]]; then
+    reject "$label" "invalid adapter-id metadata"
+    ok=0
+  fi
+
+  if [ "$err_cid" -eq 1 ]; then
+    reject "$label" "invalid contract-id metadata"
+    ok=0
+  elif [ "$seen_cid" -eq 0 ] || [ -z "$val_cid" ]; then
+    reject "$label" "missing contract-id metadata"
+    ok=0
+  elif [[ "$val_cid" =~ [[:cntrl:]] ]] || [[ ! "$val_cid" =~ $CONTRACT_ID_RE ]] || [[ "$val_cid" == *".."* ]]; then
+    reject "$label" "invalid contract-id metadata"
+    ok=0
+  fi
+
+  if [ "$err_cver" -eq 1 ]; then
+    reject "$label" "invalid contract-version metadata"
+    ok=0
+  elif [ "$seen_cver" -eq 0 ] || [ -z "$val_cver" ]; then
+    reject "$label" "missing contract-version metadata"
+    ok=0
+  elif [ "${#val_cver}" -gt 64 ] || [[ "$val_cver" =~ [[:cntrl:]] ]] || [[ ! "$val_cver" =~ $CONTRACT_VER_RE ]] || [[ "$val_cver" == *".."* ]]; then
+    reject "$label" "invalid contract-version metadata"
+    ok=0
+  fi
+
+  if [ "$ok" -eq 1 ]; then
+    ORCH_ADAPTER_LABELS+=("$label")
+    ORCH_ADAPTER_ID[$label]="$val_aid"
+    ORCH_CONTRACT_ID[$label]="$val_cid"
+    ORCH_CONTRACT_VER[$label]="$val_cver"
+  fi
+}
+
 # Render a source's requires tokens as a comma-separated backticked list,
 # or the explicit "none declared" when the source declared nothing.
 format_requires() {  # format_requires <source-label>
@@ -475,10 +623,10 @@ parse_ssot_config() {  # parse_ssot_config <config.yaml>
         print "ENABLED:" cur_enabled
         print "ROOT:" cur_root
         print "HOST_END"
-        cur_host = ""; cur_enabled = ""; cur_root = ""
+        cur_host = ""; cur_enabled = ""; cur_root = ""; prop_indent = -1
       }
     }
-    BEGIN { in_hosts = 0; host_indent = -1; cur_host = ""; cur_enabled = ""; cur_root = "" }
+    BEGIN { in_hosts = 0; host_indent = -1; prop_indent = -1; cur_host = ""; cur_enabled = ""; cur_root = "" }
     {
       line = $0
       sub(/\r$/, "", line)
@@ -500,6 +648,7 @@ parse_ssot_config() {  # parse_ssot_config <config.yaml>
         flush_host()
         in_hosts = 0
         host_indent = -1
+        prop_indent = -1
         if (raw_key == "hosts" && (val == "" || val == "{}")) {
           if (val == "") in_hosts = 1
         } else if (raw_key == "contract-path" || raw_key == "contract_path") {
@@ -513,17 +662,39 @@ parse_ssot_config() {  # parse_ssot_config <config.yaml>
       if (!in_hosts) next
       if (host_indent == -1) host_indent = indent
 
+      if (indent < host_indent) {
+        flush_host()
+        print "CFG_ERR:bad_indent"
+        next
+      }
+
       if (indent == host_indent) {
         flush_host()
-        cur_host = raw_key
-        cur_enabled = ""
-        cur_root = ""
-      } else if (indent > host_indent && cur_host != "") {
-        if (raw_key == "enabled") {
-          cur_enabled = val
-        } else if (raw_key == "config-root" || raw_key == "config_root") {
-          cur_root = val
+        prop_indent = -1
+        if (raw_key in seen_hosts) {
+          print "CFG_ERR:duplicate_host:" raw_key
+          cur_host = ""
+          cur_enabled = ""
+          cur_root = ""
+        } else {
+          seen_hosts[raw_key] = 1
+          cur_host = raw_key
+          cur_enabled = ""
+          cur_root = ""
         }
+      } else if (indent > host_indent && cur_host != "") {
+        if (prop_indent == -1) prop_indent = indent
+        if (indent == prop_indent) {
+          if (raw_key == "enabled") {
+            cur_enabled = val
+          } else if (raw_key == "config-root" || raw_key == "config_root") {
+            cur_root = val
+          }
+        } else if (indent < prop_indent) {
+          print "CFG_ERR:bad_indent"
+        }
+        # indent > prop_indent: nested sub-block line — ignored so nested keys
+        # cannot shadow the host enabled or config-root properties.
       }
     }
     END { flush_host() }
@@ -532,16 +703,55 @@ parse_ssot_config() {  # parse_ssot_config <config.yaml>
 
 CONFIG_YAML_FOUND=0
 SSOT_CONTRACT="$SSOT_ROOT/contract/jaiba-contract.md"
-SSOT_SKILLS_DIR="$SSOT_ROOT/skills"
+SSOT_SKILLS_DIR="$HOME/.agents/skills"
+SSOT_CONDUCT="$SSOT_ROOT/conduct.yaml"
+SSOT_CONDUCT_SCHEMA="$SSOT_ROOT/schemas/conduct.schema.json"
 declare -a ENABLED_HOST_IDS=()
 declare -A ENABLED_HOST_ROOT
 declare -a DISABLED_HOST_IDS=()
+declare -a LEGACY_MARKER_DIRS=()
+declare -A SEEN_LEGACY_DIR
+
+check_legacy_dir() {  # check_legacy_dir <dir>
+  local d="$1" key found=0 b
+  [ -d "$d" ] || return 0
+  key="$(canon_dir_key "$d")"
+  [ -z "${SEEN_LEGACY_DIR[$key]:-}" ] || return 0
+  SEEN_LEGACY_DIR[$key]=1
+
+  if [ -f "$d/jaiba-contract.md" ] || [ -L "$d/jaiba-contract.md" ] ||
+     [ -f "$d/jaiba-configure.yaml" ] || [ -L "$d/jaiba-configure.yaml" ]; then
+    found=1
+  elif [ -d "$d/agents" ]; then
+    for b in "${BATTERY[@]}"; do
+      if [ -f "$d/agents/$b.md" ] || [ -L "$d/agents/$b.md" ]; then
+        found=1
+        break
+      fi
+    done
+  fi
+
+  if [ "$found" -eq 1 ]; then
+    LEGACY_MARKER_DIRS+=("$d")
+  fi
+}
 
 if [ -f "$CONFIG_YAML" ]; then
   CONFIG_YAML_FOUND=1
   _cur_h="" _cur_en="" _cur_rt="" _in_h=0
   while IFS= read -r rec; do
     case "$rec" in
+      CFG_ERR:duplicate_host:*)
+        _dup_h="${rec#CFG_ERR:duplicate_host:}"
+        if [[ "$_dup_h" =~ $HOST_ID_RE ]] && [[ ! "$_dup_h" =~ [[:cntrl:]] ]]; then
+          reject "config:host:$_dup_h" "duplicate host entry"
+        else
+          reject "config:host:<redacted>" "duplicate host entry"
+        fi
+        ;;
+      CFG_ERR:duplicate_host)
+        reject "config:ssot" "duplicate host entry"
+        ;;
       CFG_ERR:*)
         reject "config:ssot" "invalid yaml indentation"
         ;;
@@ -628,6 +838,19 @@ if [ -f "$CONFIG_YAML" ]; then
       add_agent_dir "$_eroot"
     done
   fi
+else
+  # Pre-SSOT scan: check scanned agent dirs and known per-host config roots
+  # for legacy JAIBA markers so Host Projections can surface an actionable
+  # harvest-legacy notice without emitting false positives on clean machines.
+  if [ "${#AGENT_DIRS[@]}" -gt 0 ]; then
+    for _ad in "${AGENT_DIRS[@]}"; do
+      check_legacy_dir "$_ad"
+    done
+  fi
+  for _kh in antigravity claude-code opencode cursor gemini-cli windsurf github-copilot agents; do
+    _kroot="$(default_host_root "$_kh" 2>/dev/null || true)"
+    [ -n "$_kroot" ] && check_legacy_dir "$_kroot"
+  done
 fi
 
 # 1. Skills: <skills-dir>/**/SKILL.md  ->  labelled by skill folder name.
@@ -647,6 +870,7 @@ if [ "${#SKILLS_DIRS[@]}" -gt 0 ]; then
       if [ -z "${SKILL_FILE[$label]:-}" ]; then
         SKILL_FILE[$label]="$f"
         SKILL_LABELS+=("$label")
+        inspect_orchestrator_adapter "$label" "$f"
       fi
       while IFS= read -r t; do note "$t" "$label"; done < <(requires_of "$f")
     done < <(find -L "$SKILLS_DIR" -type d -name evals -prune -o -name SKILL.md -print0 2>/dev/null)
@@ -887,6 +1111,15 @@ if [ "$HAS_FRAMEWORK" -eq 1 ]; then
   fi
 fi
 
+# Build Orchestrator Adapters rows from validated `category: orchestrator-adapter` skills.
+orch_adapter_rows=""
+if [ "${#ORCH_ADAPTER_LABELS[@]}" -gt 0 ]; then
+  while IFS= read -r label; do
+    [ -z "$label" ] && continue
+    orch_adapter_rows+="| \`${label#skill:}\` | \`${ORCH_ADAPTER_ID[$label]}\` | \`${ORCH_CONTRACT_ID[$label]}\` | \`${ORCH_CONTRACT_VER[$label]}\` | ❔ UNVERIFIED |"$'\n'
+  done < <(printf '%s\n' "${ORCH_ADAPTER_LABELS[@]}" | sort -u)
+fi
+
 # Hook needs are only knowable when jq was available to parse settings*.json.
 # Without it the scan never ran, so report that rather than a count of zero.
 if [ "$HOOKS_UNVERIFIED" -eq 1 ]; then
@@ -900,6 +1133,42 @@ else
   else
     hooks_line="Scanned — $hook_count tool need(s) derived from hook commands: $(format_requires hook)."
   fi
+fi
+
+# Offline check for SSOT conduct.yaml and schemas/conduct.schema.json (never invokes jaiba_ssot.py).
+ssot_file_status() {  # ssot_file_status <file-path>
+  local p="$1" fmt
+  fmt="$(format_path "$p")"
+  if [ -L "$p" ] && [ ! -e "$p" ]; then
+    printf '❌ broken symlink (`%s`)\n' "$fmt"
+  elif [ -f "$p" ]; then
+    if [ ! -r "$p" ]; then
+      printf '⚠️ present but unreadable (`%s`)\n' "$fmt"
+    elif [ ! -s "$p" ]; then
+      printf '⚠️ present but empty (`%s`)\n' "$fmt"
+    else
+      printf '✅ present (readable, `%s`)\n' "$fmt"
+    fi
+  else
+    printf 'absent (`%s`)\n' "$fmt"
+  fi
+}
+
+ssot_conduct_status="$(ssot_file_status "$SSOT_CONDUCT")"
+ssot_conduct_schema_status="$(ssot_file_status "$SSOT_CONDUCT_SCHEMA")"
+
+legacy_notice_dirs=""
+if [ "${#LEGACY_MARKER_DIRS[@]}" -gt 0 ]; then
+  readarray -t _sorted_legacy_dirs < <(printf '%s\n' "${LEGACY_MARKER_DIRS[@]}" | sort -u)
+  for _ld in "${_sorted_legacy_dirs[@]}"; do
+    [ -z "$_ld" ] && continue
+    _fmt_ld="$(format_path "$_ld")"
+    if [ -z "$legacy_notice_dirs" ]; then
+      legacy_notice_dirs="\`$_fmt_ld\`"
+    else
+      legacy_notice_dirs+=", \`$_fmt_ld\`"
+    fi
+  done
 fi
 
 # Host Projections (multi-host SSOT evaluation — per ADR-006, each enabled
@@ -1178,6 +1447,18 @@ fi
   echo
   echo "$hooks_line"
   echo
+  echo "### Orchestrator Adapters"
+  echo
+  if [ -n "$orch_adapter_rows" ]; then
+    echo "| Skill | Adapter ID | Contract ID | Contract Version | Runtime Preflight |"
+    echo "|---|---|---|---|---|"
+    printf '%s' "$orch_adapter_rows"
+    echo
+    echo "> ❔ Offline metadata inventory only — orchestrator adapter runtime preflight and contract conformance are unverified here."
+  else
+    echo "_No orchestrator-adapter skills found under the scanned skills dir(s)._"
+  fi
+  echo
   echo "## Host Projections"
   echo
   if [ "$CONFIG_YAML_FOUND" -eq 1 ]; then
@@ -1189,6 +1470,8 @@ fi
     echo "- **SSOT contract:** $ssot_contract_status"
     echo "- **SSOT base battery:** $ssot_base_battery_status"
     echo "- **SSOT shared skills:** $ssot_skills_status"
+    echo "- **SSOT conduct config:** $ssot_conduct_status"
+    echo "- **SSOT conduct schema:** $ssot_conduct_schema_status"
     echo "- **Disabled hosts (untouched, not scanned):** $disabled_hosts_line"
     echo
     if [ -n "$host_proj_rows" ]; then
@@ -1199,12 +1482,19 @@ fi
       echo "_No hosts marked \`enabled: true\` in config.yaml._"
     fi
   else
-    echo "_No \`~/.jaiba/config.yaml\` SSOT configuration found (explicit / single-directory scan)._"
+    echo "_No \`$(format_path "$CONFIG_YAML")\` SSOT configuration found (explicit / single-directory scan)._"
+    echo
+    echo "- **SSOT conduct config:** $ssot_conduct_status"
+    echo "- **SSOT conduct schema:** $ssot_conduct_schema_status"
+    if [ -n "$legacy_notice_dirs" ]; then
+      echo
+      echo "> ⚠️ Legacy JAIBA markers detected ($legacy_notice_dirs) while \`$(format_path "$CONFIG_YAML")\` is missing. Run \`/jaiba-configure\` (\`harvest-legacy\`) to migrate existing host setups into the SSOT configuration."
+    fi
   fi
   echo
   echo "## Rejected entries"
   echo
-  echo "> Scanned \`requires:\` tokens, hook executables and source labels"
+  echo "> Scanned \`requires:\` tokens, hook executables, \`config.yaml\` entries, adapter metadata and source labels"
   echo "> are untrusted input. Anything that fails"
   echo "> \`^(mcp:)?[A-Za-z0-9._+-]{1,64}\$\` is dropped before it can reach"
   echo "> \`command -v\` or any table above, and is accounted for here"

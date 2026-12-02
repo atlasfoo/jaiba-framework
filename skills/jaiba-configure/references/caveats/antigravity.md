@@ -81,14 +81,25 @@ control**.
 
 ## Installation Recommendations
 
-1. **Subagent battery:** Copy standard agent templates from
-   `skills/jaiba-configure/assets/agents/*.md` into
-   `~/.gemini/config/agents/`.
-2. **Contract placement:** Copy `assets/jaiba-contract.md` to
-   `~/.gemini/config/jaiba-contract.md`.
-3. **Global instruction linkage:** If linking via a vendor instructions file,
-   show the exact one-line reference to `jaiba-contract.md` and obtain explicit
-   user consent before appending.
-4. **Skill discovery:** Skills are discovered via standard skill search roots
-   such as `~/.jaiba/skills/`, `~/.agents/skills/`, or global packages listed in
-   `npx skills list -g`.
+1. **SSOT registration & legacy harvest:** Register `antigravity` as enabled in
+   `~/.jaiba/config.yaml` (`enabled: true`, `config-root: "~/.gemini/config"`,
+   `global-instruction-file: "pointer"`). If pre-SSOT files exist under
+   `~/.gemini/config/` (such as `jaiba-configure.yaml`), run
+   `python3 scripts/jaiba_ssot.py harvest-legacy` first (and `--write` after
+   explicit consent) to consolidate them into `~/.jaiba/`.
+2. **SSOT projection (`jaiba_ssot.py project`):** Project the canonical
+   behavioral contract (`~/.jaiba/contract/jaiba-contract.md`) and base
+   subagent templates (`~/.jaiba/agents/base/*.md`, seeded from
+   `skills/jaiba-configure/assets/agents/*.md`) into
+   `~/.gemini/config/jaiba-contract.md` and `~/.gemini/config/agents/<role>.md`
+   via `python3 scripts/jaiba_ssot.py project` (previewing with `--dry-run` or
+   preserving existing files with `--backup` as needed).
+3. **Global instruction linkage:** Keep `global-instruction-file: "pointer"` in
+   `~/.jaiba/config.yaml`, or if linking via a vendor instructions file (e.g.,
+   `~/.gemini/config/GEMINI.md`), show the exact one-line reference to
+   `~/.gemini/config/jaiba-contract.md` and obtain explicit user consent before
+   appending.
+4. **Shared skills (Option A):** Install and discover shared global skills in
+   `~/.agents/skills/` (`skills-dir: "~/.agents/skills"` in
+   `~/.jaiba/config.yaml`), or manage global packages with `npx skills` using
+   `-g` (`npx skills list -g`).

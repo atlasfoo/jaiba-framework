@@ -208,10 +208,12 @@ user-facing answer from that report and does not repeat the delegated
 investigation inline. Neither `ask` nor `researcher` writes executive
 memory (`.ai/work/` or the executive category).
 
-A file at `skills/jaiba-configure/assets/agents/researcher.md` or
-`skills/jaiba-configure/assets/agents/opencode/researcher.md` is not
-proof the role is callable on this host. Callability is a runtime
-check.
+A file at `~/.jaiba/agents/base/researcher.md` (from
+`skills/jaiba-configure/assets/agents/researcher.md`, projected to
+enabled host folders by `jaiba_ssot.py`; see
+`skills/jaiba-configure/references/caveats/opencode.md` for OpenCode's
+ADR-017 no-pin policy) is not proof the role is callable on this host.
+Callability is a runtime check.
 
 If `researcher` is missing, not callable, or misconfigured, alert with
 the role and the concrete blocker before that fallback, then answer

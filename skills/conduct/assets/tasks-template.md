@@ -38,16 +38,22 @@ created: <YYYY-MM-DD>
 > - `covers` maps the task to acceptance criteria IDs from the PRD
 >   schema (`—` at design depth). Every criterion must be covered by
 >   at least one task.
-> - `affinity` *(optional, Pattern 1)* — `<host>` or `<host>/<model>`,
+> - `affinity` *(optional, Pattern 1 / Rung 3 `manual-handoff`)* — `<host>` or `<host>/<model>`,
 >   projected only when `~/.jaiba/config.yaml` has multiple enabled
->   hosts (`N > 1`) and `~/.jaiba/mappings.yaml` configures
->   `tier-affinity` for that `load` tier (plus optional non-`inherit`
->   `roles.executor-<load>.model` or `tiers.<load>.model` pin). Omit
->   cleanly when `N = 1`, SSOT files are absent, or unconfigured.
->   Because `~/.jaiba/memory/bindings/` and `~/.jaiba/config.yaml` are
->   shared across enabled hosts, any enabled host can resume at a phase
->   or wave boundary using these hints without re-configuring or
->   migrating memory.
+>   hosts (`N > 1`) and `~/.jaiba/conduct.yaml` configures multi-host
+>   routing (`roles.executor-<load>` overriding `tiers.<load>`, i.e.,
+>   `roles > tiers`), combined with verified model pins in
+>   `~/.jaiba/mappings.yaml` (`hosts.<host>.roles.executor-<load>.model`
+>   > `hosts.<host>.tiers.<load>.model`, excluding `"inherit"` or unset)
+>   when the target host's model is pinned there (or pinned directly in
+>   `conduct.yaml`). Preserve ADR-017 (`researcher` never receives a
+>   `host:`, `model:`, or `effort:` pin). Omit cleanly when `N = 1`,
+>   `~/.jaiba/conduct.yaml` is absent, or no multi-host tier/role routing
+>   is configured.
+>   Because `~/.jaiba/memory/bindings/`, `~/.jaiba/config.yaml`, and
+>   `~/.jaiba/conduct.yaml` are shared across enabled hosts, any enabled
+>   host can resume at a phase or wave boundary using these hints
+>   without re-configuring or migrating memory.
 > - Phases are **multisession checkpoints**: architectural cohesion,
 >   reversible/buildable at close, gate green, safe `chore(wip)`
 >   commit point. A phase cannot start until `depends on:` phases are
@@ -103,5 +109,5 @@ TDD-enabled worked example (delete when filling the template):
   `load: high` · `depends-on: [T-002, T-004]` · `covers: ITIN-002, ITIN-003`
 
 T-001/T-004 share no edge and no files → parallelizable wave.
-With Pattern 1 multi-host tier-affinity (N > 1), metadata lines append e.g. `· affinity: <host>` or `· affinity: <host>/<model>`.
+With Pattern 1 multi-host routing from `conduct.yaml` + `mappings.yaml` (N > 1), metadata lines append e.g. `· affinity: <host>` or `· affinity: <host>/<model>`.
 -->

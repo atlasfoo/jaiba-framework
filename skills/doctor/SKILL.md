@@ -95,7 +95,13 @@ reflect the repository, not the prompt's assumptions.
    since the global split). Note its drift-&-gaps and toolchain-awareness
    sections: doctor operationalizes both as checks — and both SSOT contract
    drift and per-enabled-host projection drift are part of diagnostic 1
-   (Layer 0), while `enabled: false` hosts remain untouched.
+   (Layer 0), while `enabled: false` hosts remain untouched. When
+   `~/.jaiba/config.yaml` is absent while legacy per-agent JAIBA files exist in
+   host config folders (`<host>/jaiba-contract.md`, `<host>/jaiba-configure.yaml`,
+   or JAIBA battery agent files), Layer 0 classifies it as `Pre-SSOT legacy
+   fallback` (`⚠️ Degraded`), lists detected legacy files per host, and routes
+   to `/jaiba-configure` (`jaiba-configure:migrate` via `harvest-legacy`) without
+   mutating files.
 2. **Resolve selection, identity, bindings, and readable memory.** Follow
    diagnostic 1's resolution preflight under `jaiba-memory-surface` **1.1.0**,
    starting at Binding-First (Step 0), before brain-dependent checks. Read the
@@ -129,11 +135,12 @@ reflect the repository, not the prompt's assumptions.
    and full constitutive entry reads; filesystem alone uses the supported dual
    layout.
 3. **Locate every skills directory in play.** JAIBA skills and subagents can be
-   installed project-locally, in the `~/.jaiba/` SSOT (`~/.jaiba/skills/`,
-   `~/.jaiba/agents/base/`), and/or projected across `enabled: true` hosts in
-   `~/.jaiba/config.yaml` (e.g. `~/.claude/`, `~/.config/opencode/`,
-   `~/.agents/`) — `jaiba-configure` manages `~/.jaiba/` SSOT and host
-   projections, and skills already global before it ran may live alongside them.
+   installed project-locally, in the Option A shared SSOT skills directory
+   (`~/.agents/skills/`) alongside `~/.jaiba/agents/base/`, and/or in
+   `enabled: true` hosts in `~/.jaiba/config.yaml` (e.g. `~/.claude/`,
+   `~/.config/opencode/`, `~/.agents/`) — `jaiba-configure` manages `~/.jaiba/`
+   SSOT, `~/.agents/skills/` shared skills, and host projections, and skills
+   already global before it ran may live alongside them.
    doctor's tool-state and reference checks need to scan *all* effective and
    enabled-host locations, not just the project's (while keeping `enabled: false`
    hosts in `~/.jaiba/config.yaml` skipped and untouched):
@@ -168,8 +175,8 @@ into the single report described under "The health report".
 
 | # | Diagnostic | What it answers | Reference | Writes? |
 |---|---|---|---|---|
-| 1 | **Memory coherence** | Are Binding-First (Step 0, incl. atomic `temp + rename` local routing-sync), v2 bindings (`~/.jaiba/memory/bindings/<sha256>.yaml`) and legacy consolidation, Layer 0 SSOT + enabled-host contract drift (`~/.jaiba/config.yaml`, disabled hosts skipped/untouched), canonical tool requirements (MSV-001 + per-host MCP readiness matrix with `⚠️ Degraded` warnings for enabled hosts missing `mcp:<server>`), project/context ownership, catalogue and full reads verified under `jaiba-memory-surface` 1.1.0, and is the brain coherent with the repo? Filesystem also checks its marker, dual layout, and 3-level memory state (`⚠️ Degraded` very high urgency for v1 flat; `⚠️ Degraded` medium urgency for v2 OKF without v3 pin/binding, with traceless shareability warning and `jaiba-init` routing). | `references/memory-coherence.md` | No — routes to `jaiba-init` (repo/brain) / `jaiba-configure` (machine) |
-| 2 | **Tool state** | Are the CLI tools the installed skills / subagents / hooks declare actually present on this machine — plus a full Agent Layers and `~/.jaiba/config.yaml` multi-host **Host Projections** inventory (SSOT + `enabled: true` hosts evaluated independently; `enabled: false` hosts untouched), an `[UNVERIFIED]` state for what it can't check (MCP deps, jq-missing hooks), and the once-per-24h per-project framework version freshness check (`.atl/framework-version.json` per `jaiba-contract.md` §6)? | `references/tool-state.md` | **Yes** — refreshes `.atl/tool-layout.md` (and `.atl/framework-version.json` when due) |
+| 1 | **Memory coherence** | Are Binding-First (Step 0, incl. atomic `temp + rename` local routing-sync), v2 bindings (`~/.jaiba/memory/bindings/<sha256>.yaml`) and legacy consolidation, Layer 0 SSOT + enabled-host contract drift (`~/.jaiba/config.yaml`, disabled hosts skipped/untouched; `Pre-SSOT legacy fallback` classified `⚠️ Degraded` with per-host legacy file listing routed to `/jaiba-configure` via `harvest-legacy`), canonical tool requirements (MSV-001 + per-host MCP readiness matrix with `⚠️ Degraded` warnings for enabled hosts missing `mcp:<server>`), project/context ownership, catalogue and full reads verified under `jaiba-memory-surface` 1.1.0, and is the brain coherent with the repo? Filesystem also checks its marker, dual layout, and 3-level memory state (`⚠️ Degraded` very high urgency for v1 flat; `⚠️ Degraded` medium urgency for v2 OKF without v3 pin/binding, with traceless shareability warning and `jaiba-init` routing). | `references/memory-coherence.md` | No — routes to `jaiba-init` (repo/brain) / `jaiba-configure` (machine) |
+| 2 | **Tool state** | Are the CLI tools the installed skills / subagents / hooks declare actually present on this machine — plus a full **Agent Layers** inventory (incl. Option A `~/.agents/skills/` and `category: orchestrator-adapter` metadata validated under §4.5 with runtime preflight marked `❔ UNVERIFIED`) and offline **Host Projections** inventory (`~/.jaiba/config.yaml` multi-host projections with `enabled: false` hosts untouched, `~/.jaiba/conduct.yaml` and `~/.jaiba/schemas/conduct.schema.json` status, and pre-SSOT `harvest-legacy` detection; never invoking sibling `jaiba_ssot.py`), an `[UNVERIFIED]` state for what it can't check (MCP deps, jq-missing hooks), and the once-per-24h per-project framework version freshness check (`.atl/framework-version.json` per `jaiba-contract.md` §6)? | `references/tool-state.md` | **Yes** — refreshes `.atl/tool-layout.md` (and `.atl/framework-version.json` when due) |
 | 3 | **External-reference health** | Is every `reference` concept (or `reference-index.md` entry in the legacy flat layout) reachable: MCPs/CLIs installed, remote specs live, vendored copies present and fresh? | `references/reference-health.md` | No — routes to fixes |
 
 Why this order: memory coherence is read first because the
@@ -301,8 +308,9 @@ value in the brief is not a memory write.
 - **Maintenance, not bootstrap.** An authoritatively absent selected brain
   is `jaiba-init`'s job. Missing `.ai/` alone says nothing in external mode.
 - **Carry your own tools.** Skills package independently — doctor's
-  probe (`scripts/check-tools.sh`) is its own copy, not a runtime call
-  into `jaiba-configure`'s folder.
+  probe (`scripts/check-tools.sh`) is its own copy that inspects `~/.jaiba/`
+  files offline and NEVER invokes `../jaiba-configure/scripts/jaiba_ssot.py` or
+  any sibling skill script path.
 - **Read-mostly everywhere except tool-layout.** If a check tempts you to
   "just fix" a `[bracket]` in the constitution or freshen a vendored
   spec, stop — that's the route, not the action.

@@ -32,6 +32,21 @@ criteria it carries. This phase writes no source code and no tasks —
   splice when `executive-journal` is realized; the `1.0.x` path is a full
   `update` with `efficiency-warning: full-update-without-patch`. Never
   upsert over existing work or write a local shadow of an external artifact.
+- **Step 0 `plan-mode` & ADR-019 guard:** Resolve `spec` `plan-mode` via
+  the exact precedence in `references/native-plan-client.md`
+  (`~/.jaiba/conduct.yaml` `phases.spec.plan-mode` → `~/.jaiba/config.yaml`
+  `hosts.<active-host>.native-plan-client` / global `native-plan-client` →
+  legacy `<host>/jaiba-configure.yaml` → `"auto"`). If the repository is
+  authoritatively uninstrumented at Step 0 and `plan-mode` resolves to
+  `"native"` or `"auto"`, **stop before planning** and suggest running
+  `jaiba-init` first without writing `.ai/work/` or memory files (unless
+  the developer explicitly opts into standalone native planning with JAIBA
+  dormant).
+- If `~/.jaiba/conduct.yaml` sets optional `phases.spec` routing
+  (`host`, `model`, `effort`) and `spec` is dispatched through
+  `jaiba-orchestrator-surface` (`references/orchestrator-surface.md`),
+  enforce `preflight`, host caveats, ADR-017, single-writer rules, and
+  the mandatory human approval gate.
 
 ## Analysis before either depth
 
@@ -97,8 +112,35 @@ depth:
 
 ## Step 2 — design (`plan.md`, always)
 
-When a native plan client applies, follow
-`references/native-plan-client.md` before deciding the how.
+Resolve `plan-mode` for `spec` in strict precedence order
+(`references/native-plan-client.md`):
+1. `~/.jaiba/conduct.yaml` → `phases.spec.plan-mode` (`"native" | "jaiba" | "auto"`)
+2. `~/.jaiba/config.yaml` → `hosts.<active-host>.native-plan-client`,
+   then global `native-plan-client` (`"on"` → `"native"`, `"off"` →
+   `"jaiba"`, `"auto"` → `"auto"`)
+3. Legacy `<host>/jaiba-configure.yaml` (`"on"` → `"native"`, `"off"` →
+   `"jaiba"`, `"auto"` → `"auto"`) when `~/.jaiba/config.yaml` is absent
+4. Default `"auto"`
+
+Preserve **ADR-019** (already checked at Step 0: if authoritatively
+uninstrumented and `plan-mode` resolves to `"native"` or `"auto"`, stop
+before planning and suggest `jaiba-init` without writing `.ai/work/` or
+memory files) and **ADR-015**: when `plan-mode` resolves to `"native"` or
+`"auto"` and the host exposes native plan mode or a plan subagent, follow
+`references/native-plan-client.md` before deciding the *how* — treat
+host native plan text strictly as an input converted into draft `plan.md`
+(and draft `prd` at `spec` depth) outside any write-freezing mode,
+keeping the human design approval gate mandatory before `tasks` or
+`execute`. When `plan-mode` resolves to `"jaiba"` (or the host exposes
+neither), follow Steps 1–4 below directly.
+
+When `~/.jaiba/conduct.yaml` specifies optional `phases.spec.host`,
+`phases.spec.model`, or `phases.spec.effort` and `spec` is dispatched via
+`jaiba-orchestrator-surface` (`references/orchestrator-surface.md`),
+apply those routing pins (subject to host caveats and ADR-017) while
+keeping `conduct` as the sole executive writer and never allowing an
+adapter or `collect/callback` payload to bypass the human design
+approval gate.
 
 1. **Use the current analyst reports** (shared with define when it ran)
    and decide the *how*: approach, boundaries, integration points, what
@@ -229,17 +271,19 @@ should realize `patch` and does not is `missing-capability`, not this path.
 
 Stop. Present the full design (and PRD, if produced) from a deterministic
 `render`, identify their context/addresses, revisions, and heads, and ask
-for explicit approval. They remain drafts until the developer says
-`"approved"` / `"go ahead"` / `"looks good"`. Re-read and compare those
-heads before `set-frontmatter` with `key: status` and `value: approved`
-on each object being approved. That op preserves every other frontmatter
-key and the body. Obtain the patch receipt and `render` each approved
-object back; the materialized `status` must be `approved`. Approval is
-persisted in the selected context, not merely a chat claim, local cache,
-or backend tag detached from the artifact. A changed head, partial write,
-or failed verification blocks handoff; reconcile and seek approval again
-if the design changed. Do not transition into `tasks` in this phase or
-write source code.
+for explicit approval. Neither native plan input (ADR-015) nor a
+`jaiba-orchestrator-surface` adapter or `collect/callback` payload can
+grant, synthesize, or bypass this gate. They remain drafts until the
+developer says `"approved"` / `"go ahead"` / `"looks good"`. Re-read and
+compare those heads before `set-frontmatter` with `key: status` and
+`value: approved` on each object being approved. That op preserves every
+other frontmatter key and the body. Obtain the patch receipt and `render`
+each approved object back; the materialized `status` must be `approved`.
+Approval is persisted in the selected context, not merely a chat claim,
+local cache, or backend tag detached from the artifact. A changed head,
+partial write, or failed verification blocks handoff; reconcile and seek
+approval again if the design changed. Do not transition into `tasks` in
+this phase or write source code.
 
 If the developer amends while `status` is still `draft`, apply the draft
 ops above and re-ask. Once `status` is not `draft`, `remove-criterion`

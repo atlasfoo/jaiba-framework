@@ -12,7 +12,7 @@ native-plan-client: "auto"
 
 # Canonical SSOT behavioral contract and shared skills directory
 contract-path: "~/.jaiba/contract/jaiba-contract.md"
-skills-dir: "~/.jaiba/skills"
+skills-dir: "~/.agents/skills"
 
 # Registered host environments (enabled: true triggers projection by jaiba_ssot.py)
 hosts:

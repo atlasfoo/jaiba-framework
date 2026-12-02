@@ -73,11 +73,23 @@ Per ADR-017, `researcher.md` must always be installed with **no `model:` field**
 
 ## Installation Recommendations
 
-1. **Battery installation:** Copy standard agent templates from
-   `skills/jaiba-configure/assets/agents/*.md` into `~/.cursor/agents/`.
-2. **Contract installation:** Copy `assets/jaiba-contract.md` to
-   `~/.cursor/jaiba-contract.md`.
-3. **Instruction linkage:** Link the global behavioral contract via a pointer in
-   the global instruction or rules configuration after obtaining user consent.
-4. **Skills discovery:** Cursor discovers skills in `~/.cursor/skills/` or
-   globally installed skill paths.
+1. **SSOT registration & legacy harvest:** Register `cursor` as enabled in
+   `~/.jaiba/config.yaml` (`enabled: true`, `config-root: "~/.cursor"`,
+   `global-instruction-file: "pointer"`). If pre-SSOT files exist under
+   `~/.cursor/` (such as `jaiba-configure.yaml`), run
+   `python3 scripts/jaiba_ssot.py harvest-legacy` first (and `--write` after
+   explicit consent) to consolidate them into `~/.jaiba/`.
+2. **SSOT projection (`jaiba_ssot.py project`):** Project the canonical
+   behavioral contract (`~/.jaiba/contract/jaiba-contract.md`) and base
+   subagent templates (`~/.jaiba/agents/base/*.md`, seeded from
+   `skills/jaiba-configure/assets/agents/*.md`) into
+   `~/.cursor/jaiba-contract.md` and `~/.cursor/agents/<role>.md` via
+   `python3 scripts/jaiba_ssot.py project` (with no custom Cursor scaffold).
+3. **Instruction linkage:** Keep `global-instruction-file: "pointer"` in
+   `~/.jaiba/config.yaml`, or link `~/.cursor/jaiba-contract.md` via a pointer
+   in Cursor's global instruction or rules configuration after obtaining user
+   consent.
+4. **Shared skills (Option A):** Install and discover shared global skills in
+   `~/.agents/skills/` (`skills-dir: "~/.agents/skills"` in
+   `~/.jaiba/config.yaml`), or manage global packages with `npx skills` (`-g`),
+   with `~/.cursor/skills/` as an optional host-specific fallback.
