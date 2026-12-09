@@ -3,7 +3,7 @@
   "purpose": "reviewed source drift for immutable Phase4 T-021 historical rehearsal recordings",
   "source_hash_algorithm": "SHA-256 of canonical compact JSON encoding of decoded UTF-8 source text (surface_rehearsal.digest); no source normalization",
   "recording_policy": "Recorded journals and index are immutable; replay validates historical protocol evidence, not current-source execution. No recapture or fresh model run is claimed.",
-  "review_scope": "The Phase4 T-021 recordings predate T-023 and T-024. Reviewed post-recording source paths cover ADR-014 (jaiba-memory-surface 1.1.0), ADR-015/ADR-016/ADR-017 (native-plan-client, lane routing, researcher model policy), ADR-019/PR-22 (3-level memory notices, local routing-sync, 1.1.0 archive receipts), ADE Phases 2-3 (T-006 atomic v2 bindings, T-008 Pattern 1 affinity/SSOT config, T-009 Pattern 2 Worktree Worker Link), and ssot-conduct-orchestration-and-pr23-fixes (retired cross-agent-bridge/tier-affinity, ~/.jaiba/conduct.yaml with roles > tiers and phases.spec.plan-mode, jaiba-orchestrator-surface 1.0.0, 4-rung dispatch ladder, and Option A .agents/skills/ + researcher projection notes). T-033 is not the provenance of any listed change.",
+  "review_scope": "The Phase4 T-021 recordings predate T-023 and T-024. Reviewed post-recording source paths cover ADR-014 (jaiba-memory-surface 1.1.0), ADR-015/ADR-016/ADR-017 (native-plan-client, lane routing, researcher model policy), ADR-019/PR-22 (3-level memory notices, local routing-sync, 1.1.0 archive receipts), ADE Phases 2-3 (T-006 atomic v2 bindings, T-008 Pattern 1 affinity/SSOT config, T-009 Pattern 2 Worktree Worker Link), and ssot-conduct-orchestration-and-pr23-fixes (retired cross-agent-bridge/tier-affinity, ~/.jaiba/conduct.yaml with roles > tiers and phases.spec.plan-mode, jaiba-orchestrator-surface 1.0.0, 4-rung dispatch ladder, and Option A .agents/skills/ + researcher projection notes); commit 51285d6 (bump: version 3.6.0 → 4.0.0) further drifted conduct/ask/fast SKILL.md hashes. T-033 is not the provenance of any listed change.",
   "changed_sources": {
     "skills/create-memory/references/resolution.md": {
       "recorded_source_sha256": "2875ae3fa180b27058ae47485199b0fa53950d37b2a142bfad03d7df15922c2e",
@@ -25,9 +25,9 @@
     },
     "skills/conduct/SKILL.md": {
       "recorded_source_sha256": "7f461749b3ec9bbdf06033c9d16fab24a23200c54ebb2a913fbbc5ef81f4fe22",
-      "current_source_sha256": "91e6c74f454de2b14cc7f17a08afd91c742e7d16a8580acb779e76a7202f6b88",
+      "current_source_sha256": "448c4b76f7aa811b5b34fd18a1ee5c02ce978f6d5fb4498ad493ad87f394e574",
       "classification": "known post-recording T-009 source change",
-      "reason": "T-009: added 1.1.0 consumer discovery, native-plan-client/3-level memory notices, Pattern 2 /conduct execute T-NNN + Worktree Worker Link routing, and ssot-conduct-orchestration-and-pr23-fixes 4-rung dispatch ladder (`orchestrator-adapter`, `native-subagents`, `manual-handoff`, `inline`), `~/.jaiba/conduct.yaml` (`roles > tiers`, `phases.spec.plan-mode`), and `jaiba-orchestrator-surface` 1.0.0 delegation governance."
+      "reason": "T-009: added 1.1.0 consumer discovery, native-plan-client/3-level memory notices, Pattern 2 /conduct execute T-NNN + Worktree Worker Link routing, and ssot-conduct-orchestration-and-pr23-fixes 4-rung dispatch ladder (`orchestrator-adapter`, `native-subagents`, `manual-handoff`, `inline`), `~/.jaiba/conduct.yaml` (`roles > tiers`, `phases.spec.plan-mode`), and `jaiba-orchestrator-surface` 1.0.0 delegation governance; commit 51285d6 (bump: version 3.6.0 → 4.0.0) refreshed current-source hash."
     },
     "skills/conduct/references/execute-mode.md": {
       "recorded_source_sha256": "0a0c2428b7bbe10a3e46c7ecbb356ffb029f0d78ea6ec566128c2bfde29aa7a2",
@@ -85,9 +85,9 @@
     },
     "skills/ask/SKILL.md": {
       "recorded_source_sha256": "5f881d2e0707ba00488ca98b6d6e6f2dc97b2623d089864a931adf9c3ed13fa8",
-      "current_source_sha256": "0296efae22cddd15449829a3a51b74512bca02d197279bddff4e02789a23b751",
+      "current_source_sha256": "0910c0a5b51471c3d663173d046361f61adbe0cfa2612d4e3855940470421832",
       "classification": "known post-recording T-006 source change",
-      "reason": "T-006: aligns ask lane with 1.1.0 Step 0, ADR-016 side-question routing, ADR-019 local routing-sync exception, atomic temp+rename v2 binding auto-generation, and ssot-conduct-orchestration-and-pr23-fixes Option A `.agents/skills/` + `~/.jaiba/agents/base/researcher.md` projection notes."
+      "reason": "T-006: aligns ask lane with 1.1.0 Step 0, ADR-016 side-question routing, ADR-019 local routing-sync exception, atomic temp+rename v2 binding auto-generation, and ssot-conduct-orchestration-and-pr23-fixes Option A `.agents/skills/` + `~/.jaiba/agents/base/researcher.md` projection notes; commit 51285d6 (bump: version 3.6.0 → 4.0.0) refreshed current-source hash."
     },
     "skills/ask/references/handoff.md": {
       "recorded_source_sha256": "d6c2669896d94bea3d2bc6335614e9f68f2804f61e7d01c5c6784a692307f21c",
@@ -103,9 +103,9 @@
     },
     "skills/fast/SKILL.md": {
       "recorded_source_sha256": "3f869eed2d7d46cadf4d6583e276f7a1258098acd4f51009df053da32ee89501",
-      "current_source_sha256": "9ec44f5563c57f236bfd7efb07b6cbe0a48d8ee80ef17a18270bee7848c06677",
+      "current_source_sha256": "cde1a7b9b78bb93344dcd9d26fefc43799314489bd4d96717655f1c9737f32a0",
       "classification": "known post-recording T-006 source change",
-      "reason": "T-006: aligns fast lane with 1.1.0 Step 0, ADR-016 out-of-plan routing, ADR-019 notices, and atomic temp+rename v2 binding auto-generation."
+      "reason": "T-006: aligns fast lane with 1.1.0 Step 0, ADR-016 out-of-plan routing, ADR-019 notices, and atomic temp+rename v2 binding auto-generation; commit 51285d6 (bump: version 3.6.0 → 4.0.0) refreshed current-source hash."
     },
     "skills/fast/references/plan-adjustment.md": {
       "recorded_source_sha256": "52c46db24dc32088ab2c4a19f4c85141b57061c91c4293f908a8ff9d0dbb2dd8",
