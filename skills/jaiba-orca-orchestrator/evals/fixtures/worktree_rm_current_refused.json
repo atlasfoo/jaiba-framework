@@ -1,0 +1,5 @@
+{
+  "ok": false,
+  "error": "worktree_rm_refused_current",
+  "detail": "--worktree current and active are refused"
+}

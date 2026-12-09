@@ -1,0 +1,13 @@
+{
+  "ok": true,
+  "result": {
+    "workers": [
+      {
+        "dispatchId": "ctx_active_999",
+        "terminalState": "active",
+        "liveness": "live",
+        "worktreePath": "/tmp/jaiba-coordinator"
+      }
+    ]
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "ok": true,
+  "result": {
+    "dispatchId": "ctx_child_001",
+    "taskId": "task_001",
+    "runId": "run_001",
+    "status": "ready",
+    "keepOpenByDefault": true,
+    "worktree": {
+      "mode": "new-child",
+      "path": "/tmp/jaiba-worktree-t001",
+      "branch": "atlasfoo/jaiba-t001",
+      "selector": "path:/tmp/jaiba-worktree-t001"
+    }
+  }
+}

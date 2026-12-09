@@ -1,0 +1,8 @@
+{
+  "ok": true,
+  "result": {
+    "dispatchId": "ctx_child_001",
+    "status": "released",
+    "terminalState": "released"
+  }
+}

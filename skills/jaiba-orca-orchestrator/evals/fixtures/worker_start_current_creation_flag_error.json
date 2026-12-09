@@ -1,0 +1,5 @@
+{
+  "ok": false,
+  "error": "creation_flags_rejected_for_current",
+  "detail": "Creation flags (--name, --repo, --base-branch, --display-name, --comment, --setup) are rejected for current/existing worktrees"
+}

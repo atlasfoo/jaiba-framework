@@ -1,0 +1,13 @@
+{
+  "ok": true,
+  "result": {
+    "dispatchId": "ctx_curr_001",
+    "taskId": "task_002",
+    "runId": "run_001",
+    "status": "ready",
+    "worktree": {
+      "mode": "current",
+      "path": "/tmp/jaiba-coordinator"
+    }
+  }
+}

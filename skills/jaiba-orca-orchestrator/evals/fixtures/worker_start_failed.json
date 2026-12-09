@@ -1,0 +1,12 @@
+{
+  "ok": false,
+  "stage": "launch",
+  "failedStage": "agent_spawn",
+  "error": "spawn_failed",
+  "residualResources": [
+    {
+      "kind": "terminal",
+      "handle": "TERM_RESIDUAL_1"
+    }
+  ]
+}

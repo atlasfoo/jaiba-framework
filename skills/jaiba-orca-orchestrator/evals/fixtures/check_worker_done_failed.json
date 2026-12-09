@@ -1,0 +1,13 @@
+{
+  "ok": true,
+  "messages": [
+    {
+      "id": "msg_done_fail_001",
+      "type": "worker_done",
+      "dispatchId": "ctx_child_001",
+      "taskId": "task_001",
+      "outcome": "failed",
+      "body": "1. Diff summary\nPartial edit.\n\n2. Decisions\nStopped on failing gate.\n\n3. Gate result\nunittest exit 1.\n\n4. Obstacles / deviations\nFailing assertion."
+    }
+  ]
+}
