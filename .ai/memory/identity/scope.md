@@ -3,7 +3,7 @@ type: scope
 title: "Scope"
 description: "The JAIBA skillset, its memory model, and its subagent battery — not any one project built with it."
 tags: [identity, scope, boundaries]
-updated: "2026-11-13"
+updated: "2026-12-08"
 ---
 
 # Scope
@@ -19,7 +19,7 @@ updated: "2026-11-13"
     tasks → execute → validate → summarize), `fast` (implicit inline
     lane), `ask` (implicit read-only lane).
   - The meta skills: `jaiba-configure` (machine-level setup: global
-    contract, skillset, subagent battery), `jaiba-init` (repo-scoped
+    contract, skillset, subagent battery, `probe` / self-repair), `jaiba-init` (repo-scoped
     bootstrap + `update-brain` modes: `initialize`, `update`,
     `migrate`, `migrate-surface`), `jaiba-doctor` (health checks: memory
     coherence, tool state, reference health), `create-knowledge` (converts
@@ -27,6 +27,9 @@ updated: "2026-11-13"
     conforms, upgrades and installs memory-surface adapters).
   - The first-party reference memory surface: `jaiba-engram-memory`
     (optional adapter implementing protocol `JAIBA4` / `jaiba-engram-storage/4`).
+  - The first-party optional orchestrator adapter: `jaiba-orca-orchestrator`
+    (outside `assets/skillset.txt`, opt-in pinned offer implementing
+    `jaiba-orchestrator-surface` 1.0.0 over local Orca CLI).
   - The memory model itself: the concept-bundle and legacy-flat layouts
     of `.ai/memory/`, the `.ai/work/` executive-memory shape, external
     surfaces under `jaiba-memory-surface` 1.1.0, and the dual-resolution rule.
@@ -61,12 +64,12 @@ updated: "2026-11-13"
 
 ## Sub-units
 
-Single-unit repository: **"Single unit."** The nine skills
+Single-unit repository: **"Single unit."** The ten skills
 (`conduct`, `ask`, `fast`, `jaiba-configure`, `jaiba-init`,
 `jaiba-doctor`, `create-knowledge`, `create-memory`,
-`jaiba-engram-memory`) are components of one deliverable — the JAIBA
-skillset — not independently deliverable units with separate consumers,
-so `identity/units/` does not exist.
+`jaiba-engram-memory`, `jaiba-orca-orchestrator`) are components of one
+deliverable — the JAIBA skillset — not independently deliverable units
+with separate consumers, so `identity/units/` does not exist.
 
 ## Relations
 

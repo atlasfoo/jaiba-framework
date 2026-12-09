@@ -3,7 +3,7 @@ type: quality-gate
 title: "Quality Gate"
 description: "Evals and JSON-asset validity, shell-script syntax, description-length, contract lockstep, version lockstep, actions-pinned-by-SHA, injection-fixture probe, orphaned-citation review, and Python stdlib eval suites."
 tags: [identity, quality-gate, verification]
-updated: "2026-11-27"
+updated: "2026-12-08"
 ---
 
 # Quality Gate
@@ -29,9 +29,11 @@ workflow.
 A phase is **not done** until all of these pass. If any fails, fix it
 atomically before moving on.
 
-- **Evals & JSON asset validity:** `jq empty skills/*/evals/evals.json skills/*/assets/*.json` — every
-  skill's eval fixture file and JSON schema/asset (e.g. `conduct.schema.json` per
-  [ADR-020](../decisions/020-global-ssot-multi-host-projection.md)) must be valid JSON.
+- **Evals & JSON asset validity:** `jq empty skills/*/evals/evals.json skills/*/assets/*.json skills/jaiba-orca-orchestrator/evals/fixtures/*.json` — every
+  skill's eval fixture file, adapter JSON fixture, and JSON schema/asset
+  (`config.schema.json`, `mappings.schema.json`, and `conduct.schema.json` per
+  [ADR-020](../decisions/020-global-ssot-multi-host-projection.md) and
+  [ADR-022](../decisions/022-first-party-orchestrator-adapters-and-self-repair.md)) must be valid JSON.
 - **Shell script syntax:** `bash -n skills/conduct/scripts/archive.sh
   skills/doctor/scripts/check-tools.sh` — every verification script
   must parse. `greeting.sh` left this list when it was deleted
@@ -87,11 +89,14 @@ summary and require corrective action before closing.
   cover it).
 - **Python stdlib test suites:** run
   `python3 -m unittest discover skills/doctor/evals`,
-  `python3 -m unittest discover skills/jaiba-configure/evals` and
-  `python3 -m unittest discover skills/conduct/evals` — all must pass
-  (63 tests across `doctor`, `jaiba-configure`, and `conduct`; see
-  [ADR-020](../decisions/020-global-ssot-multi-host-projection.md) and
-  [ADR-021](../decisions/021-multi-agent-orchestration-and-atomic-bindings.md)).
+  `python3 -m unittest discover skills/jaiba-configure/evals`,
+  `python3 -m unittest discover skills/conduct/evals` and
+  `python3 -m unittest discover skills/jaiba-orca-orchestrator/evals` — all
+  must pass (153 tests across `doctor` (12), `jaiba-configure` (48),
+  `conduct` (25), and `jaiba-orca-orchestrator` (68); see
+  [ADR-020](../decisions/020-global-ssot-multi-host-projection.md),
+  [ADR-021](../decisions/021-multi-agent-orchestration-and-atomic-bindings.md), and
+  [ADR-022](../decisions/022-first-party-orchestrator-adapters-and-self-repair.md)).
 
 **Security scan:** none configured — omitted, not `[MISSING]`; this
 repo ships no executable application code for a scanner to analyze.
