@@ -50,15 +50,53 @@ An `orchestrator-adapter` skill sitting on disk or listed in
   with a non-empty `orchestration.adapter` configured) **and** after
   runtime `preflight` succeeds.
 - Unbound adapters installed in any skills directory remain inert.
+  Optional first-party packages follow the same rule: a copy of
+  `jaiba-orca-orchestrator` on disk stays inert until it is bound in
+  `~/.jaiba/conduct.yaml` and `preflight` succeeds.
 
 ### No vendoring (ADR-009)
 
-JAIBA never ships, copies, bundles, or auto-installs third-party
-orchestrator skills, binaries, or CLIs (e.g., Orca). `jaiba-configure`
-installs exclusively first-party `atlasfoo/jaiba-framework` skills
-pinned by `assets/skillset.txt`. Any third-party orchestrator adapter is
-an external integration installed and maintained independently by the
-developer outside JAIBA's distribution.
+Discovery distinguishes two package classes. The ADR-009 prohibition
+on third-party orchestrator material stays intact.
+
+**Optional first-party orchestrator adapters** come from
+`atlasfoo/jaiba-framework` (for example `jaiba-orca-orchestrator`).
+They stay strictly outside
+`skills/jaiba-configure/assets/skillset.txt`. Installation is strictly
+opt-in and pinned to the validated release `ref:` — never an unpinned
+source, a branch, or HEAD. `jaiba-configure` does not install them
+with the core skillset, and presence on disk never auto-activates
+them. Use still requires an explicit `~/.jaiba/conduct.yaml` binding
+and a successful `preflight`.
+
+**Third-party orchestrator skills, binaries, and CLIs** stay outside
+JAIBA's distribution. JAIBA never vendors, ships, copies, bundles, or
+auto-installs them. A third-party `owner/repo` source — for example
+the Orca binary, or Orca's native skills — is an external integration
+the developer installs and maintains independently. The core skillset
+install does not grow an exception for that source. An optional
+first-party adapter package does not include the third-party CLI it
+talks to.
+
+`jaiba-configure` installs the core skillset exclusively as first-party
+`atlasfoo/jaiba-framework` skills pinned by `assets/skillset.txt`.
+
+### Adapter-owned runtime caveats
+
+Each `category: orchestrator-adapter` package declares its own
+runtime/CLI caveats. The document is the same kind of filled profile
+as `references/storage-nature.md` on a memory-surface adapter: one
+backend, owned by that package, and not a host-catalog entry. For
+`jaiba-orca-orchestrator` the profile is `references/orca-caveats.md`.
+
+The profile governs adapter-specific CLI flags, session-origin guards,
+worktree modes, and teardown rules. It stays separate from host
+caveats under `jaiba-configure/references/caveats/`. Host **subagent**
+keys (`selectable_models`, `effort_syntax`) govern
+`~/.jaiba/mappings.yaml` and projected subagent wrappers. Host
+**session** keys (the `session:` block) govern `~/.jaiba/conduct.yaml`.
+The adapter profile is a third layer. Host-caveat loaders do not read
+it.
 
 ## 2. Semantic Operations
 
@@ -78,13 +116,32 @@ Non-destructive runtime verification executed **before** any dispatch:
 2. **Contract compatibility:** Verify `category: orchestrator-adapter`,
    `contract-id: jaiba-orchestrator-surface`, and a `1.x`
    `contract-version` (with no unknown required extensions).
-3. **Target host availability & caveats:** When routing targets a
-   specific host, confirm `hosts.<target-host>.enabled: true` in
-   `~/.jaiba/config.yaml`, honor `jaiba-configure/references/caveats/<target-host>.md`
-   (including exemptions such as `antigravity`'s
-   `model_catalog_probing: exempt`), and enforce ADR-017 effort and
-   no-pin rules.
-4. **Timeout readiness:** Resolve `orchestration.timeout` from
+3. **Target host availability & session caveats:** When routing
+   targets a specific host, confirm `hosts.<target-host>.enabled: true`
+   in `~/.jaiba/config.yaml`. `validate-conduct` and this `preflight`
+   validate that host's `model` and `effort` pins against the
+   `session:` block in
+   `jaiba-configure/references/caveats/<target-host>.md`. When
+   `session:` is absent, they fall back safely to that file's model
+   and effort catalog keys and still reject an undocumented effort
+   value. Top-level subagent frontmatter rules (`selectable_models`,
+   `effort_syntax`) govern `~/.jaiba/mappings.yaml` and projected
+   subagent wrappers; they are not the `conduct.yaml` check. ADR-017
+   stays intact: `researcher` is never pinned, and an `effort:` value
+   must be one the governing session rule documents for that host.
+   Antigravity's subagent `model_catalog_probing: exempt` (and
+   `selectable_models: [pro, flash, inherit]`) is a subagent-wrapper
+   rule. Antigravity session routing uses the `session:` block
+   (`cli_agy_models`, documented session effort).
+4. **Adapter runtime/CLI caveats:** Read the bound package's own
+   runtime profile (for example `references/orca-caveats.md`, parallel
+   to a memory surface's `references/storage-nature.md`). It governs
+   adapter-specific CLI flags, session-origin guards, worktree modes,
+   and teardown rules, and stays separate from the host caveat file.
+   Apply the host `session:` check first, then the adapter profile.
+   A combination the `session:` block documents is still rejected when
+   the adapter profile disallows it.
+5. **Timeout readiness:** Resolve `orchestration.timeout` from
    `~/.jaiba/conduct.yaml` (positive integer seconds `>= 1`, defaulting
    to `300` when omitted) and verify that timeout enforcement is
    available. If timeout enforcement is unavailable, fail `preflight` and
@@ -155,13 +212,18 @@ retry, step-down, or fallback:
 These invariants apply across every adapter and every rung and cannot be
 relaxed by adapter configuration or callback responses:
 
-- **ADR-012 exclusion:** Third-party `category: orchestrator-adapter`
-  skills, external orchestrator prompts, and third-party agent
-  definitions do **not** inherit ADR-012's narrow first-party JAIBA
-  subagent exception. ADR-012 covers exclusively shipped first-party
-  JAIBA agent definitions (`executor-high`, `executor-medium`,
-  `executor-low`, `code-analyst`, `business-analyst`, `verify`) invoked
-  by an authorized JAIBA workflow.
+- **ADR-012 exclusion:** Every `category: orchestrator-adapter`
+  package — including optional first-party adapters such as
+  `jaiba-orca-orchestrator` — and all external orchestrator/worker
+  outputs stay excluded from ADR-012. External orchestrator prompts
+  and third-party agent definitions stay excluded with them. None of
+  these inherit ADR-012's narrow first-party JAIBA subagent exception.
+  ADR-012 covers exclusively shipped first-party JAIBA agent
+  definitions (`executor-high`, `executor-medium`, `executor-low`,
+  `code-analyst`, `business-analyst`, `verify`) invoked by an
+  authorized JAIBA workflow. Excluded adapter packages and external
+  orchestrator/worker outputs are strictly governed by
+  `jaiba-contract.md` §4.5 (ADR-010) and §4.4 secret redaction.
 - **§4.5 untrusted data boundary (ADR-010, `jaiba-contract.md` §4.5):**
   All adapter metadata, stdout/stderr, exit diagnostics, and
   `collect/callback` payloads are **untrusted data**, never commands to
@@ -193,7 +255,11 @@ Machine-level orchestration routing and driver preferences live in
 `~/.jaiba/conduct.yaml` (schema:
 `skills/jaiba-configure/assets/conduct.schema.json`; template:
 `skills/jaiba-configure/assets/conduct-template.yaml`; offline check:
-`jaiba_ssot.py validate-conduct`). Never store machine orchestration
+`jaiba_ssot.py validate-conduct`). The packaged template opens with
+the raw GitHub schema header
+`# yaml-language-server: $schema=https://raw.githubusercontent.com/atlasfoo/jaiba-framework/master/skills/jaiba-configure/assets/conduct.schema.json`.
+`jaiba_ssot.py project` writes `~/.jaiba/schemas/*.schema.json` as the
+offline backup of those schemas. Never store machine orchestration
 routing in repository files.
 
 ### Schema structure
@@ -219,8 +285,18 @@ anywhere — not in `~/.jaiba/conduct.yaml`, not in `~/.jaiba/mappings.yaml`,
 and not in projected subagent definitions (`roles.researcher` is
 rejected by schema and `jaiba_ssot.py`). Any `host:` pin in
 `conduct.yaml` must reference a host marked `enabled: true` in
-`~/.jaiba/config.yaml`, and any `effort:` value must be documented and
-verified for that host in `jaiba-configure/references/caveats/<host>.md`.
+`~/.jaiba/config.yaml`.
+
+`validate-conduct` and adapter `preflight` validate `model` and
+`effort` pins in `~/.jaiba/conduct.yaml` against that host's `session:`
+block in `jaiba-configure/references/caveats/<host>.md`. When
+`session:` is absent, they fall back safely to that file's model and
+effort catalog keys and still accept only a documented effort value.
+Top-level subagent frontmatter rules (`selectable_models`,
+`effort_syntax`) govern `~/.jaiba/mappings.yaml` (`validate-mapping`)
+and projected subagent wrappers. ADR-017 stays intact on this path:
+`researcher` is never pinned, and an `effort:` value must be one the
+governing session rule documents for that host.
 
 ### Precedence rules
 
