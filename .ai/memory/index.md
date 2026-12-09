@@ -3,7 +3,7 @@ type: index
 title: "JAIBA Framework — memory index"
 description: "Entry point to this repository's constitutive memory."
 tags: [index]
-updated: "2026-11-27"
+updated: "2026-12-08"
 ---
 
 # JAIBA Framework — Memory Index
@@ -70,6 +70,7 @@ story.
 - [ADR-019 — Proactive 3-level memory migration, onboarding guards, and daily version check](decisions/019-proactive-memory-migration.md) — Enforces non-blocking v1/v2 migration notices, silent filesystem v2 binding auto-generation, chained v1->v2->v3 jaiba-init flow with automatic jaiba-doctor, traceless shareability warnings, unorchestrated session/native-plan guards, and a daily .atl/framework-version.json check.
 - [ADR-020 — Global machine SSOT (~/.jaiba/) and multi-host projection](decisions/020-global-ssot-multi-host-projection.md) — Replaces standalone per-agent silos with a ~/.jaiba/ 3-file SSOT (config.yaml, mappings.yaml, conduct.yaml + conduct.schema.json), Option A ~/.agents/skills/ skillset, and stdlib jaiba_ssot.py projection/migration across N >= 1 enabled hosts.
 - [ADR-021 — Multi-agent orchestration, jaiba-orchestrator-surface, and atomic v2 bindings](decisions/021-multi-agent-orchestration-and-atomic-bindings.md) — Defines declarative jaiba-orchestrator-surface 1.0.0 and the 4-rung dispatch ladder, retires cross-agent-bridge and tier-affinity into ~/.jaiba/conduct.yaml while preserving mono-agent zero-config and trust invariants, and enforces atomic temp + rename v2 bindings.
+- [ADR-022 — First-party optional orchestrator adapters, scoped host caveats, and subagent self-repair](decisions/022-first-party-orchestrator-adapters-and-self-repair.md) — Distributes optional first-party orchestrator adapters (jaiba-orca-orchestrator) outside skillset.txt without auto-activation or ADR-012 exemption, splits host caveats into subagents vs. session scopes with Antigravity tools: projection and Draft 2020-12 raw GitHub schemas, and adds jaiba-configure:probe self-repair, per-model effort exclusions, and sanitized upstream issue drafts.
 
 ## `reference`
 
@@ -81,6 +82,7 @@ One file per external surface.
 - [`skills` CLI (`npx skills`)](references/skills-cli.md) — Package manager for Agent Skills; installs/updates this repo's vendored external skills and is how downstream repos adopt JAIBA itself.
 - [commitizen](references/commitizen.md) — Computes the framework's single version from Conventional Commits and keeps skills/*/SKILL.md, skillset.txt's ref:, and README.md in lockstep via .cz.toml's version_files.
 - [GitHub Actions (release automation)](references/github-actions.md) — Two workflows — bump.yml (push to master, creates a version tag and generated-notes GitHub Release via a GitHub App) and commit-check.yml (PR, validates Conventional Commits) — both with every `uses:` pinned by full commit SHA.
+- [Orca CLI (local orchestration runtime)](references/orca-cli.md) — External CLI for the optional first-party jaiba-orca-orchestrator adapter; provides local multi-agent worker lifecycle, worktree isolation, and message/wait orchestration under jaiba-orchestrator-surface 1.0.0.
 
 ## `log-entry`
 
