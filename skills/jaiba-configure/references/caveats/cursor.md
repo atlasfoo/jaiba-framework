@@ -12,6 +12,13 @@ emits_permission_map: false
 model_catalog_probing: cli_first_acp_fallback
 effort_syntax: inline_model_parameter
 effort_parameter_pattern: "<id>[effort=<val>]"
+effort_unsupported_models:
+  - "composer*"
+session:
+  model_catalog_probing: cli_first_acp_fallback
+  effort_syntax: cli_flag
+  effort_unsupported_models:
+    - "composer*"
 researcher_model_pin: forbidden
 researcher_effort: forbidden
 ---
@@ -66,6 +73,29 @@ Cursor documents effort as an inline model ID parameter:
 - **No separate key:** Do not emit a top-level `effort:` key on Cursor.
 - **No unofficial suffixes:** Do not append forum suffixes (e.g., `-high`) to
   model names.
+- **Composer family (Cursor Grok build):** Since the Cursor Grok build, the
+  `composer` family (`composer*`, e.g., `composer-2.5`) supports only
+  normal/fast modes and rejects effort parameters / `--effort`. Omit `effort`
+  for `composer*` models (`model-effort-unsupported`). Models such as
+  `grok-4.7` still accept `--effort`.
+
+## Session Scope (`conduct.yaml`)
+
+When routing orchestration in `~/.jaiba/conduct.yaml` to `cursor`,
+`jaiba_ssot.py validate-conduct` checks the `session:` scope
+(`model_catalog_probing: cli_first_acp_fallback`, `effort_syntax: cli_flag`):
+
+- **Separate `model:` and `effort:` fields:** In `conduct.yaml`, store the base
+  model ID in `model:` and the effort value in `effort:` separately (passed as
+  CLI flags when supported), rather than subagent frontmatter's inline
+  `<id>[effort=<val>]` format.
+- **Composer family (Cursor Grok build):** Since the Cursor Grok build, the
+  `composer` family (`composer*`, e.g., `composer-2.5`) supports only
+  normal/fast modes and rejects effort parameters / `--effort`. Omit `effort`
+  for `composer*` models (`model-effort-unsupported`). Models such as
+  `grok-4.7` still accept `--effort`.
+- **ADR-017 preservation:** `roles.researcher` remains strictly unpinned across
+  both scopes.
 
 ## Researcher Role Rule
 

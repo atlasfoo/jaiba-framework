@@ -1,0 +1,148 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/atlasfoo/jaiba-framework/master/skills/jaiba-configure/assets/config.schema.json",
+  "title": "JAIBA Global SSOT Configuration (config.yaml)",
+  "description": "Schema for ~/.jaiba/config.yaml defining schema version, host registrations, paths, and optional memory-surface adapters.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "hosts"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "integer",
+      "const": 1,
+      "description": "Configuration schema version (must be 1)."
+    },
+    "native-plan-client": {
+      "type": "string",
+      "enum": [
+        "auto",
+        "on",
+        "off"
+      ],
+      "description": "Global native plan client preference."
+    },
+    "contract-path": {
+      "type": "string",
+      "description": "Path to the canonical behavioral contract."
+    },
+    "skills-dir": {
+      "type": "string",
+      "description": "Path to the shared skills directory."
+    },
+    "hosts": {
+      "type": "object",
+      "description": "Registered host environments.",
+      "additionalProperties": false,
+      "properties": {
+        "antigravity": {
+          "$ref": "#/$defs/hostConfig"
+        },
+        "claude-code": {
+          "$ref": "#/$defs/hostConfig"
+        },
+        "opencode": {
+          "$ref": "#/$defs/hostConfig"
+        },
+        "cursor": {
+          "$ref": "#/$defs/hostConfig"
+        },
+        "gemini-cli": {
+          "$ref": "#/$defs/hostConfig"
+        },
+        "windsurf": {
+          "$ref": "#/$defs/hostConfig"
+        },
+        "github-copilot": {
+          "$ref": "#/$defs/hostConfig"
+        },
+        "agents": {
+          "$ref": "#/$defs/hostConfig"
+        }
+      }
+    },
+    "memory-adapters": {
+      "type": "array",
+      "description": "Optional registry of installed memory surface adapters.",
+      "items": {
+        "$ref": "#/$defs/memoryAdapter"
+      }
+    }
+  },
+  "$defs": {
+    "hostConfig": {
+      "type": "object",
+      "description": "Per-host registration. Only 'enabled' is required.",
+      "additionalProperties": false,
+      "required": [
+        "enabled"
+      ],
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "Whether projection is active for this host."
+        },
+        "config-root": {
+          "type": "string",
+          "description": "Host configuration root directory."
+        },
+        "global-instruction-file": {
+          "type": "string",
+          "description": "Host global instruction file name, or 'pointer'."
+        },
+        "native-plan-client": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "on",
+            "off"
+          ],
+          "description": "Per-host native plan client override."
+        }
+      }
+    },
+    "memoryAdapter": {
+      "type": "object",
+      "description": "Installed memory-surface adapter record.",
+      "additionalProperties": false,
+      "required": [
+        "adapter-id",
+        "name",
+        "category",
+        "version"
+      ],
+      "properties": {
+        "adapter-id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "memory-surface",
+            "memory-surface-draft"
+          ]
+        },
+        "version": {
+          "type": "string"
+        },
+        "contract-id": {
+          "type": "string"
+        },
+        "contract-version": {
+          "type": "string"
+        },
+        "source-host": {
+          "type": "string"
+        },
+        "source-path": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

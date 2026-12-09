@@ -11,6 +11,9 @@ emits_mode_subagent: false
 emits_permission_map: false
 model_catalog_probing: cli_first_acp_fallback
 effort_syntax: none
+session:
+  model_catalog_probing: cli_first_acp_fallback
+  effort_syntax: none
 researcher_model_pin: forbidden
 researcher_effort: forbidden
 ---
@@ -62,6 +65,16 @@ GitHub Copilot does not receive an effort control on the installed battery:
 - Per ADR-017 and `model-discovery.md`, do **not** copy `reasoningEffort` onto
   the definitions installed under `~/.github/copilot/agents/`.
 - Do not emit an `effort:` key or any speculative effort controls.
+
+## Session Scope (`conduct.yaml`)
+
+When validating `~/.jaiba/conduct.yaml` entries targeting `github-copilot`,
+`jaiba_ssot.py validate-conduct` checks the `session:` scope
+(`model_catalog_probing: cli_first_acp_fallback`, `effort_syntax: none`):
+
+- **No effort field:** Under ADR-017, `effort:` is rejected in both `subagents`
+  (`mappings.yaml`) and `session:` (`conduct.yaml`).
+- **ADR-017 preservation:** `roles.researcher` remains strictly forbidden.
 
 ## Researcher Role Rule
 

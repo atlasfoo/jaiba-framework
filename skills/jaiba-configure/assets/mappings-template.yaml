@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/atlasfoo/jaiba-framework/master/skills/jaiba-configure/assets/mappings.schema.json
 # JAIBA Global SSOT Model & Effort Mappings Template (~/.jaiba/mappings.yaml)
 # Defines per-host model & effort pins (hosts.<id>.{tiers, roles}) only.
 # Orchestration routing (phases, tiers, roles, driver, adapter) lives in ~/.jaiba/conduct.yaml.

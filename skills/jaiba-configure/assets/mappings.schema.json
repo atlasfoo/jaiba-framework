@@ -1,0 +1,129 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/atlasfoo/jaiba-framework/master/skills/jaiba-configure/assets/mappings.schema.json",
+  "title": "JAIBA Global SSOT Model & Effort Mappings (mappings.yaml)",
+  "description": "Schema for ~/.jaiba/mappings.yaml defining per-host model and effort pins. Per ADR-017, 'researcher' MUST NEVER appear under tiers or roles.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "hosts"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "integer",
+      "const": 1,
+      "description": "Configuration schema version (must be 1)."
+    },
+    "hosts": {
+      "type": "object",
+      "description": "Per-host model and effort pins.",
+      "additionalProperties": false,
+      "properties": {
+        "antigravity": {
+          "$ref": "#/$defs/hostMapping"
+        },
+        "claude-code": {
+          "$ref": "#/$defs/hostMapping"
+        },
+        "opencode": {
+          "$ref": "#/$defs/hostMapping"
+        },
+        "cursor": {
+          "$ref": "#/$defs/hostMapping"
+        },
+        "gemini-cli": {
+          "$ref": "#/$defs/hostMapping"
+        },
+        "windsurf": {
+          "$ref": "#/$defs/hostMapping"
+        },
+        "github-copilot": {
+          "$ref": "#/$defs/hostMapping"
+        },
+        "agents": {
+          "$ref": "#/$defs/hostMapping"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "hostMapping": {
+      "type": "object",
+      "description": "Tiers and roles for one host. 'researcher' is forbidden in both.",
+      "additionalProperties": false,
+      "properties": {
+        "tiers": {
+          "type": "object",
+          "description": "Tier pins. Per ADR-017, 'researcher' MUST NEVER carry a pin.",
+          "additionalProperties": false,
+          "not": {
+            "required": [
+              "researcher"
+            ]
+          },
+          "properties": {
+            "high": {
+              "$ref": "#/$defs/mappingPin"
+            },
+            "medium": {
+              "$ref": "#/$defs/mappingPin"
+            },
+            "low": {
+              "$ref": "#/$defs/mappingPin"
+            }
+          }
+        },
+        "roles": {
+          "type": "object",
+          "description": "Role pins. Per ADR-017, 'researcher' MUST NEVER carry a pin.",
+          "additionalProperties": false,
+          "not": {
+            "required": [
+              "researcher"
+            ]
+          },
+          "properties": {
+            "executor-high": {
+              "$ref": "#/$defs/mappingPin"
+            },
+            "executor-medium": {
+              "$ref": "#/$defs/mappingPin"
+            },
+            "executor-low": {
+              "$ref": "#/$defs/mappingPin"
+            },
+            "code-analyst": {
+              "$ref": "#/$defs/mappingPin"
+            },
+            "business-analyst": {
+              "$ref": "#/$defs/mappingPin"
+            },
+            "verify": {
+              "$ref": "#/$defs/mappingPin"
+            }
+          }
+        }
+      }
+    },
+    "mappingPin": {
+      "type": "object",
+      "description": "Model, effort, and provenance pin. All fields optional; present values must be non-empty.",
+      "additionalProperties": false,
+      "properties": {
+        "model": {
+          "type": "string",
+          "minLength": 1
+        },
+        "effort": {
+          "type": "string",
+          "minLength": 1
+        },
+        "provenance": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  }
+}
