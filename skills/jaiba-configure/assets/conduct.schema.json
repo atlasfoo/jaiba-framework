@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://jaiba.dev/schemas/conduct.schema.json",
+  "$id": "https://raw.githubusercontent.com/atlasfoo/jaiba-framework/master/skills/jaiba-configure/assets/conduct.schema.json",
   "title": "JAIBA Orchestration & Routing Configuration (conduct.yaml)",
   "description": "Schema for ~/.jaiba/conduct.yaml defining orchestration driver, phase routing, tier defaults, and role overrides.",
   "type": "object",

@@ -7,6 +7,9 @@ neutral_fallback:
   global_instruction_file: pointer
   frontmatter_flavor: standard
   effort_syntax: none
+  session:
+    model_catalog_probing: cli_first_acp_fallback
+    effort_syntax: none
 hosts:
   - antigravity
   - claude-code
@@ -27,15 +30,31 @@ recommendations.
 
 ## Host Taxonomy & Summary Matrix
 
-| Host ID | Display Name | Global Config Root | Global Instruction File | Subagent Frontmatter | Model Probing | Effort Syntax |
+| Host ID | Display Name | Global Config Root | Global Instruction File | Subagent Frontmatter | Subagent Model / Effort | Session Scope (`conduct.yaml`) |
 |---|---|---|---|---|---|---|
-| `antigravity` | Antigravity | `~/.gemini/config/` | `~/.gemini/config/GEMINI.md` (or pointer) | Standard (`name`, `description`, `requires`) | Exempt (`pro`, `flash`, `inherit`) | None (unset) |
-| `claude-code` | Claude Code | `~/.claude/` | `~/.claude/CLAUDE.md` | Standard (`name`, `description`, `requires`) | CLI first / ACP fallback | Top-level `effort:` (`low`..`max`) |
-| `opencode` | OpenCode | `~/.config/opencode/` | `~/.config/opencode/AGENTS.md` | OpenCode (`mode: subagent`, `permission:`) | CLI first / ACP fallback (`provider/model`) | None (unset, ADR-017) |
-| `cursor` | Cursor | `~/.cursor/` | Pointer-based | Standard (`name`, `description`, `requires`) | CLI first / ACP fallback | Inline `model: <id>[effort=<val>]` |
-| `gemini-cli` | Gemini CLI | `~/.gemini/` | `~/.gemini/GEMINI.md` | Standard (`name`, `description`, `requires`) | CLI first / ACP fallback | None (unset, ADR-017) |
-| `windsurf` | Windsurf | `~/.windsurf/` | Pointer-based | Standard (`name`, `description`, `requires`) | CLI first / ACP fallback | None (unset, ADR-017) |
-| `github-copilot` | GitHub Copilot | `~/.github/copilot/` | Pointer-based | Standard (`name`, `description`, `requires`) | CLI first / ACP fallback | None (unset, ADR-017) |
+| `antigravity` | Antigravity | `~/.gemini/config/` | `~/.gemini/config/GEMINI.md` (or pointer) | Standard (`name`, `description`, `requires`, `tools`) | Exempt (`pro`, `flash`, `inherit`) / None | `cli_agy_models`, `cli_flag` (`low`..`max`) |
+| `claude-code` | Claude Code | `~/.claude/` | `~/.claude/CLAUDE.md` | Standard (`name`, `description`, `requires`) | CLI first / ACP fallback / Top-level `effort:` (`low`..`max`) | `cli_first_acp_fallback`, `cli_flag` (`low`..`max`, no `ultracode`) |
+| `opencode` | OpenCode | `~/.config/opencode/` | `~/.config/opencode/AGENTS.md` | OpenCode (`mode: subagent`, `permission:`) | CLI first / ACP fallback (`provider/model`) / None | `cli_first_acp_fallback`, None (ADR-017) |
+| `cursor` | Cursor | `~/.cursor/` | Pointer-based | Standard (`name`, `description`, `requires`) | CLI first / ACP fallback / Inline `<id>[effort=<val>]` | `cli_first_acp_fallback`, `cli_flag` |
+| `gemini-cli` | Gemini CLI | `~/.gemini/` | `~/.gemini/GEMINI.md` | Standard (`name`, `description`, `requires`) | CLI first / ACP fallback / None | `cli_first_acp_fallback`, None (ADR-017) |
+| `windsurf` | Windsurf | `~/.windsurf/` | Pointer-based | Standard (`name`, `description`, `requires`) | CLI first / ACP fallback / None | `cli_first_acp_fallback`, None (ADR-017) |
+| `github-copilot` | GitHub Copilot | `~/.github/copilot/` | Pointer-based | Standard (`name`, `description`, `requires`) | CLI first / ACP fallback / None | `cli_first_acp_fallback`, None (ADR-017) |
+
+## Scope Separation: Subagents vs. Session
+
+Each host caveat distinguishes two independent validation scopes:
+
+1. **Subagent scope (top-level keys):** Governs `~/.jaiba/mappings.yaml`
+   (`validate-mapping`, `harvest-legacy`, `project`) and projected host wrapper
+   frontmatter (`<host>/agents/<role>.md`). On Antigravity, this keeps
+   `selectable_models: [pro, flash, inherit]`, `effort_syntax: none`, and adds
+   `emits_tools_list: true` (`tools_by_role:` projected as `tools:`).
+2. **Session scope (`session:` block):** Governs `~/.jaiba/conduct.yaml`
+   (`validate-conduct`) and interactive/orchestrated session routing. On
+   Antigravity, `session:` allows full session model IDs (`cli_agy_models`) and
+   CLI effort flags (`[low, medium, high, xhigh, max]`) without altering
+   subagent frontmatter constraints. Orchestrator CLI flag restrictions remain
+   separate inside each adapter package (e.g., `orca-caveats.md`).
 
 ## Machine SSOT & Host Projection (`~/.jaiba/`)
 

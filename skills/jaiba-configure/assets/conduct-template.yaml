@@ -1,4 +1,4 @@
-# yaml-language-server: $schema=./schemas/conduct.schema.json
+# yaml-language-server: $schema=https://raw.githubusercontent.com/atlasfoo/jaiba-framework/master/skills/jaiba-configure/assets/conduct.schema.json
 # JAIBA Global SSOT Orchestration & Routing Template (~/.jaiba/conduct.yaml)
 # Defines orchestration driver, phase routing, tier defaults, and role overrides.
 # Managed and validated by jaiba_ssot.py.

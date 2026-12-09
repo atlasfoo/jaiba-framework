@@ -22,6 +22,17 @@ effort_documented_values:
   - max
 effort_forbidden_values:
   - ultracode
+session:
+  model_catalog_probing: cli_first_acp_fallback
+  effort_syntax: cli_flag
+  effort_documented_values:
+    - low
+    - medium
+    - high
+    - xhigh
+    - max
+  effort_forbidden_values:
+    - ultracode
 researcher_model_pin: forbidden
 researcher_effort: forbidden
 ---
@@ -81,6 +92,17 @@ Claude Code supports an optional top-level `effort:` frontmatter key:
 - **Omission rule:** If the model is omitted (inherited), or the installed
   version's docs do not explicitly list the field for that model, leave
   `effort:` unset and note it in the configure report.
+
+## Session Scope (`conduct.yaml`)
+
+When routing orchestration phases, tiers, or roles to `claude-code` in
+`~/.jaiba/conduct.yaml`, `jaiba_ssot.py validate-conduct` checks the `session:`
+scope (`model_catalog_probing: cli_first_acp_fallback`, `effort_syntax: cli_flag`):
+
+- **Documented session effort values:** `low`, `medium`, `high`, `xhigh`, `max`.
+- **Forbidden values:** `ultracode` remains rejected in both `subagents` and
+  `session:` scopes.
+- **ADR-017 preservation:** `roles.researcher` pins remain strictly forbidden.
 
 ## Researcher Role Rule
 

@@ -9,6 +9,41 @@ emits_name: true
 emits_requires: true
 emits_mode_subagent: false
 emits_permission_map: false
+emits_tools_list: true
+tools_by_role:
+  executor-high:
+    - read_file
+    - edit_file
+    - write_file
+    - run_command
+    - send_message
+  executor-medium:
+    - read_file
+    - edit_file
+    - write_file
+    - run_command
+    - send_message
+  executor-low:
+    - read_file
+    - edit_file
+    - write_file
+    - run_command
+    - send_message
+  verify:
+    - read_file
+    - run_command
+    - send_message
+  code-analyst:
+    - read_file
+    - run_command
+    - send_message
+  business-analyst:
+    - read_file
+    - send_message
+  researcher:
+    - read_file
+    - run_command
+    - send_message
 model_catalog_probing: exempt
 selectable_models:
   - pro
@@ -16,6 +51,15 @@ selectable_models:
   - inherit
 default_model_recommendation: inherit
 effort_syntax: none
+session:
+  model_catalog_probing: cli_agy_models
+  effort_syntax: cli_flag
+  effort_documented_values:
+    - low
+    - medium
+    - high
+    - xhigh
+    - max
 researcher_model_pin: forbidden
 researcher_effort: forbidden
 ---
@@ -40,14 +84,32 @@ standard generic frontmatter:
 - `name`: subagent role name (e.g., `executor-medium`)
 - `description`: role description and boundary contract
 - `requires`: required CLI tools list (e.g., `git`, `bash`)
+- `tools`: explicit role tool allow-list projected from `tools_by_role` (`emits_tools_list: true`)
 - `model`: optional model selection (`pro`, `flash`, or omitted for `inherit`)
 
 Frontmatter keys `mode: subagent` and `permission:` are not emitted for
 Antigravity.
 
-## Model Catalog Rules (Antigravity Exception)
+### Role Tools Matrix (`tools:`)
 
-Antigravity is **exempt** from external CLI or ACP model catalog discovery:
+`jaiba_ssot.py project` emits verified Antigravity tool identifiers (`read_file`,
+`edit_file`, `write_file`, `run_command`, `send_message`) per canonical role so
+executors can edit and run gates while read-only roles remain bounded:
+
+| Role | `tools:` |
+|---|---|
+| `executor-high`, `executor-medium`, `executor-low` | `read_file`, `edit_file`, `write_file`, `run_command`, `send_message` |
+| `verify`, `code-analyst`, `researcher` | `read_file`, `run_command`, `send_message` |
+| `business-analyst` | `read_file`, `send_message` |
+
+`researcher` retains read/shell/message access without `edit_file` or `write_file`,
+and never receives `model:` or `effort:` pins (ADR-017).
+
+## Model Catalog Rules (Subagents — Antigravity Exception)
+
+For **projected subagent frontmatter** (`mappings.yaml` and
+`~/.gemini/config/agents/*.md`), Antigravity is **exempt** from external CLI or
+ACP model catalog discovery:
 
 1. **No CLI / ACP probing:** Skip all CLI `models` subcommand execution, ACP
    session initialization, and cross-agent bridge probes. Never launch a bridge
@@ -63,7 +125,7 @@ Antigravity is **exempt** from external CLI or ACP model catalog discovery:
 4. **Write gate:** The write gate only presents and accepts `pro`, `flash`, or
    `inherit`. Any other model identifier is invalid.
 
-## Effort Control Syntax
+## Effort Control Syntax (Subagents)
 
 Antigravity does not support subagent effort control fields:
 
@@ -72,6 +134,22 @@ Antigravity does not support subagent effort control fields:
   parameters in Antigravity subagent frontmatter.
 - ADR-017 strictly forbids inventing an effort control for hosts that do not
   document one.
+
+## Session Scope (`conduct.yaml`)
+
+Orchestration routing in `~/.jaiba/conduct.yaml` targets **Antigravity session**
+execution rather than subagent frontmatter (`mappings.yaml`):
+
+- **Model catalog (`session.model_catalog_probing: cli_agy_models`):** Accepts
+  full Antigravity session model identifiers (for example from `agy models`)
+  rather than the `[pro, flash, inherit]` subagent frontmatter restriction.
+- **Effort control (`session.effort_syntax: cli_flag`):** Accepts documented
+  session effort values `low`, `medium`, `high`, `xhigh`, and `max` in
+  `conduct.yaml` (without requiring `model:` inside `conduct.yaml` when only
+  session effort is routed, though CLI wrappers like Orca may still enforce
+  their own flag rules).
+- **ADR-017 preservation:** `roles.researcher` remains strictly forbidden in
+  `conduct.yaml` and `mappings.yaml`.
 
 ## Researcher Role Rule
 

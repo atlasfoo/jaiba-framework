@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/atlasfoo/jaiba-framework/master/skills/jaiba-configure/assets/config.schema.json
 # JAIBA Global SSOT Configuration Template (~/.jaiba/config.yaml)
 # Single Source of Truth for host registrations, paths, and orchestrator settings.
 # Managed and projected by jaiba_ssot.py.

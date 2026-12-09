@@ -11,6 +11,9 @@ emits_mode_subagent: false
 emits_permission_map: false
 model_catalog_probing: cli_first_acp_fallback
 effort_syntax: none
+session:
+  model_catalog_probing: cli_first_acp_fallback
+  effort_syntax: none
 researcher_model_pin: forbidden
 researcher_effort: forbidden
 ---
@@ -57,6 +60,16 @@ Windsurf does not document a subagent effort control:
 - **Effort syntax:** `none` (leave unset).
 - Per ADR-017, Windsurf's public docs index does not document an effort field.
 - Do not invent an `effort:` key or copy effort parameters from other hosts.
+
+## Session Scope (`conduct.yaml`)
+
+When validating `~/.jaiba/conduct.yaml` entries targeting `windsurf`,
+`jaiba_ssot.py validate-conduct` checks the `session:` scope
+(`model_catalog_probing: cli_first_acp_fallback`, `effort_syntax: none`):
+
+- **No effort field:** Under ADR-017, `effort:` is rejected in both `subagents`
+  (`mappings.yaml`) and `session:` (`conduct.yaml`).
+- **ADR-017 preservation:** `roles.researcher` remains strictly forbidden.
 
 ## Researcher Role Rule
 

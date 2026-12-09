@@ -10,9 +10,12 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import fnmatch
 import os
+import platform
 import posixpath
 import re
+import shlex
 import stat
 import sys
 import tempfile
@@ -55,6 +58,35 @@ RETIRED_MAPPINGS_KEYS = ("tier-affinity", "cross-agent-bridge")
 ADAPTER_SKILL_CATEGORIES = ("memory-surface", "memory-surface-draft", "orchestrator-adapter")
 DEFAULT_CONTRACT_PATH = "~/.jaiba/contract/jaiba-contract.md"
 DEFAULT_SKILLS_DIR = "~/.agents/skills"
+SCHEMA_BASE_URL = "https://raw.githubusercontent.com/atlasfoo/jaiba-framework/master/skills/jaiba-configure/assets"
+CONFIG_SCHEMA_HEADER = f"# yaml-language-server: $schema={SCHEMA_BASE_URL}/config.schema.json\n"
+MAPPINGS_SCHEMA_HEADER = f"# yaml-language-server: $schema={SCHEMA_BASE_URL}/mappings.schema.json\n"
+PROJECTED_SCHEMAS = ("config.schema.json", "mappings.schema.json", "conduct.schema.json")
+VERIFIED_ANTIGRAVITY_TOOLS = frozenset({"read_file", "edit_file", "write_file", "run_command", "send_message"})
+SAFE_TOOL_NAME_RE = re.compile(r"^[a-z][a-z0-9_:-]{0,63}$")
+UPSTREAM_ISSUE_REPO = "atlasfoo/jaiba-framework"
+UPSTREAM_ISSUE_URL = "https://github.com/atlasfoo/jaiba-framework/issues/new"
+ISSUE_SECRET_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("orca_pairing_uri", re.compile(r"orca://pair\?[^\s\"'<>]+", re.IGNORECASE)),
+    ("bearer_header", re.compile(r"(Authorization\s*:\s*Bearer\s+)[^\s\"']+", re.IGNORECASE)),
+    ("bearer_token", re.compile(r"\bBearer\s+[A-Za-z0-9._\-]{6,}")),
+    ("pem_private_key", re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----")),
+    ("sk_token", re.compile(r"\bsk-(?:live-|test-|proj-|ant-)?[A-Za-z0-9_\-]{8,}")),
+    ("gh_token", re.compile(r"\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{8,}")),
+    ("github_pat", re.compile(r"\bgithub_pat_[A-Za-z0-9_]{8,}")),
+    ("aws_access_key", re.compile(r"\bAKIA[0-9A-Z]{16}\b")),
+    ("google_api_key", re.compile(r"\bAIza[0-9A-Za-z\-_]{16,}")),
+    ("slack_token", re.compile(r"\bxox[baprs]-[A-Za-z0-9\-]{8,}")),
+    (
+        "kv_secret",
+        re.compile(
+            r"\b((?:api_key|apikey|secret|secret_key|password|passwd|pairing_code|spawn_token|access_token|auth_token)\s*[:=]\s*)(?:\"[^\"]+\"|'[^']+'|[^\s,;]+)",
+            re.IGNORECASE,
+        ),
+    ),
+)
+UNIX_HOME_PATH_RE = re.compile(r"/(?:home|Users)/[A-Za-z0-9._-]+")
+WIN_HOME_PATH_RE = re.compile(r"[A-Za-z]:\\Users\\[^\\\s\"']+", re.IGNORECASE)
 MAX_UNTRUSTED_BYTES = 262144
 MAX_YAML_DEPTH = 32
 
@@ -113,6 +145,10 @@ DEFAULT_NEUTRAL_CAVEAT: dict[str, Any] = {
     "emits_mode_subagent": False,
     "emits_permission_map": False,
     "effort_syntax": "none",
+    "session": {
+        "model_catalog_probing": "cli_first_acp_fallback",
+        "effort_syntax": "none",
+    },
     "researcher_model_pin": "forbidden",
     "researcher_effort": "forbidden",
 }
@@ -794,14 +830,19 @@ def load_caveats(caveats_dir: Path) -> tuple[dict[str, dict[str, Any]], dict[str
     if index_path.is_file():
         idx_fm, _ = split_frontmatter(read_bounded_text(index_path))
         neutral = dict(DEFAULT_NEUTRAL_CAVEAT)
+        neutral["session"] = dict(DEFAULT_NEUTRAL_CAVEAT["session"])
         nf = idx_fm.get("neutral_fallback")
         if isinstance(nf, dict):
             for k in ("config_root", "subagent_dir", "global_instruction_file", "frontmatter_flavor", "effort_syntax"):
                 if k in nf and nf[k] is not None:
                     neutral[k] = nf[k]
+            if isinstance(nf.get("session"), dict):
+                neutral["session"] = dict(nf["session"])
         caveats["agents"] = neutral
     else:
-        caveats["agents"] = dict(DEFAULT_NEUTRAL_CAVEAT)
+        neutral = dict(DEFAULT_NEUTRAL_CAVEAT)
+        neutral["session"] = dict(DEFAULT_NEUTRAL_CAVEAT["session"])
+        caveats["agents"] = neutral
 
     for md_path in sorted(caveats_dir.glob("*.md")):
         if md_path.name == "index.md":
@@ -911,6 +952,8 @@ def cmd_detect_hosts(args: argparse.Namespace) -> dict[str, Any]:
         "config_yaml": (ssot_root / "config.yaml").is_file(),
         "mappings_yaml": (ssot_root / "mappings.yaml").is_file(),
         "conduct_yaml": (ssot_root / "conduct.yaml").is_file(),
+        "config_schema": (ssot_root / "schemas" / "config.schema.json").is_file(),
+        "mappings_schema": (ssot_root / "schemas" / "mappings.schema.json").is_file(),
         "conduct_schema": (ssot_root / "schemas" / "conduct.schema.json").is_file(),
         "contract": (ssot_root / "contract" / "jaiba-contract.md").is_file(),
         "base_agents_dir": (ssot_root / "agents" / "base").is_dir(),
@@ -992,6 +1035,131 @@ def _validate_single_entry(
     return errors
 
 
+def _resolve_scope_caveat(caveat: dict[str, Any], scope: str) -> dict[str, Any]:
+    """Resolve host validation rules for either 'subagents' or 'session' scope."""
+    if scope == "subagents":
+        return caveat
+    if scope != "session":
+        raise ValueError(f"unsupported caveat scope: {scope}")
+    session_block = caveat.get("session")
+    if not isinstance(session_block, dict):
+        return caveat
+    effective: dict[str, Any] = {
+        "host_id": caveat.get("host_id"),
+        "researcher_model_pin": caveat.get("researcher_model_pin", "forbidden"),
+        "researcher_effort": caveat.get("researcher_effort", "forbidden"),
+    }
+    for key in (
+        "model_catalog_probing",
+        "selectable_models",
+        "effort_syntax",
+        "effort_documented_values",
+        "effort_forbidden_values",
+        "effort_unsupported_models",
+    ):
+        if key in session_block:
+            effective[key] = session_block[key]
+    return effective
+
+
+def _match_effort_unsupported_model(model_str: str | None, caveat: dict[str, Any]) -> str | None:
+    """Return matching glob pattern if the model explicitly disallows effort controls."""
+    if model_str is None:
+        return None
+    raw = caveat.get("effort_unsupported_models")
+    if not isinstance(raw, list):
+        return None
+    low_model = model_str.strip().lower()
+    for pat in raw:
+        if isinstance(pat, str) and pat.strip():
+            cleaned = pat.strip()
+            if fnmatch.fnmatchcase(low_model, cleaned.lower()):
+                return cleaned
+    return None
+
+
+def _validate_role_tools_entry(
+    host_id: str,
+    role: str,
+    caveat: dict[str, Any],
+) -> tuple[list[str] | None, list[dict[str, Any]]]:
+    """Validate explicit role tools list when a caveat sets emits_tools_list: true."""
+    tools_all = caveat.get("tools_by_role")
+    if not isinstance(tools_all, dict) or role not in tools_all:
+        return None, [{
+            "host": host_id,
+            "role": role,
+            "error": "missing-tools-list",
+            "detail": f"Host '{host_id}' has emits_tools_list=true but missing tools_by_role entry for '{role}'",
+        }]
+    raw_tools = tools_all[role]
+    if not isinstance(raw_tools, list) or len(raw_tools) == 0:
+        return None, [{
+            "host": host_id,
+            "role": role,
+            "error": "invalid-tools-list",
+            "detail": f"tools_by_role.{role} on host '{host_id}' must be a non-empty list",
+        }]
+    errors: list[dict[str, Any]] = []
+    cleaned: list[str] = []
+    seen: set[str] = set()
+    for raw_tool in raw_tools:
+        if not isinstance(raw_tool, str):
+            errors.append({
+                "host": host_id,
+                "role": role,
+                "error": "invalid-tool-name",
+                "detail": f"Tool entry in tools_by_role.{role} on host '{host_id}' must be a string",
+            })
+            continue
+        if (
+            raw_tool == ""
+            or raw_tool != raw_tool.strip()
+            or CONTROL_CHAR_RE.search(raw_tool)
+            or any(ch.isspace() for ch in raw_tool)
+            or not SAFE_TOOL_NAME_RE.match(raw_tool)
+        ):
+            errors.append({
+                "host": host_id,
+                "role": role,
+                "error": "invalid-tool-name",
+                "detail": f"Invalid tool name '{raw_tool}' in tools_by_role.{role} on host '{host_id}'",
+            })
+            continue
+        if host_id == "antigravity" and raw_tool not in VERIFIED_ANTIGRAVITY_TOOLS:
+            errors.append({
+                "host": host_id,
+                "role": role,
+                "error": "invalid-tool-name",
+                "detail": f"Unverified Antigravity tool '{raw_tool}' in tools_by_role.{role}",
+            })
+            continue
+        if raw_tool in seen:
+            errors.append({
+                "host": host_id,
+                "role": role,
+                "error": "invalid-tool-name",
+                "detail": f"Duplicate tool '{raw_tool}' in tools_by_role.{role} on host '{host_id}'",
+            })
+            continue
+        seen.add(raw_tool)
+        cleaned.append(raw_tool)
+    if errors:
+        return None, errors
+    return cleaned, []
+
+
+def _validate_tools_by_role(host_id: str, caveat: dict[str, Any]) -> list[dict[str, Any]]:
+    """Fail-closed preflight for hosts declaring emits_tools_list: true."""
+    if not bool(caveat.get("emits_tools_list")):
+        return []
+    errors: list[dict[str, Any]] = []
+    for role in CANONICAL_ROLES:
+        _tools, role_errs = _validate_role_tools_entry(host_id, role, caveat)
+        errors.extend(role_errs)
+    return errors
+
+
 def _validate_host_model_and_effort(
     host_id: str,
     role: str | None,
@@ -999,9 +1167,10 @@ def _validate_host_model_and_effort(
     effort_str: str | None,
     caveats: dict[str, dict[str, Any]],
     require_model_for_effort: bool = True,
+    scope: str = "subagents",
 ) -> list[dict[str, Any]]:
     errors: list[dict[str, Any]] = []
-    caveat = caveats[host_id]
+    caveat = _resolve_scope_caveat(caveats[host_id], scope)
 
     # Model catalog check (Antigravity exception)
     selectable_models = caveat.get("selectable_models")
@@ -1051,6 +1220,17 @@ def _validate_host_model_and_effort(
                         "error": "undocumented-effort-value",
                         "detail": f"Host '{host_id}' only documents effort values {sorted(allowed_eff)}, got '{effort_str}'",
                     })
+            matched_unsupported = _match_effort_unsupported_model(model_str, caveat)
+            if matched_unsupported:
+                errors.append({
+                    "host": host_id,
+                    "role": role,
+                    "error": "model-effort-unsupported",
+                    "detail": (
+                        f"Model '{model_str}' on host '{host_id}' does not support effort controls "
+                        f"(matched '{matched_unsupported}'); omit 'effort'"
+                    ),
+                })
             if host_id == "cursor":
                 if "[" in effort_str or "]" in effort_str:
                     errors.append({
@@ -1075,6 +1255,38 @@ def _validate_host_model_and_effort(
                 "error": "invalid-cursor-model-syntax",
                 "detail": f"Malformed Cursor inline effort syntax in model '{model_str}'",
             })
+        else:
+            base_model = m.group(1).strip()
+            inline_effort = m.group(2).strip()
+            matched_unsupported = _match_effort_unsupported_model(base_model, caveat)
+            if matched_unsupported:
+                errors.append({
+                    "host": host_id,
+                    "role": role,
+                    "error": "model-effort-unsupported",
+                    "detail": (
+                        f"Model '{base_model}' on host '{host_id}' does not support effort controls "
+                        f"(matched '{matched_unsupported}'); omit '[effort=...]'"
+                    ),
+                })
+            forbidden = caveat.get("effort_forbidden_values")
+            if isinstance(forbidden, list) and inline_effort in {str(x) for x in forbidden}:
+                errors.append({
+                    "host": host_id,
+                    "role": role,
+                    "error": "forbidden-effort-value",
+                    "detail": f"Effort value '{inline_effort}' is explicitly forbidden on host '{host_id}'",
+                })
+            documented = caveat.get("effort_documented_values")
+            if isinstance(documented, list):
+                allowed_eff = {str(x) for x in documented}
+                if inline_effort not in allowed_eff:
+                    errors.append({
+                        "host": host_id,
+                        "role": role,
+                        "error": "undocumented-effort-value",
+                        "detail": f"Host '{host_id}' only documents effort values {sorted(allowed_eff)}, got '{inline_effort}'",
+                    })
 
     return errors
 
@@ -1455,6 +1667,7 @@ def validate_conduct_data(
                 effort_str=effort_str,
                 caveats=caveats,
                 require_model_for_effort=False,
+                scope="session",
             )
             for se in sub_errs:
                 se["field"] = field_prefix
@@ -1983,11 +2196,11 @@ def cmd_harvest_legacy(args: argparse.Namespace) -> dict[str, Any]:
     if args.write:
         ssot_root.mkdir(parents=True, exist_ok=True)
         today_str = dt.date.today().isoformat()
-        new_cfg_text = dump_yaml(
+        new_cfg_text = CONFIG_SCHEMA_HEADER + dump_yaml(
             merged_cfg,
             force_quote_keys={"native-plan-client", "contract-path", "skills-dir", "global-instruction-file"},
         )
-        new_map_text = dump_yaml(merged_map)
+        new_map_text = MAPPINGS_SCHEMA_HEADER + dump_yaml(merged_map)
 
         for dest_path, new_text in ((config_path, new_cfg_text), (mappings_path, new_map_text)):
             if dest_path.is_symlink():
@@ -2063,6 +2276,12 @@ def _synthesize_frontmatter(
     out["description"] = description
     if emits_requires and isinstance(requires, list) and requires:
         out["requires"] = requires
+    if bool(caveat.get("emits_tools_list")):
+        role_tools, tool_errs = _validate_role_tools_entry(host_id, role, caveat)
+        if tool_errs or role_tools is None:
+            err0 = tool_errs[0]
+            raise SsotError(err0["error"], err0["detail"])
+        out["tools"] = role_tools
 
     if eff_model is not None:
         if host_id == "cursor" and eff_effort is not None:
@@ -2116,6 +2335,61 @@ def _project_regular_file(
     return "created", None
 
 
+def _resolve_ssot_config_and_hosts(
+    config_path: Path,
+    home: Path,
+    ssot_root: Path,
+    caveats: dict[str, dict[str, Any]],
+    aliases: dict[str, str],
+) -> tuple[dict[str, Any], Path, list[tuple[str, Path]], list[str]]:
+    """Load config.yaml and resolve contract-path, enabled hosts, and disabled hosts."""
+    if not config_path.is_file():
+        raise SsotError("missing-config", f"Config file not found: {config_path}")
+
+    config_data = parse_yaml_subset(read_bounded_text(config_path))
+    if not isinstance(config_data, dict):
+        raise SsotError("invalid-config", "config.yaml root must be a YAML mapping")
+
+    if "contract-path" in config_data:
+        ssot_contract = validate_safe_path(config_data["contract-path"], "contract-path", home=home)
+    else:
+        ssot_contract = ssot_root / "contract" / "jaiba-contract.md"
+
+    if "skills-dir" in config_data:
+        validate_safe_path(config_data["skills-dir"], "skills-dir", home=home)
+
+    cfg_hosts = config_data.get("hosts")
+    if not isinstance(cfg_hosts, dict):
+        raise SsotError("invalid-config", "config.yaml must define a 'hosts' mapping")
+
+    enabled_hosts: list[tuple[str, Path]] = []
+    disabled_hosts: list[str] = []
+    for raw_host, h_cfg in cfg_hosts.items():
+        host_id = normalize_host_id(str(raw_host), aliases)
+        if host_id is None or host_id not in caveats:
+            raise SsotError("unknown-host", f"Unknown host '{raw_host}' in config.yaml")
+        if not isinstance(h_cfg, dict):
+            raise SsotError("invalid-config", f"Host entry '{raw_host}' must be a mapping")
+        if "config-root" in h_cfg or "config_root" in h_cfg:
+            raw_root = h_cfg["config-root"] if "config-root" in h_cfg else h_cfg["config_root"]
+            h_root = validate_safe_path(raw_root, f"hosts.{raw_host}.config-root", home=home)
+        else:
+            h_root = host_root_from_layout(host_id, home)
+
+        if h_cfg.get("enabled") is True:
+            enabled_hosts.append((host_id, h_root))
+        else:
+            disabled_hosts.append(host_id)
+
+    if not enabled_hosts:
+        raise SsotError(
+            "no-enabled-hosts",
+            "At least one host must have enabled: true in config.yaml before projecting",
+        )
+
+    return config_data, ssot_contract, enabled_hosts, disabled_hosts
+
+
 def cmd_project(args: argparse.Namespace) -> tuple[dict[str, Any], int]:
     home = Path(args.home)
     ssot_root = Path(args.ssot_root)
@@ -2123,37 +2397,14 @@ def cmd_project(args: argparse.Namespace) -> tuple[dict[str, Any], int]:
     base_agents_dir = _resolve_base_agents_dir(args)
 
     config_path = Path(args.config) if args.config else (ssot_root / "config.yaml")
-    if not config_path.is_file():
-        return {
-            "ok": False,
-            "command": "project",
-            "errors": [{"error": "missing-config", "detail": f"Config file not found: {config_path}"}],
-        }, 2
-
     try:
-        config_data = parse_yaml_subset(read_bounded_text(config_path))
-    except SsotError as exc:
-        return {
-            "ok": False,
-            "command": "project",
-            "errors": [{"error": exc.code, "detail": exc.detail}],
-        }, 2
-
-    if not isinstance(config_data, dict):
-        return {
-            "ok": False,
-            "command": "project",
-            "errors": [{"error": "invalid-config", "detail": "config.yaml root must be a YAML mapping"}],
-        }, 2
-
-    try:
-        if "contract-path" in config_data:
-            ssot_contract = validate_safe_path(config_data["contract-path"], "contract-path", home=home)
-        else:
-            ssot_contract = ssot_root / "contract" / "jaiba-contract.md"
-
-        if "skills-dir" in config_data:
-            validate_safe_path(config_data["skills-dir"], "skills-dir", home=home)
+        config_data, ssot_contract, enabled_hosts, disabled_hosts = _resolve_ssot_config_and_hosts(
+            config_path=config_path,
+            home=home,
+            ssot_root=ssot_root,
+            caveats=caveats,
+            aliases=aliases,
+        )
     except SsotError as exc:
         return {
             "ok": False,
@@ -2184,58 +2435,6 @@ def cmd_project(args: argparse.Namespace) -> tuple[dict[str, Any], int]:
     warnings = _check_mappings_deprecation_warnings(mappings_data)
     if warnings:
         _emit_warnings_stderr(warnings)
-
-    cfg_hosts = config_data.get("hosts")
-    if not isinstance(cfg_hosts, dict):
-        return {
-            "ok": False,
-            "command": "project",
-            "errors": [{"error": "invalid-config", "detail": "config.yaml must define a 'hosts' mapping"}],
-        }, 2
-
-    enabled_hosts: list[tuple[str, Path]] = []
-    disabled_hosts: list[str] = []
-    for raw_host, h_cfg in cfg_hosts.items():
-        host_id = normalize_host_id(str(raw_host), aliases)
-        if host_id is None or host_id not in caveats:
-            return {
-                "ok": False,
-                "command": "project",
-                "errors": [{"error": "unknown-host", "detail": f"Unknown host '{raw_host}' in config.yaml"}],
-            }, 2
-        if not isinstance(h_cfg, dict):
-            return {
-                "ok": False,
-                "command": "project",
-                "errors": [{"error": "invalid-config", "detail": f"Host entry '{raw_host}' must be a mapping"}],
-            }, 2
-        if "config-root" in h_cfg or "config_root" in h_cfg:
-            raw_root = h_cfg["config-root"] if "config-root" in h_cfg else h_cfg["config_root"]
-            try:
-                h_root = validate_safe_path(raw_root, f"hosts.{raw_host}.config-root", home=home)
-            except SsotError as exc:
-                return {
-                    "ok": False,
-                    "command": "project",
-                    "errors": [{"error": exc.code, "detail": exc.detail}],
-                }, 2
-        else:
-            h_root = host_root_from_layout(host_id, home)
-
-        if h_cfg.get("enabled") is True:
-            enabled_hosts.append((host_id, h_root))
-        else:
-            disabled_hosts.append(host_id)
-
-    if not enabled_hosts:
-        return {
-            "ok": False,
-            "command": "project",
-            "errors": [{
-                "error": "no-enabled-hosts",
-                "detail": "At least one host must have enabled: true in config.yaml before projecting",
-            }],
-        }, 2
 
     # Fail-closed validation of conduct.yaml (if present) BEFORE writing anything
     conduct_path = ssot_root / "conduct.yaml"
@@ -2272,15 +2471,29 @@ def cmd_project(args: argparse.Namespace) -> tuple[dict[str, Any], int]:
             "errors": val_errors,
         }, 2
 
-    # Load packaged conduct schema before writing anything
-    packaged_schema = Path(__file__).resolve().parent.parent / "assets" / "conduct.schema.json"
-    if not packaged_schema.is_file():
+    tool_errors: list[dict[str, Any]] = []
+    for host_id, _h_root in enabled_hosts:
+        tool_errors.extend(_validate_tools_by_role(host_id, caveats[host_id]))
+    if tool_errors:
         return {
             "ok": False,
             "command": "project",
-            "errors": [{"error": "missing-conduct-schema", "detail": f"Conduct schema not found: {packaged_schema}"}],
+            "errors": tool_errors,
         }, 2
-    schema_text = read_bounded_text(packaged_schema)
+
+    # Load packaged JSON schemas before writing anything
+    assets_dir = Path(__file__).resolve().parent.parent / "assets"
+    packaged_schemas_text: dict[str, str] = {}
+    for schema_name in PROJECTED_SCHEMAS:
+        packaged_schema = assets_dir / schema_name
+        if not packaged_schema.is_file():
+            err_code = "missing-conduct-schema" if schema_name == "conduct.schema.json" else "missing-schema"
+            return {
+                "ok": False,
+                "command": "project",
+                "errors": [{"error": err_code, "detail": f"Schema not found: {packaged_schema}"}],
+            }, 2
+        packaged_schemas_text[schema_name] = read_bounded_text(packaged_schema)
 
     # Load all 7 canonical base agent templates before writing anything
     base_templates: dict[str, tuple[dict[str, Any], str]] = {}
@@ -2321,18 +2534,22 @@ def cmd_project(args: argparse.Namespace) -> tuple[dict[str, Any], int]:
     else:
         contract_text = read_bounded_text(ssot_contract)
 
-    # Project conduct.schema.json -> <ssot_root>/schemas/conduct.schema.json
-    ssot_schema = ssot_root / "schemas" / "conduct.schema.json"
-    schema_action, schema_bak = _project_regular_file(
-        target=ssot_schema,
-        content=schema_text,
-        today_str=today_str,
-        backup=args.backup,
-        dry_run=args.dry_run,
-    )
-    conduct_schema_report: dict[str, Any] = {"path": str(ssot_schema), "action": schema_action}
-    if schema_bak is not None:
-        conduct_schema_report["backup"] = str(schema_bak)
+    # Project config, mappings, and conduct JSON schemas -> <ssot_root>/schemas/
+    schemas_report: dict[str, dict[str, Any]] = {}
+    for schema_name, schema_text in packaged_schemas_text.items():
+        ssot_schema = ssot_root / "schemas" / schema_name
+        schema_action, schema_bak = _project_regular_file(
+            target=ssot_schema,
+            content=schema_text,
+            today_str=today_str,
+            backup=args.backup,
+            dry_run=args.dry_run,
+        )
+        entry_rep: dict[str, Any] = {"path": str(ssot_schema), "action": schema_action}
+        if schema_bak is not None:
+            entry_rep["backup"] = str(schema_bak)
+        schemas_report[schema_name] = entry_rep
+    conduct_schema_report = schemas_report["conduct.schema.json"]
 
     map_hosts = mappings_data.get("hosts") if isinstance(mappings_data, dict) else {}
     if not isinstance(map_hosts, dict):
@@ -2468,11 +2685,681 @@ def cmd_project(args: argparse.Namespace) -> tuple[dict[str, Any], int]:
         "ssot_contract": str(ssot_contract),
         "seeded_ssot_contract": seeded_contract,
         "conduct_schema": conduct_schema_report,
+        "schemas": schemas_report,
         "enabled_hosts": [hid for hid, _ in enabled_hosts],
         "disabled_hosts_untouched": disabled_hosts,
         "projections": host_reports,
         "warnings": warnings,
     }, 0
+
+
+def sanitize_for_upstream_issue(text: str, home: Path | None = None, max_len: int = 400) -> tuple[str, int]:
+    """Strip secrets, user home paths, and control characters for upstream GitHub issue drafts."""
+    cleaned = str(text).replace("\r\n", "\n").replace("\r", "\n")
+    cleaned = re.sub(r"[\x00-\x08\x0b-\x1f\x7f]", "", cleaned)
+    redactions = 0
+
+    for kind, pattern in ISSUE_SECRET_PATTERNS:
+        if kind in ("bearer_header", "kv_secret"):
+            def _keep_prefix(match: re.Match[str]) -> str:
+                nonlocal redactions
+                redactions += 1
+                return f"{match.group(1)}[REDACTED]"
+
+            cleaned = pattern.sub(_keep_prefix, cleaned)
+        else:
+            cleaned, hits = pattern.subn("[REDACTED]", cleaned)
+            redactions += hits
+
+    if home is not None:
+        home_variants = sorted(
+            {str(home.resolve(strict=False)), str(home)},
+            key=len,
+            reverse=True,
+        )
+        for hv in home_variants:
+            if hv and hv not in ("/", "~"):
+                count = cleaned.count(hv)
+                if count > 0:
+                    cleaned = cleaned.replace(hv, "~")
+                    redactions += count
+
+    cleaned, unix_hits = UNIX_HOME_PATH_RE.subn("~", cleaned)
+    redactions += unix_hits
+    cleaned, win_hits = WIN_HOME_PATH_RE.subn("~", cleaned)
+    redactions += win_hits
+
+    if max_len > 3 and len(cleaned) > max_len:
+        cleaned = cleaned[: max_len - 3].rstrip() + "..."
+    return cleaned.strip(), redactions
+
+
+def build_upstream_issue_draft(
+    findings: list[dict[str, Any]],
+    home: Path,
+    runtime_meta: dict[str, str | None] | None = None,
+    force: bool = False,
+    prior_redactions: int = 0,
+) -> dict[str, Any]:
+    """Build a sanitized, copy-paste-ready GitHub issue draft (never auto-submitted)."""
+    drift_findings = [f for f in findings if f.get("category") == "caveat-drift-candidate"]
+    if not drift_findings and not force:
+        return {
+            "recommended": False,
+            "auto_submitted": False,
+            "repo": UPSTREAM_ISSUE_REPO,
+            "issue_url": UPSTREAM_ISSUE_URL,
+        }
+
+    meta = runtime_meta or {}
+    first = drift_findings[0] if drift_findings else {}
+    raw_host = meta.get("host") or first.get("host") or "unknown-host"
+    host_str, r1 = sanitize_for_upstream_issue(str(raw_host), home=home, max_len=64)
+    model_str, r2 = (
+        sanitize_for_upstream_issue(str(meta["model"]), home=home, max_len=120)
+        if meta.get("model")
+        else ("unspecified", 0)
+    )
+    effort_str, r3 = (
+        sanitize_for_upstream_issue(str(meta["effort"]), home=home, max_len=64)
+        if meta.get("effort")
+        else ("unspecified", 0)
+    )
+    raw_role = meta.get("role") or first.get("role")
+    role_str, r4 = (
+        sanitize_for_upstream_issue(str(raw_role), home=home, max_len=64)
+        if raw_role
+        else ("unspecified", 0)
+    )
+
+    observed_lines: list[str] = []
+    error_redactions = 0
+    for item in drift_findings[:5]:
+        snippet = str(item.get("detail") or item.get("code") or "runtime caveat drift")
+        clean_snip, r_item = sanitize_for_upstream_issue(snippet, home=home, max_len=400)
+        error_redactions += r_item
+        code_tag = str(item.get("code") or "caveat-drift")
+        observed_lines.append(f"[{code_tag}] {clean_snip}")
+    if not observed_lines:
+        observed_lines.append("Manual caveat drift report requested via --suggest-issue.")
+
+    if meta.get("model") and meta.get("effort"):
+        raw_title = f"caveats({host_str}): '{model_str}' rejected effort '{effort_str}'"
+    elif drift_findings:
+        code_lbl = str(first.get("code") or "runtime-caveat-drift")
+        raw_title = f"caveats({host_str}): {code_lbl}"
+    else:
+        raw_title = f"caveats({host_str}): missing host or model caveat"
+    title, r_title = sanitize_for_upstream_issue(raw_title, home=home, max_len=140)
+    title = title.replace("\n", " ")
+
+    env_summary = f"{platform.system()} ({platform.machine()}), Python {platform.python_version()}"
+    raw_body = "\n".join([
+        "### Summary",
+        "Automated `jaiba-configure:probe` diagnostic observed host, model, effort, or tool behavior requiring a caveat catalog update.",
+        "",
+        "### Target Details",
+        f"- **Host:** `{host_str}`",
+        f"- **Model:** `{model_str}`",
+        f"- **Effort:** `{effort_str}`",
+        f"- **Role:** `{role_str}`",
+        f"- **Environment:** `{env_summary}`",
+        "",
+        "### Observed Error (Untrusted Runtime Output — Sanitized)",
+        "```text",
+        *observed_lines,
+        "```",
+        "",
+        "### Suggested Caveat Update",
+        f"- Update `skills/jaiba-configure/references/caveats/{host_str}.md` (and adapter runtime caveats such as `skills/jaiba-orca-orchestrator/references/orca-caveats.md` if applicable), for example `effort_unsupported_models`, `effort_forbidden_values`, or `tools_by_role`.",
+    ])
+    body, r_body = sanitize_for_upstream_issue(raw_body, home=home, max_len=4000)
+
+    total_redactions = prior_redactions + r1 + r2 + r3 + r4 + error_redactions + r_title + r_body
+    gh_cli_command = (
+        f"gh issue create --repo {UPSTREAM_ISSUE_REPO} "
+        f"--label caveats --label jaiba-configure "
+        f"--title {shlex.quote(title)} "
+        f"--body {shlex.quote(body)}"
+    )
+    return {
+        "recommended": True,
+        "auto_submitted": False,
+        "repo": UPSTREAM_ISSUE_REPO,
+        "issue_url": UPSTREAM_ISSUE_URL,
+        "labels": ["caveats", "jaiba-configure"],
+        "title": title,
+        "body": body,
+        "gh_cli_command": gh_cli_command,
+        "redactions_applied": total_redactions,
+    }
+
+
+def _probe_contract_target(
+    target_contract: Path,
+    ssot_contract: Path,
+    host_id: str,
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    findings: list[dict[str, Any]] = []
+    if target_contract.is_symlink():
+        if not target_contract.exists():
+            findings.append({
+                "category": "repairable-via-ssot",
+                "scope": "contract",
+                "host": host_id,
+                "role": None,
+                "code": "broken-contract-symlink",
+                "detail": f"Contract symlink '{target_contract}' is dangling",
+                "file": str(target_contract),
+                "remediation": "Re-project via 'jaiba_ssot.py project --backup' after preview/confirmation",
+            })
+            return findings, {"path": str(target_contract), "status": "broken-symlink"}
+        if ssot_contract.is_file() and target_contract.resolve(strict=False) != ssot_contract.resolve(strict=False):
+            findings.append({
+                "category": "repairable-via-ssot",
+                "scope": "contract",
+                "host": host_id,
+                "role": None,
+                "code": "contract-symlink-drift",
+                "detail": f"Contract symlink '{target_contract}' points away from configured SSOT contract",
+                "file": str(target_contract),
+                "remediation": "Re-project via 'jaiba_ssot.py project --backup' after preview/confirmation",
+            })
+            return findings, {"path": str(target_contract), "status": "drifted-symlink"}
+        return findings, {"path": str(target_contract), "status": "ok"}
+
+    if target_contract.is_dir():
+        findings.append({
+            "category": "config-fix-required",
+            "scope": "contract",
+            "host": host_id,
+            "role": None,
+            "code": "invalid-contract-destination",
+            "detail": f"Contract destination is a directory: {target_contract}",
+            "file": str(target_contract),
+            "remediation": "Remove conflicting directory at contract destination before running project",
+        })
+        return findings, {"path": str(target_contract), "status": "error"}
+
+    if target_contract.is_file():
+        if ssot_contract.is_file() and read_bounded_text(target_contract) != read_bounded_text(ssot_contract):
+            findings.append({
+                "category": "repairable-via-ssot",
+                "scope": "contract",
+                "host": host_id,
+                "role": None,
+                "code": "contract-content-drift",
+                "detail": f"Projected contract '{target_contract}' differs from SSOT contract",
+                "file": str(target_contract),
+                "remediation": "Re-project via 'jaiba_ssot.py project --backup' after preview/confirmation",
+            })
+            return findings, {"path": str(target_contract), "status": "drifted-content"}
+        return findings, {"path": str(target_contract), "status": "ok"}
+
+    findings.append({
+        "category": "repairable-via-ssot",
+        "scope": "contract",
+        "host": host_id,
+        "role": None,
+        "code": "missing-contract-projection",
+        "detail": f"Missing projected contract at '{target_contract}'",
+        "file": str(target_contract),
+        "remediation": "Run 'jaiba_ssot.py project --backup' after preview/confirmation",
+    })
+    return findings, {"path": str(target_contract), "status": "missing"}
+
+
+def _probe_single_agent_file(
+    host_id: str,
+    role: str,
+    agents_dir: Path,
+    caveat: dict[str, Any],
+    host_map: dict[str, Any],
+    base_templates: dict[str, tuple[dict[str, Any], str]],
+    caveats: dict[str, dict[str, Any]],
+    host_has_mapping_errors: bool,
+    host_has_tool_caveat_errors: bool,
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    target_file = agents_dir / f"{role}.md"
+    role_findings: list[dict[str, Any]] = []
+
+    def _add(category: str, code: str, detail: str, remediation: str) -> None:
+        role_findings.append({
+            "category": category,
+            "scope": "agent-file",
+            "host": host_id,
+            "role": role,
+            "code": code,
+            "detail": detail,
+            "file": str(target_file),
+            "remediation": remediation,
+        })
+
+    if target_file.is_symlink() and not target_file.exists():
+        _add("repairable-via-ssot", "broken-agent-symlink", f"Dangling symlink for '{host_id}/{role}'", "Back up and re-project via 'jaiba_ssot.py project --backup'")
+        return role_findings, {"role": role, "path": str(target_file), "status": "issues-detected", "matches_ssot_projection": False}
+    if target_file.is_dir():
+        _add("config-fix-required", "invalid-agent-destination", f"Agent destination is a directory: {target_file}", "Move or remove conflicting directory before running project")
+        return role_findings, {"role": role, "path": str(target_file), "status": "issues-detected", "matches_ssot_projection": False}
+    if not target_file.is_file():
+        _add("repairable-via-ssot", "missing-agent-file", f"Missing subagent wrapper '{target_file}'", "Project canonical subagent battery via 'jaiba_ssot.py project --backup'")
+        return role_findings, {"role": role, "path": str(target_file), "status": "missing", "matches_ssot_projection": False}
+
+    try:
+        actual_text = read_bounded_text(target_file)
+        fm, _body = split_frontmatter(actual_text)
+    except SsotError as exc:
+        _add("repairable-via-ssot", "malformed-frontmatter", f"Wrapper '{target_file}' has malformed frontmatter ({exc.code})", "Back up divergent file and re-project via 'jaiba_ssot.py project --backup'")
+        return role_findings, {"role": role, "path": str(target_file), "status": "issues-detected", "matches_ssot_projection": False}
+
+    # ADR-017: researcher must never carry model or effort pins
+    if role == "researcher" and (fm.get("model") is not None or fm.get("effort") is not None):
+        _add("repairable-via-ssot", "researcher-pin-present", "ADR-017: installed 'researcher.md' must omit 'model:' and 'effort:'", "Remove pin and re-project via 'jaiba_ssot.py project --backup'")
+
+    # Tools list check (e.g. Antigravity emits_tools_list)
+    if bool(caveat.get("emits_tools_list")):
+        expected_tools = None
+        if not host_has_tool_caveat_errors:
+            expected_tools, _ = _validate_role_tools_entry(host_id, role, caveat)
+        actual_tools = fm.get("tools")
+        if not isinstance(actual_tools, list) or len(actual_tools) == 0:
+            _add("repairable-via-ssot", "missing-tools-list", f"Installed wrapper '{host_id}/{role}' is missing required 'tools:' list", "Re-project via 'jaiba_ssot.py project --backup'")
+        else:
+            invalid_tools: list[str] = []
+            for raw_t in actual_tools:
+                if not isinstance(raw_t, str):
+                    invalid_tools.append("<non-string>")
+                    continue
+                t_clean = re.sub(r"[\x00-\x1f\x7f]", "", raw_t)[:64]
+                if not SAFE_TOOL_NAME_RE.match(raw_t) or (host_id == "antigravity" and raw_t not in VERIFIED_ANTIGRAVITY_TOOLS):
+                    invalid_tools.append(t_clean)
+            if invalid_tools:
+                _add("repairable-via-ssot", "invalid-installed-tool", f"Installed wrapper '{host_id}/{role}' declares unverified tool(s): {invalid_tools}", "Re-project via 'jaiba_ssot.py project --backup'")
+            if expected_tools is not None and actual_tools != expected_tools:
+                _add("repairable-via-ssot", "tools-mismatch", f"Installed 'tools:' for '{host_id}/{role}' diverges from caveat tools_by_role", "Re-project via 'jaiba_ssot.py project --backup'")
+
+    # OpenCode mode / permission checks
+    flavor = str(caveat.get("frontmatter_flavor") or "standard")
+    if bool(caveat.get("emits_mode_subagent")) or flavor == "opencode":
+        if fm.get("mode") != "subagent":
+            _add("repairable-via-ssot", "missing-mode-subagent", f"OpenCode wrapper '{role}.md' must set mode: subagent", "Re-project via 'jaiba_ssot.py project --backup'")
+    if bool(caveat.get("emits_permission_map")) or flavor == "opencode":
+        expected_perms = (caveat.get("permissions_by_role") or {}).get(role)
+        if expected_perms is not None and fm.get("permission") != expected_perms:
+            _add("repairable-via-ssot", "permission-map-mismatch", f"OpenCode wrapper '{role}.md' permission map diverges from caveat", "Re-project via 'jaiba_ssot.py project --backup'")
+
+    # Installed model & effort caveat checks
+    if role != "researcher":
+        m_str, m_err = _check_safe_scalar(fm.get("model"), "model")
+        e_str, e_err = _check_safe_scalar(fm.get("effort"), "effort")
+        if m_err:
+            _add("repairable-via-ssot", "invalid-model", m_err, "Fix model field and re-project via 'jaiba_ssot.py project --backup'")
+        if e_err:
+            _add("repairable-via-ssot", "invalid-effort", e_err, "Fix effort field and re-project via 'jaiba_ssot.py project --backup'")
+        if not m_err and not e_err:
+            val_cat = "config-fix-required" if host_has_mapping_errors else "repairable-via-ssot"
+            val_rem = "Fix mappings.yaml and re-project" if host_has_mapping_errors else "Re-project via 'jaiba_ssot.py project --backup'"
+            if host_id == "cursor":
+                if e_str is not None:
+                    _add("repairable-via-ssot", "invalid-effort-syntax", "Cursor wrappers must not emit top-level 'effort:' keys", "Remove top-level effort and re-project via 'jaiba_ssot.py project --backup'")
+                if m_str is not None and ("[" in m_str or "]" in m_str):
+                    cm = CURSOR_EFFORT_RE.match(m_str)
+                    if not cm:
+                        _add(val_cat, "invalid-cursor-model-syntax", f"Malformed Cursor inline effort syntax in model '{m_str}'", val_rem)
+                    else:
+                        for err in _validate_single_entry(host_id, role, cm.group(1).strip(), cm.group(2).strip(), caveats):
+                            _add(val_cat, err["error"], err["detail"], val_rem)
+                else:
+                    for err in _validate_single_entry(host_id, role, m_str, e_str, caveats):
+                        _add(val_cat, err["error"], err["detail"], val_rem)
+            else:
+                for err in _validate_single_entry(host_id, role, m_str, e_str, caveats):
+                    _add(val_cat, err["error"], err["detail"], val_rem)
+
+    matches_projection: bool | None = None
+    if not host_has_mapping_errors and not host_has_tool_caveat_errors and role in base_templates:
+        base_fm, base_body = base_templates[role]
+        model_val, effort_val = _resolve_role_mapping(host_map, role)
+        try:
+            proj_fm, quote_keys = _synthesize_frontmatter(role, base_fm, host_id, caveat, model_val, effort_val)
+            expected_rendered = render_markdown(proj_fm, base_body, force_quote_keys=quote_keys)
+            matches_projection = actual_text == expected_rendered
+            if not matches_projection and len(role_findings) == 0:
+                _add(
+                    "repairable-via-ssot",
+                    "projection-drift",
+                    f"Installed wrapper '{target_file}' differs from canonical SSOT projection",
+                    "Preview with 'jaiba_ssot.py project --dry-run' and update with 'project --backup'",
+                )
+        except SsotError:
+            matches_projection = None
+
+    return role_findings, {
+        "role": role,
+        "path": str(target_file),
+        "status": "ok" if len(role_findings) == 0 else "issues-detected",
+        "matches_ssot_projection": matches_projection,
+    }
+
+
+def cmd_probe_agents(args: argparse.Namespace) -> tuple[dict[str, Any], int]:
+    """Deterministically audit enabled hosts' projected wrappers, mappings, and conduct routing (read-only)."""
+    home = Path(args.home)
+    ssot_root = Path(args.ssot_root)
+    caveats, aliases = load_caveats(Path(args.caveats_dir))
+    base_agents_dir = _resolve_base_agents_dir(args)
+    host_filter = _parse_hosts_filter(getattr(args, "hosts", None), aliases) if getattr(args, "hosts", None) else None
+
+    config_path = Path(args.config) if args.config else (ssot_root / "config.yaml")
+    try:
+        config_data, ssot_contract, enabled_hosts, disabled_hosts = _resolve_ssot_config_and_hosts(
+            config_path=config_path,
+            home=home,
+            ssot_root=ssot_root,
+            caveats=caveats,
+            aliases=aliases,
+        )
+    except SsotError as exc:
+        return {
+            "ok": False,
+            "command": "probe-agents",
+            "status": "error",
+            "errors": [{"error": exc.code, "detail": exc.detail}],
+        }, 2
+
+    audited_hosts = (
+        [(hid, h_root) for hid, h_root in enabled_hosts if hid in set(host_filter)]
+        if host_filter is not None
+        else enabled_hosts
+    )
+    audited_ids = {hid for hid, _ in audited_hosts}
+    enabled_ids = {hid for hid, _ in enabled_hosts}
+
+    findings: list[dict[str, Any]] = []
+    warnings: list[dict[str, Any]] = []
+
+    # Validate mappings.yaml (if present or explicitly supplied)
+    mappings_path = Path(args.mappings) if args.mappings else (ssot_root / "mappings.yaml")
+    mappings_data: dict[str, Any] = {}
+    hosts_with_mapping_errors: set[str] = set()
+    if args.mappings and not mappings_path.is_file():
+        findings.append({
+            "category": "config-fix-required",
+            "scope": "mappings",
+            "host": None,
+            "role": None,
+            "code": "missing-mappings",
+            "detail": f"Mappings file not found: {mappings_path}",
+            "file": str(mappings_path),
+            "remediation": "Create or point --mappings at a valid mappings.yaml",
+        })
+    elif mappings_path.is_file():
+        try:
+            parsed_map = parse_yaml_subset(read_bounded_text(mappings_path)) or {}
+            if not isinstance(parsed_map, dict):
+                raise SsotError("invalid-mappings", "mappings.yaml root must be a YAML mapping")
+            mappings_data = parsed_map
+            warnings = _check_mappings_deprecation_warnings(mappings_data)
+            if warnings:
+                _emit_warnings_stderr(warnings)
+            map_errs, _ = validate_mappings_data(mappings_data, caveats, aliases, only_hosts=audited_ids or enabled_ids)
+            for err in map_errs:
+                h_err = err.get("host")
+                if isinstance(h_err, str):
+                    hosts_with_mapping_errors.add(h_err)
+                else:
+                    hosts_with_mapping_errors.update(audited_ids)
+                findings.append({
+                    "category": "config-fix-required",
+                    "scope": "mappings",
+                    "host": h_err,
+                    "role": err.get("role"),
+                    "code": err.get("error"),
+                    "detail": err.get("detail"),
+                    "file": str(mappings_path),
+                    "remediation": "Fix invalid model/effort/researcher entries in mappings.yaml with user consent before re-projecting",
+                })
+        except SsotError as exc:
+            hosts_with_mapping_errors.update(audited_ids)
+            findings.append({
+                "category": "config-fix-required",
+                "scope": "mappings",
+                "host": None,
+                "role": None,
+                "code": exc.code,
+                "detail": exc.detail,
+                "file": str(mappings_path),
+                "remediation": "Repair malformed mappings.yaml before re-projecting",
+            })
+
+    # Validate conduct.yaml (if present or explicitly supplied)
+    conduct_path = Path(args.conduct) if args.conduct else (ssot_root / "conduct.yaml")
+    if args.conduct and not conduct_path.is_file():
+        findings.append({
+            "category": "config-fix-required",
+            "scope": "conduct",
+            "host": None,
+            "role": None,
+            "code": "missing-conduct",
+            "detail": f"Conduct file not found: {conduct_path}",
+            "file": str(conduct_path),
+            "remediation": "Create or point --conduct at a valid conduct.yaml",
+        })
+    elif conduct_path.exists() or conduct_path.is_symlink():
+        try:
+            conduct_parsed = parse_yaml_subset(read_bounded_text(conduct_path))
+            conduct_errs = validate_conduct_data(
+                conduct_data=conduct_parsed,
+                config_data=config_data,
+                caveats=caveats,
+                aliases=aliases,
+                config_present=True,
+            )
+            for err in conduct_errs:
+                findings.append({
+                    "category": "config-fix-required",
+                    "scope": "conduct",
+                    "host": err.get("host"),
+                    "role": err.get("role"),
+                    "code": err.get("error"),
+                    "detail": err.get("detail"),
+                    "file": str(conduct_path),
+                    "field": err.get("field"),
+                    "remediation": "Update conduct.yaml routing against host session caveats (e.g., omit effort for unsupported models) with user consent",
+                })
+        except SsotError as exc:
+            findings.append({
+                "category": "config-fix-required",
+                "scope": "conduct",
+                "host": None,
+                "role": None,
+                "code": exc.code,
+                "detail": exc.detail,
+                "file": str(conduct_path),
+                "remediation": "Repair malformed conduct.yaml",
+            })
+
+    # Validate caveat tool matrices for audited enabled hosts
+    hosts_with_tool_caveat_errors: set[str] = set()
+    for host_id, _h_root in audited_hosts:
+        t_errs = _validate_tools_by_role(host_id, caveats[host_id])
+        if t_errs:
+            hosts_with_tool_caveat_errors.add(host_id)
+            for err in t_errs:
+                findings.append({
+                    "category": "caveat-drift-candidate",
+                    "scope": "caveat",
+                    "host": host_id,
+                    "role": err.get("role"),
+                    "code": err.get("error"),
+                    "detail": err.get("detail"),
+                    "file": str(Path(args.caveats_dir) / f"{host_id}.md"),
+                    "remediation": "Fix caveat tools_by_role catalog or file an upstream caveat issue",
+                })
+
+    # Load base templates read-only
+    base_templates: dict[str, tuple[dict[str, Any], str]] = {}
+    for role in CANONICAL_ROLES:
+        tpl_path = base_agents_dir / f"{role}.md"
+        if not tpl_path.is_file():
+            findings.append({
+                "category": "config-fix-required",
+                "scope": "base-template",
+                "host": None,
+                "role": role,
+                "code": "missing-base-template",
+                "detail": f"Base template not found: {tpl_path}",
+                "file": str(tpl_path),
+                "remediation": "Restore canonical base template in ~/.jaiba/agents/base/ before projecting",
+            })
+            continue
+        try:
+            base_templates[role] = split_frontmatter(read_bounded_text(tpl_path))
+        except SsotError as exc:
+            findings.append({
+                "category": "config-fix-required",
+                "scope": "base-template",
+                "host": None,
+                "role": role,
+                "code": "malformed-base-template",
+                "detail": f"Base template '{tpl_path}' failed validation ({exc.code})",
+                "file": str(tpl_path),
+                "remediation": "Repair or refresh ~/.jaiba/agents/base/ template before projecting",
+            })
+
+    map_hosts = mappings_data.get("hosts") if isinstance(mappings_data, dict) else {}
+    if not isinstance(map_hosts, dict):
+        map_hosts = {}
+    resolved_map_by_host: dict[str, dict[str, Any]] = {}
+    for raw_k, val in map_hosts.items():
+        norm_k = normalize_host_id(str(raw_k), aliases)
+        if norm_k and isinstance(val, dict):
+            resolved_map_by_host[norm_k] = val
+
+    preserved_third_party: dict[str, list[str]] = {}
+    host_reports: list[dict[str, Any]] = []
+    roles_checked = 0
+
+    for host_id, h_root in audited_hosts:
+        caveat = caveats[host_id]
+        h_map = resolved_map_by_host.get(host_id, {})
+        agents_dir = h_root / "agents"
+        info = inspect_host(host_id, home)
+        third_party = info["legacy_markers"]["third_party_agents"]
+        if not third_party and agents_dir.is_dir():
+            canonical_set = {f"{r}.md" for r in CANONICAL_ROLES}
+            try:
+                third_party = sorted(
+                    p.name for p in agents_dir.iterdir()
+                    if p.name.endswith(".md") and not p.is_dir() and p.name not in canonical_set
+                )
+            except OSError:
+                third_party = []
+        if third_party:
+            preserved_third_party[host_id] = third_party
+
+        c_findings, contract_rep = _probe_contract_target(h_root / "jaiba-contract.md", ssot_contract, host_id)
+        findings.extend(c_findings)
+
+        agent_reports: list[dict[str, Any]] = []
+        for role in CANONICAL_ROLES:
+            roles_checked += 1
+            r_findings, r_rep = _probe_single_agent_file(
+                host_id=host_id,
+                role=role,
+                agents_dir=agents_dir,
+                caveat=caveat,
+                host_map=h_map,
+                base_templates=base_templates,
+                caveats=caveats,
+                host_has_mapping_errors=(host_id in hosts_with_mapping_errors),
+                host_has_tool_caveat_errors=(host_id in hosts_with_tool_caveat_errors),
+            )
+            findings.extend(r_findings)
+            agent_reports.append(r_rep)
+
+        host_reports.append({
+            "host_id": host_id,
+            "config_root": str(h_root),
+            "contract": contract_rep,
+            "third_party_agents": third_party,
+            "agents": agent_reports,
+        })
+
+    # Process optional sanitized runtime errors -> caveat-drift-candidate findings
+    prior_redactions = 0
+    runtime_errors = getattr(args, "runtime_error", None) or []
+    runtime_host = getattr(args, "runtime_host", None)
+    if isinstance(runtime_host, str) and runtime_host.strip():
+        runtime_host = normalize_host_id(runtime_host, aliases) or runtime_host.strip()
+    runtime_model = getattr(args, "runtime_model", None)
+    runtime_effort = getattr(args, "runtime_effort", None)
+    runtime_role = getattr(args, "runtime_role", None)
+
+    for raw_rt_err in runtime_errors:
+        clean_rt, red_cnt = sanitize_for_upstream_issue(str(raw_rt_err), home=home, max_len=400)
+        prior_redactions += red_cnt
+        findings.append({
+            "category": "caveat-drift-candidate",
+            "scope": "runtime",
+            "host": runtime_host,
+            "role": runtime_role,
+            "code": "runtime-caveat-drift",
+            "detail": clean_rt,
+            "file": None,
+            "remediation": "Review packaged host/adapter caveats and open an upstream issue draft if uncatalogued",
+        })
+
+    by_category = {
+        "repairable-via-ssot": sum(1 for f in findings if f.get("category") == "repairable-via-ssot"),
+        "config-fix-required": sum(1 for f in findings if f.get("category") == "config-fix-required"),
+        "caveat-drift-candidate": sum(1 for f in findings if f.get("category") == "caveat-drift-candidate"),
+    }
+    has_repairable = by_category["repairable-via-ssot"] > 0
+    blocked_by_config = (
+        by_category["config-fix-required"] > 0
+        or any(f.get("category") == "caveat-drift-candidate" and f.get("scope") == "caveat" for f in findings)
+    )
+    issue_suggestion = build_upstream_issue_draft(
+        findings=findings,
+        home=home,
+        runtime_meta={
+            "host": runtime_host,
+            "model": runtime_model,
+            "effort": runtime_effort,
+            "role": runtime_role,
+        },
+        force=bool(getattr(args, "suggest_issue", False)),
+        prior_redactions=prior_redactions,
+    )
+
+    ok = len(findings) == 0
+    return {
+        "ok": ok,
+        "command": "probe-agents",
+        "status": "healthy" if ok else "issues-detected",
+        "ssot_root": str(ssot_root),
+        "audited_hosts": [hid for hid, _ in audited_hosts],
+        "disabled_hosts_untouched": disabled_hosts,
+        "preserved_third_party": preserved_third_party,
+        "summary": {
+            "hosts_audited": len(audited_hosts),
+            "roles_checked": roles_checked,
+            "findings_count": len(findings),
+            "by_category": by_category,
+        },
+        "findings": findings,
+        "hosts": host_reports,
+        "repair_plan": {
+            "can_auto_repair_via_project": has_repairable and not blocked_by_config,
+            "blocked_by_config_errors": blocked_by_config,
+            "dry_run_command": "python3 scripts/jaiba_ssot.py project --dry-run",
+            "apply_command": "python3 scripts/jaiba_ssot.py project --backup",
+            "reverify_command": "python3 scripts/jaiba_ssot.py probe-agents",
+        },
+        "issue_suggestion": issue_suggestion,
+        "warnings": warnings,
+    }, (0 if ok else 2)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -2549,6 +3436,22 @@ def build_parser() -> argparse.ArgumentParser:
     p_proj.add_argument("--backup", action=argparse.BooleanOptionalAction, default=True, help="Back up differing JAIBA files before overwrite")
     p_proj.add_argument("--contract-mode", choices=("symlink", "copy"), default="symlink", help="How to project jaiba-contract.md")
 
+    p_probe = sub.add_parser(
+        "probe-agents",
+        parents=[common],
+        help="Read-only static audit of projected wrappers, mappings, conduct routing, and caveat drift",
+    )
+    p_probe.add_argument("--config", default=None, help="Path to config.yaml (default: <ssot-root>/config.yaml)")
+    p_probe.add_argument("--mappings", default=None, help="Path to mappings.yaml (default: <ssot-root>/mappings.yaml)")
+    p_probe.add_argument("--conduct", default=None, help="Path to conduct.yaml (default: <ssot-root>/conduct.yaml)")
+    p_probe.add_argument("--hosts", nargs="*", default=None, help="Optional enabled host filter")
+    p_probe.add_argument("--runtime-error", action="append", default=None, help="Observed runtime error to sanitize into an upstream issue draft")
+    p_probe.add_argument("--runtime-host", default=None, help="Host ID associated with --runtime-error")
+    p_probe.add_argument("--runtime-model", default=None, help="Model ID associated with --runtime-error")
+    p_probe.add_argument("--runtime-effort", default=None, help="Effort value associated with --runtime-error")
+    p_probe.add_argument("--runtime-role", default=None, help="Role associated with --runtime-error")
+    p_probe.add_argument("--suggest-issue", action="store_true", help="Always build a sanitized upstream GitHub issue draft")
+
     return parser
 
 
@@ -2573,6 +3476,8 @@ def main(argv: list[str] | None = None) -> int:
             payload, code = cmd_validate_conduct(args)
         elif args.subcommand == "project":
             payload, code = cmd_project(args)
+        elif args.subcommand == "probe-agents":
+            payload, code = cmd_probe_agents(args)
         else:
             raise SsotError("unknown-subcommand", f"unsupported subcommand: {args.subcommand}")
     except SsotError as exc:

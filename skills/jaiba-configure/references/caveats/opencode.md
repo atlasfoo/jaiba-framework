@@ -54,6 +54,9 @@ permissions_by_role:
     bash: deny
 model_catalog_probing: cli_first_acp_fallback
 effort_syntax: none
+session:
+  model_catalog_probing: cli_first_acp_fallback
+  effort_syntax: none
 researcher_model_pin: forbidden
 researcher_effort: forbidden
 ---
@@ -120,6 +123,16 @@ OpenCode does not support a dedicated effort frontmatter field:
 - Per ADR-017, neither the `#variant` suffix nor provider pass-through keys are
   treated as a universal or verified effort control.
 - Do not write `effort:` or append speculative effort parameters.
+
+## Session Scope (`conduct.yaml`)
+
+When validating `~/.jaiba/conduct.yaml` entries targeting `opencode`,
+`jaiba_ssot.py validate-conduct` checks the `session:` scope
+(`model_catalog_probing: cli_first_acp_fallback`, `effort_syntax: none`):
+
+- **No effort field:** Under ADR-017, OpenCode rejects `effort:` in both
+  `subagents` (`mappings.yaml`) and `session:` (`conduct.yaml`).
+- **ADR-017 preservation:** `roles.researcher` remains strictly forbidden.
 
 ## Researcher Role Rule
 
