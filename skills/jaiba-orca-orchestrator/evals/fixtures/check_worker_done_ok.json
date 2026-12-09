@@ -1,0 +1,16 @@
+{
+  "ok": true,
+  "messages": [
+    {
+      "id": "msg_done_001",
+      "type": "worker_done",
+      "dispatchId": "ctx_child_001",
+      "taskId": "task_001",
+      "outcome": "succeeded",
+      "filesModified": [
+        "src/app.py"
+      ],
+      "body": "1. Diff summary\nUpdated src/app.py.\n\n2. Decisions\nKept stdlib only.\n\n3. Gate result\nAll checks exit 0.\n\n4. Obstacles / deviations\nNone."
+    }
+  ]
+}

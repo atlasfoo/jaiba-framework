@@ -1,0 +1,9 @@
+{
+  "ok": true,
+  "result": {
+    "workers": [],
+    "scope": {
+      "source": "bound"
+    }
+  }
+}

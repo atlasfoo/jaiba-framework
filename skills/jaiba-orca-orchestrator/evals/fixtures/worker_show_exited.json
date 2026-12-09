@@ -1,0 +1,10 @@
+{
+  "ok": true,
+  "result": {
+    "dispatchId": "ctx_child_001",
+    "status": "settled",
+    "terminalState": "released",
+    "liveness": "exited",
+    "stopReason": "exited"
+  }
+}

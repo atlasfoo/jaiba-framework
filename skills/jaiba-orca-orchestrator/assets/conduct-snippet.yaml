@@ -1,0 +1,52 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/atlasfoo/jaiba-framework/master/skills/jaiba-configure/assets/conduct.schema.json
+# Inactive illustrative snippet for optional manual binding inside ~/.jaiba/conduct.yaml.
+# Copying or retaining this file in the package/repo activates nothing and never auto-configures conduct.
+# Machine-level orchestration routing lives strictly in ~/.jaiba/conduct.yaml (never commit machine routing into repo files).
+# Offline local JSON Schema backup projected by `jaiba_ssot.py project` lives at ~/.jaiba/schemas/conduct.schema.json.
+
+# schema_version: 1
+#
+# orchestration:
+#   driver: "auto"  # "auto" steps down cleanly to native-subagents on outside-orca-session; "adapter" surfaces the concrete blocker
+#   adapter: "jaiba-orca-orchestrator"
+#   timeout: 300    # positive integer seconds >= 1
+#
+# Execution tier defaults (roles override tiers when both apply).
+# Model pins must be concrete session-catalog IDs validated via host `session:` blocks in
+# `skills/jaiba-configure/references/caveats/*.md` (never subagent frontmatter), together with
+# Orca CLI flag mechanics in `references/orca-caveats.md` (ADR-017 forbids effort on opencode and any pin on researcher).
+# tiers:
+#   high:
+#     host: "antigravity"
+#     model: "gemini-pro-orchestrator-neon"  # host session catalog (jaiba-configure/references/caveats/antigravity.md)
+#     effort: "high"
+#   medium:
+#     host: "cursor"
+#     model: "grok-4.7"                      # session catalog via CLI/ACP probing
+#     effort: "high"
+#   low:
+#     host: "claude-code"
+#     model: "claude-3-5-haiku-20241022"
+#     effort: "low"
+#
+# Example without effort (ADR-017: opencode rejects --effort; omit effort in conduct for that host):
+# tiers:
+#   medium:
+#     host: "opencode"
+#     model: "some-opencode-model"
+#
+# Optional per-role routing overrides (roles override tiers).
+# ADR-017: researcher MUST NEVER carry host, model, or effort anywhere
+# (conduct.yaml, mappings.yaml, or projected subagent frontmatter).
+# roles:
+#   executor-high:
+#     host: "claude-code"
+#     model: "claude-3-7-sonnet-20250219"
+#     effort: "high"
+#   executor-medium:
+#     host: "cursor"
+#     model: "composer-2.5"             # omit effort when the selected model does not accept effort levels
+#   executor-low:
+#     host: "claude-code"
+#     model: "claude-3-5-haiku-20241022"
+#     effort: "low"

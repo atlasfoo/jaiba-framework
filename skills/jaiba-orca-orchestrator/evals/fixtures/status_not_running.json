@@ -1,0 +1,17 @@
+{
+  "id": "local-status",
+  "ok": false,
+  "error": "orca_not_running",
+  "result": {
+    "target": {
+      "kind": "local"
+    },
+    "app": {
+      "running": false
+    },
+    "runtime": {
+      "state": "stopped",
+      "reachable": false
+    }
+  }
+}

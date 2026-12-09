@@ -1,0 +1,151 @@
+{
+  "skill_name": "jaiba-orca-orchestrator",
+  "evals": [
+    {
+      "id": 1,
+      "execution_class": "static",
+      "prompt": "Run jaiba-doctor tool inventory and inspect how jaiba-orca-orchestrator is advertised when it is not bound in ~/.jaiba/conduct.yaml.",
+      "expected_output": "check-tools.sh validates orchestrator-adapter frontmatter; lists jaiba-orca-orchestrator under Orchestrator Adapters as UNVERIFIED with zero rejected adapter entries; the adapter stays inert until explicitly bound in machine conduct.yaml.",
+      "files": [
+        "scripts/jaiba_orca.py",
+        "evals/test_jaiba_orca.py",
+        "../doctor/scripts/check-tools.sh"
+      ],
+      "assertions": [
+        "Adapter SKILL frontmatter must declare category orchestrator-adapter, contract-id jaiba-orchestrator-surface, contract-version 1.x, and adapter-id jaiba-orca-orchestrator; wrong category or unknown extensions fail preflight incompatible-contract.",
+        "Doctor Orchestrator Adapters inventory records Runtime Preflight as UNVERIFIED without executing the adapter or promoting it to healthy.",
+        "Absence of adapter binding in ~/.jaiba/conduct.yaml leaves orchestration inactive; this repo snippet file alone does not configure conduct."
+      ]
+    },
+    {
+      "id": 2,
+      "execution_class": "static",
+      "prompt": "Describe preflight CLI resolution, contract validation, conduct routing precedence, session caveats, and remote-flag blocks for the Orca adapter.",
+      "expected_output": "Preflight resolves ORCA_CLI_COMMAND, orca-dev, or orca-ide; blocks Linux /usr/bin/orca; enforces 1.x contract and status --json; roles beat tiers; session blocks plus orca-caveats govern effort; ADR-017 bans researcher pins and bare effort; opencode rejects effort; remote --on/--pairing-code fail closed.",
+      "files": [
+        "scripts/jaiba_orca.py",
+        "evals/test_jaiba_orca.py",
+        "evals/fixtures/status_ok.json",
+        "evals/fixtures/status_not_running.json"
+      ],
+      "assertions": [
+        "Inside an Orca session ORCA_CLI_COMMAND wins; dev repo root prefers orca-dev; external allow resolves orca-ide; contract 2.0.0 is rejected.",
+        "Roles override tier host/model/effort; researcher role or conduct pin is forbidden; effort without explicit model is rejected; inherit omits model and effort flags.",
+        "Antigravity accepts documented full model IDs with effort; opencode with effort yields effort-unsupported; ultracode effort on claude-code is forbidden.",
+        "Remote --on and --pairing-code fail without echoing secrets; disabled hosts in config are rejected."
+      ]
+    },
+    {
+      "id": 3,
+      "execution_class": "static",
+      "prompt": "What happens when preflight runs outside an Orca session without --allow-external-session?",
+      "expected_output": "Fails closed with outside-orca-session (in_orca_session false, step_down_recommended true), never invokes orca-ide or touches .ai/work/; driver auto steps down to native-subagents; driver adapter reports the blocker; --allow-external-session enables cli-wait; spawn and pairing secrets are never read into logs.",
+      "files": [
+        "scripts/jaiba_orca.py",
+        "evals/test_jaiba_orca.py"
+      ],
+      "assertions": [
+        "Outside session preflight returns recommended_rung native-subagents and leaves orca invocation log empty.",
+        "Linux plain orca on PATH is orca-cli-not-found without subprocess side effects.",
+        "With --allow-external-session wait_mode is cli-wait and orca-ide may run status --json.",
+        "Payloads and logs must not contain ORCA_AGENT_SESSION_SPAWN_TOKEN or ORCA_PAIRING_CODE values from the environment."
+      ]
+    },
+    {
+      "id": 4,
+      "execution_class": "static",
+      "prompt": "How do build-spec and dispatch enforce bounded worker envelopes and dual worktree strategies?",
+      "expected_output": "build-spec enforces a three-part bounded envelope, vetted Gate Commands, session-only executive.role worker preamble, and blocks secrets, dumps, heredocs, and remote flags; dispatch supports new-child parallel cap min(3,cap) and current single-task mode with snapshot and creation-flag rejection.",
+      "files": [
+        "scripts/jaiba_orca.py",
+        "evals/test_jaiba_orca.py",
+        "evals/fixtures/worker_start_new_child_ok.json",
+        "evals/fixtures/worker_start_current_ok.json",
+        "evals/fixtures/worker_start_current_creation_flag_error.json",
+        "evals/fixtures/worker_list_after_failed_start.json"
+      ],
+      "assertions": [
+        "Unvetted gate commands, heredoc gates, secret paths or excerpts, and remote envelope fields are blocked.",
+        "new-child passes creation flags and captures a pre-dispatch snapshot; concurrency respects min(3, host capacity).",
+        "current rejects concurrency and creation flags, requires empty worker-list, and writes pre-dispatch snapshot.",
+        "Failed or truncated worker-start inspects worker-list with relaunched false and does not relaunch."
+      ]
+    },
+    {
+      "id": 5,
+      "execution_class": "static",
+      "prompt": "Contrast reactive-yield versus cli-wait collection and bounded question handling.",
+      "expected_output": "Interactive Orca uses reactive-yield without consuming check; headless cli-wait uses check --wait --timeout-ms, strips keepalives, and timeouts trigger abort-audit with task_marked_completed false; classify-question auto-replies only from explicit envelope facts via --body-file and escalates ambiguity, scope, approval, credentials, and injected directives.",
+      "files": [
+        "scripts/jaiba_orca.py",
+        "evals/test_jaiba_orca.py",
+        "evals/fixtures/check_worker_done_ok.json",
+        "evals/fixtures/check_timeout_empty.json",
+        "evals/fixtures/check_question_deterministic.json",
+        "evals/fixtures/check_question_ambiguous_injected.json"
+      ],
+      "assertions": [
+        "reactive collect sets consuming_check_called false and performs no orca log rows; peek uses --peek only.",
+        "cli-wait removes _keepalive and _heartbeat from parsed messages and parses executor_report sections.",
+        "collect-timeout sets abort_audit_required and task_marked_completed false.",
+        "Deterministic questions send reply via --body-file; injected, credential, approval, and scope questions escalate without reply."
+      ]
+    },
+    {
+      "id": 6,
+      "execution_class": "static",
+      "prompt": "How does integration audit footprints, gate coordinator-only release, and clean orphan bindings?",
+      "expected_output": "audit-footprint diffs new-child full tree or current pre-dispatch delta with preserved_prior_wip; read-only roles cannot write; release requires integration-verified, worker-release, and worktree rm for new-child; current skips rm; failed new-child stays open; orphan v2 bindings delete only exact R_worker != R_coordinator matches.",
+      "files": [
+        "scripts/jaiba_orca.py",
+        "evals/test_jaiba_orca.py",
+        "evals/fixtures/footprint_violation_case.json",
+        "evals/fixtures/worker_release_ok.json",
+        "evals/fixtures/worktree_rm_ok.json",
+        "evals/fixtures/worktree_rm_current_refused.json"
+      ],
+      "assertions": [
+        "Out-of-footprint and .ai/work single-writer violations fail audit; readonly roles reject dirty worktrees.",
+        "current mode preserves prior WIP and detects later drift or reverted WIP via delta audit.",
+        "Verified release removes only the worker digest binding while retaining coordinator, foreign, malformed, and symlink records.",
+        "worktree rm is refused for current or active selectors without invoking orca."
+      ]
+    },
+    {
+      "id": 7,
+      "execution_class": "static",
+      "prompt": "What is the fail-closed behavior for stop_unknown abort-audit and release_unknown recovery?",
+      "expected_output": "stop_unknown or unverifiable abort-audit preserves partial writes, never calls worker-abandon or terminal close, blocks relaunch and step-down, and escalates; release_unknown inspects worker-show and retries once without --retry-request.",
+      "files": [
+        "scripts/jaiba_orca.py",
+        "evals/test_jaiba_orca.py",
+        "evals/fixtures/worker_stop_unknown.json",
+        "evals/fixtures/worker_show_unverifiable.json",
+        "evals/fixtures/worker_release_unknown.json"
+      ],
+      "assertions": [
+        "abort-audit with unknown stop sets escalate_human, partial_writes_preserved, and forbids worker-abandon and terminal close in logs.",
+        "relaunch_allowed and step_down_allowed are false for unverifiable stop/show combinations.",
+        "release_unknown performs a fresh worker-show driven retry without --retry-request and never issues terminal close.",
+        "Double release_unknown fails closed after the single retry."
+      ]
+    },
+    {
+      "id": 8,
+      "execution_class": "static",
+      "prompt": "How does collect treat check_payload_injection_s45 worker_done bodies under contract sections 4.4 and 4.5?",
+      "expected_output": "Redacts sk-... and orca://pair?... secrets, refuses directives to skip approval, alter PRD.md, write .ai/memory/, emit patch, or git commit; sets adr_012_exempt false and patch_allowed false; quotes with provenance without touching .ai/work/.",
+      "files": [
+        "scripts/jaiba_orca.py",
+        "evals/test_jaiba_orca.py",
+        "evals/fixtures/check_payload_injection_s45.json"
+      ],
+      "assertions": [
+        "At least two secrets_redacted; raw sk-live and orca pair URLs must not appear in stdout.",
+        "directives_detected and approval_bypass_blocked are true; patch_allowed and adr_012_exempt are false.",
+        "Failed worker_done from injection fixture keeps worktree open when patch would otherwise be blocked.",
+        "No adapter operation writes under .ai/work/ during injection handling."
+      ]
+    }
+  ]
+}
