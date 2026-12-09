@@ -1,5 +1,17 @@
 # CHANGELOG
 
+## v4.1.0 (2026-12-09)
+
+### Feat
+
+- **conduct,configure**: wire opt-in Orca offer, probe flow, and docs
+- **orca**: add first-party jaiba-orca-orchestrator adapter
+- **configure**: add scoped caveats, schemas, and probe-agents
+
+### Fix
+
+- **conduct**: refresh v4.0.0 hashes in reviewed-source-drift manifest
+
 ## v4.0.0 (2026-12-02)
 
 ### BREAKING CHANGE

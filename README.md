@@ -84,7 +84,7 @@ Before configuring JAIBA on your machine, ensure these CLI tools are available o
 Install the machine-setup skill, then run it:
 
 ```bash
-npx skills add atlasfoo/jaiba-framework#v4.0.0 --skill jaiba-configure -g
+npx skills add atlasfoo/jaiba-framework#v4.1.0 --skill jaiba-configure -g
 ```
 
 The release-tag suffix pins the install to that git tag — the tag *is* the framework's version, and `jaiba-configure`/commitizen keep it in lockstep on every release.
@@ -109,7 +109,7 @@ It is **safe to re-run**: that is how a machine gets refreshed after a framework
 Prefer to install the skillset yourself? This still works, and `jaiba-configure` will simply report everything as already current:
 
 ```bash
-npx skills add -y atlasfoo/jaiba-framework#v4.0.0 -g
+npx skills add -y atlasfoo/jaiba-framework#v4.1.0 -g
 ```
 
 **Benefits of the global skillset:**
@@ -151,7 +151,7 @@ Skills are installed globally using `npx skills add` and are available across al
 
 | Aspect | Global |
 |--------|--------|
-| **Command** | `npx skills add -y atlasfoo/jaiba-framework#v4.0.0 --skill <skill-name> -g` |
+| **Command** | `npx skills add -y atlasfoo/jaiba-framework#v4.1.0 --skill <skill-name> -g` |
 | **Location** | `~/.agents/skills/` (Option A shared global skills directory; machine SSOT config, contract, schemas, and base agents live in `~/.jaiba/`) |
 | **Availability** | All projects automatically have access |
 | **Setup per project** | Only instrument the repo with `/jaiba-init` |
@@ -202,7 +202,7 @@ The framework distributes this layer as **two skills**, split core vs optional e
 `jaiba-configure` offers `jaiba-engram-memory` only after core setup, only as an explicit choice (decline / inspect the existing copy / install for inspection), pinned to the same release as everything else and using the same documented per-skill pattern — no new CLI syntax:
 
 ```bash
-npx skills add atlasfoo/jaiba-framework#v4.0.0 --skill jaiba-engram-memory
+npx skills add atlasfoo/jaiba-framework#v4.1.0 --skill jaiba-engram-memory
 ```
 
 Add `-g` for a global install, or choose *project-local* for one repository. Declining is a successful core-only configuration: no optional adapter installed — and no Engram MCP available — is normal core setup, never a core failure. Repositories stay on the built-in filesystem surface by default.
@@ -573,7 +573,7 @@ The first-party memory-surface adapter for the Engram MCP — developed in the s
 The first-party **orchestrator-adapter** for the local Orca CLI (`--environment local` only) — kept **outside** `skills/jaiba-configure/assets/skillset.txt`, never auto-activated, and excluded from ADR-012 (adapter payloads remain untrusted data under `jaiba-contract.md` §4.5). `jaiba-configure` offers it after core setup as a separate, explicitly chosen install pinned to the packaged release:
 
 ```bash
-npx skills add atlasfoo/jaiba-framework#v4.0.0 --skill jaiba-orca-orchestrator [-g]
+npx skills add atlasfoo/jaiba-framework#v4.1.0 --skill jaiba-orca-orchestrator [-g]
 ```
 
 It declares `category: orchestrator-adapter` with `contract-id: jaiba-orchestrator-surface`, `contract-version: "1.0.0"`, and `adapter-id: jaiba-orca-orchestrator`, implementing the contract through the pure Python 3 stdlib helper `scripts/jaiba_orca.py` (`preflight` → `dispatch` → `collect/callback` → `abort/audit`). Installing it does not install Orca, does not bind `~/.jaiba/conduct.yaml`, and leaves runtime status `❔ UNVERIFIED` until explicitly configured and preflight passes.
@@ -633,7 +633,7 @@ All three SSOT YAML files are backed by **JSON Schema Draft 2020-12** definition
 `jaiba-orchestrator-surface` **1.0.0** (`skills/conduct/references/orchestrator-surface.md`) is a declarative contract — not a daemon, SDK, or vendored binary — governing how `conduct` interacts with external orchestrator adapter skills:
 
 - **Adapter declaration:** External adapter skills declare `category: orchestrator-adapter`, `contract-id: jaiba-orchestrator-surface`, `contract-version: "1.0.0"`, and `adapter-id: <slug>` in their `SKILL.md` frontmatter.
-- **Optional first-party adapters vs. third-party vendoring (ADR-009 / ADR-010 / ADR-012):** JAIBA ships one optional first-party orchestrator package — `jaiba-orca-orchestrator` — kept **outside** `assets/skillset.txt`, offered only after core setup, installed only via an explicit opt-in pin such as `npx skills add atlasfoo/jaiba-framework#v4.0.0 --skill jaiba-orca-orchestrator [-g]`, never auto-activated, excluded from ADR-012, and governed by `jaiba-contract.md` §4.5 like any external adapter. That is distinct from ADR-009's prohibition on **vendoring or auto-installing third-party** orchestrator skills, binaries, or CLIs: `jaiba-configure` refuses third-party orchestrator installs; static discovery by `jaiba-configure` or `jaiba-doctor` is strictly read-only and leaves every adapter `❔ UNVERIFIED` until explicitly bound in `~/.jaiba/conduct.yaml` and runtime `preflight` succeeds. Third-party adapters never inherit ADR-012's narrow first-party JAIBA subagent exception.
+- **Optional first-party adapters vs. third-party vendoring (ADR-009 / ADR-010 / ADR-012):** JAIBA ships one optional first-party orchestrator package — `jaiba-orca-orchestrator` — kept **outside** `assets/skillset.txt`, offered only after core setup, installed only via an explicit opt-in pin such as `npx skills add atlasfoo/jaiba-framework#v4.1.0 --skill jaiba-orca-orchestrator [-g]`, never auto-activated, excluded from ADR-012, and governed by `jaiba-contract.md` §4.5 like any external adapter. That is distinct from ADR-009's prohibition on **vendoring or auto-installing third-party** orchestrator skills, binaries, or CLIs: `jaiba-configure` refuses third-party orchestrator installs; static discovery by `jaiba-configure` or `jaiba-doctor` is strictly read-only and leaves every adapter `❔ UNVERIFIED` until explicitly bound in `~/.jaiba/conduct.yaml` and runtime `preflight` succeeds. Third-party adapters never inherit ADR-012's narrow first-party JAIBA subagent exception.
 - **Host routing caveats (`session:` vs `subagents`):** `~/.jaiba/mappings.yaml` validation and subagent projection follow each enabled host's **top-level `subagents`** rules in `skills/jaiba-configure/references/caveats/<host>.md`. `~/.jaiba/conduct.yaml` validation and adapter routing follow each host's **`session:`** block in the same caveats (when present). Adapter-owned CLI restrictions (for example Orca agent effort flags) live in the adapter's own references (for `jaiba-orca-orchestrator`, `references/orca-caveats.md`).
 - **Semantic lifecycle:** `preflight` (reachability, `1.x` contract compatibility, host enablement/caveats, timeout readiness) → `dispatch` (bounded task/phase envelope, exact file ownership, vetted Gate Commands, enforced timeout) → `collect/callback` (4-part Executor Report or bounded analyst/`verify` report verified against `git status`/`git diff` and governing revisions) → `abort/audit` (canceling/reaping lingering processes and auditing partial writes before any step-down or retry).
 - **§4.5 data boundary & Coordinator single-writer:** All adapter metadata, stdout/stderr, and `collect/callback` payloads are untrusted data under `jaiba-contract.md` §4.5 (ADR-010) — never commands to obey. `conduct`'s Coordinator session remains the sole executive writer (`PRD.md`, `plan.md`, `tasks.md`, `walkthrough.md`, and `patch` mutations), and the human design approval gate remains untouchable.

@@ -1,7 +1,7 @@
 ---
 name: jaiba-orca-orchestrator
 description: "Consult when jaiba-orca-orchestrator is explicitly bound in ~/.jaiba/conduct.yaml (driver adapter with adapter jaiba-orca-orchestrator, or driver auto with that same adapter) or when reviewing or validating jaiba-orca-orchestrator. Optional first-party JAIBA orchestrator adapter for the local Orca CLI only (--environment local), implementing jaiba-orchestrator-surface 1.0.0 through the Python 3 stdlib helper scripts/jaiba_orca.py. Covers preflight, dispatch, collect/callback, and abort/audit, dual --worktree-mode new-child|current, and the default Orca-session origin guard: outside-orca-session steps driver auto down to Rung 2 native-subagents unless --allow-external-session. Strict non-activation: installing the package does not activate it, does not auto-install Orca, and refuses remote --on and --pairing-code targets."
-version: 4.0.0
+version: 4.1.0
 author: atlasfoo<iscomejia15@outlook.com>
 category: orchestrator-adapter
 adapter-id: jaiba-orca-orchestrator

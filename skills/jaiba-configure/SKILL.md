@@ -1,7 +1,7 @@
 ---
 name: jaiba-configure
 description: Machine-level setup, SSOT projection (~/.jaiba/), and legacy migration (harvest-legacy) for JAIBA. Installs or refreshes the canonical behavioral contract, shared skillset (~/.agents/skills/), host-native subagent battery, and conditional orchestration routing (conduct.yaml); discovers memory surfaces and offers optional pinned first-party Engram and Orca orchestrator adapters without activation. Preserves explicit user config. Update refreshes contract, subagents, or conduct.yaml; migrate consolidates pre-SSOT host installs; probe/repair audits projected wrappers and repairs only after dry-run, consent, and a dated backup. Project setup belongs to jaiba-init.
-version: 4.0.0
+version: 4.1.0
 author: atlasfoo<iscomejia15@outlook.com>
 requires:
   - git
