@@ -11,8 +11,10 @@ Canonical SSOT locations referenced below:
   `native-plan-client`, and `memory-adapters` inventory
 - `~/.jaiba/mappings.yaml` — per-host model & effort pins only
 - `~/.jaiba/conduct.yaml` — machine-level orchestration driver & routing
-- `~/.jaiba/schemas/conduct.schema.json` — JSON Schema projected by
-  `jaiba_ssot.py project`
+- `~/.jaiba/schemas/{config,mappings,conduct}.schema.json` — offline JSON
+  Schema backups projected by `jaiba_ssot.py project` (primary IDE headers in
+  YAML templates and generated files reference the raw GitHub schema URLs:
+  `https://raw.githubusercontent.com/atlasfoo/jaiba-framework/master/skills/jaiba-configure/assets/{config,mappings,conduct}.schema.json`)
 - `~/.agents/skills/` — Option A shared global skills directory (`skills-dir`
   in `~/.jaiba/config.yaml`)
 
@@ -72,12 +74,45 @@ embedded commands.
   when explicitly selected by the developer and written to
   `~/.jaiba/conduct.yaml`.
 
+### Optional first-party orchestrator offer (`jaiba-orca-orchestrator`)
+
+After core setup (and outside `assets/skillset.txt`), `jaiba-configure` always
+offers the optional recommended first-party orchestrator adapter
+`jaiba-orca-orchestrator`:
+
+1. **Present three explicit choices:** **decline**, **inspect existing** (if
+   already present), or **install**. Declining is a successful core-only
+   configuration that preserves mono-agent (`N = 1`) zero-config operation and
+   leaves `~/.jaiba/conduct.yaml` uncreated when `N = 1` and no
+   `orchestrator-adapter` is present.
+2. **Reuse the exact validated `ref:` from step 3:** install only via
+   `npx skills add -y atlasfoo/jaiba-framework#<validated-ref> --skill jaiba-orca-orchestrator [-g]`
+   (or the documented `git clone --depth 1 --branch <validated-ref>` fallback if
+   the skills CLI is unavailable). If step 3's `ref:` was missing, duplicate,
+   or inconsistent, block optional installation without falling back to an
+   unpinned source. If absent at that `ref:`, report unavailable and leave
+   pending rather than fetching `HEAD` or bumping versions.
+3. **Pre-install manifest & explicit consent:** show literal `source#ref`,
+   explicit host/shared-skills destination (`~/.agents/skills/` per `skills-dir`
+   in `~/.jaiba/config.yaml`, or enabled host root / project-local target),
+   local/global scope, exact files to write, requirements (`git`, `python3`),
+   and non-activation notice before writing anything (`-y` is never run before
+   consent). Preserve differing existing copies with a `.bak-<YYYY-MM-DD>`
+   backup before replacing, and read back installed files to verify integrity.
+4. **No auto-activation, no Orca install, and ADR-012 exclusion:** installing
+   `jaiba-orca-orchestrator` does **not** write or activate `~/.jaiba/conduct.yaml`,
+   does **not** install Orca or third-party skills, leaves runtime status
+   `❔ UNVERIFIED` until explicitly bound in `~/.jaiba/conduct.yaml` and
+   preflighted by `conduct`, and remains excluded from ADR-012 / governed by
+   `jaiba-contract.md` §4.5 (ADR-010).
+
 ### Refuse third-party installs (ADR-009)
 
 JAIBA never vendors, bundles, copies, or auto-installs third-party
 orchestrator skills, binaries, or CLIs. `jaiba-configure` installs exclusively
 first-party `atlasfoo/jaiba-framework` skills pinned by `assets/skillset.txt`
-(plus the optional first-party `jaiba-engram-memory` package in step 4).
+(plus the optional first-party `jaiba-engram-memory` package in step 4 and
+`jaiba-orca-orchestrator` package in step 6, both outside `assets/skillset.txt`).
 
 If the developer asks `jaiba-configure` to install an external orchestrator
 skill from a third-party `owner/repo` source, **explicitly refuse per
@@ -93,7 +128,9 @@ Update mode's **Orchestration (`conduct.yaml`)** target:
 1. **Inspect existing SSOT state.** Read `~/.jaiba/config.yaml` (to identify
    `enabled: true` hosts), `~/.jaiba/mappings.yaml`, and `~/.jaiba/conduct.yaml`
    (if present, display current settings; never silently clobber). Consult
-   `assets/conduct-template.yaml` and `assets/conduct.schema.json`.
+   `assets/conduct-template.yaml` and `assets/conduct.schema.json` (plus
+   `assets/config.schema.json` and `assets/mappings.schema.json` for SSOT YAML
+   headers).
 2. **Choose `orchestration` settings (`schema_version: 1`):**
    - `orchestration.driver`: choose one of:
      - `"auto"` — auto-select best available rung (uses bound `adapter` if
@@ -126,19 +163,28 @@ Update mode's **Orchestration (`conduct.yaml`)** target:
        validate-conduct`.
      - **Enabled hosts only:** every `host:` value must reference a host
        marked `enabled: true` in `~/.jaiba/config.yaml`.
-     - **Host caveats & model discovery:** every `model:` and `effort:` pin
-       must comply with `references/caveats/<host>.md` and **Shared model
-       discovery and validation** (e.g., Antigravity allows only `pro`,
-       `flash`, `inherit`; `effort:` is allowed only where host caveats
-       document exact syntax, such as `claude-code` or `cursor`).
-4. **Validate before confirming writes.** Ensure line 1 carries the schema
-   header `# yaml-language-server: $schema=./schemas/conduct.schema.json`.
+     - **Scope separation (`subagents` vs. `session:` caveats):**
+       - **`mappings.yaml` / `validate-mapping` / `project`** follow each host's
+         **top-level subagent rules** in `references/caveats/<host>.md` (e.g.,
+         Antigravity keeps `selectable_models: [pro, flash, inherit]` and
+         `effort_syntax: none` for projected subagent frontmatter).
+       - **`conduct.yaml` / `validate-conduct`** follow each host's **`session:`**
+         block in `references/caveats/<host>.md` (with safe fallback when
+         `session:` is absent). On Antigravity, `session:` allows full session
+         model IDs via `cli_agy_models` and documented `cli_flag` effort values
+         `[low, medium, high, xhigh, max]`, whereas `opencode` still rejects
+         effort per ADR-017 (`effort_syntax: none`). Adapter-specific CLI flag
+         restrictions stay separate inside each adapter's own caveats file
+         (e.g., `jaiba-orca-orchestrator/references/orca-caveats.md`).
+4. **Validate before confirming writes.** Ensure line 1 carries the raw GitHub
+   schema header `# yaml-language-server: $schema=https://raw.githubusercontent.com/atlasfoo/jaiba-framework/master/skills/jaiba-configure/assets/conduct.schema.json`
+   (with `~/.jaiba/schemas/conduct.schema.json` projected as offline backup).
    Validate the proposed configuration (e.g., against a staging candidate path
    before replacing an existing file) with:
    ```bash
    python3 scripts/jaiba_ssot.py validate-conduct --conduct <candidate-path>
    ```
-   Fix any schema, host-enablement, or caveat errors before proceeding.
+   Fix any schema, host-enablement, or `session:` caveat errors before proceeding.
 5. **Confirm, back up, write, and verify.** Show the developer the exact
    proposed `~/.jaiba/conduct.yaml` (and diff if replacing an existing file)
    plus the `validate-conduct` result. Obtain **explicit user confirmation**
@@ -151,28 +197,36 @@ Update mode's **Orchestration (`conduct.yaml`)** target:
    python3 scripts/jaiba_ssot.py project --backup
    ```
    Read back `~/.jaiba/conduct.yaml` and confirm
-   `~/.jaiba/schemas/conduct.schema.json` was projected.
+   `~/.jaiba/schemas/{config,mappings,conduct}.schema.json` were projected.
 
-## 4. Manual editing with `conduct.schema.json` & `validate-conduct`
+## 4. Manual editing with JSON Schemas & `validate-conduct`
 
-Developers who prefer editing `~/.jaiba/conduct.yaml` directly get full IDE
-autocomplete and structural validation from the projected schema:
+Developers who prefer editing `~/.jaiba/config.yaml`, `~/.jaiba/mappings.yaml`,
+and `~/.jaiba/conduct.yaml` directly get full IDE autocomplete and structural
+validation from the Draft 2020-12 JSON Schemas:
 
-1. Ensure `~/.jaiba/schemas/conduct.schema.json` is projected from
-   `assets/conduct.schema.json` by running:
+1. Ensure the offline schema backups (`~/.jaiba/schemas/config.schema.json`,
+   `~/.jaiba/schemas/mappings.schema.json`, and
+   `~/.jaiba/schemas/conduct.schema.json`) are projected from
+   `assets/*.schema.json` by running:
    ```bash
    python3 scripts/jaiba_ssot.py project
    ```
-2. Keep the schema directive at the top of `~/.jaiba/conduct.yaml`:
+2. Keep the direct raw GitHub schema header on line 1 of each YAML file (using
+   `./schemas/<name>.schema.json` only as an offline fallback when working
+   disconnected):
    ```yaml
-   # yaml-language-server: $schema=./schemas/conduct.schema.json
+   # yaml-language-server: $schema=https://raw.githubusercontent.com/atlasfoo/jaiba-framework/master/skills/jaiba-configure/assets/config.schema.json
+   # yaml-language-server: $schema=https://raw.githubusercontent.com/atlasfoo/jaiba-framework/master/skills/jaiba-configure/assets/mappings.schema.json
+   # yaml-language-server: $schema=https://raw.githubusercontent.com/atlasfoo/jaiba-framework/master/skills/jaiba-configure/assets/conduct.schema.json
    ```
-   YAML Language Server-compatible editors use this directive to validate
-   allowed drivers, phases (`propose`, `spec`, `tasks`, `validate`,
-   `summarize`), `spec.plan-mode`, tiers, and roles (and reject
-   `roles.researcher` per ADR-017).
+   YAML Language Server-compatible editors use these directives to validate
+   `schema_version: 1`, `additionalProperties: false`, allowed drivers, phases
+   (`propose`, `spec`, `tasks`, `validate`, `summarize`), `spec.plan-mode`,
+   tiers, and roles (and reject `researcher` pins in both `mappings.yaml` and
+   `conduct.yaml` per ADR-017).
 3. After manual edits, validate offline against `config.yaml` enablement and
-   `references/caveats/<host>.md`:
+   each host's `session:` caveat block in `references/caveats/<host>.md`:
    ```bash
    python3 scripts/jaiba_ssot.py validate-conduct
    ```
@@ -207,8 +261,9 @@ Use this procedure to migrate legacy per-agent JAIBA installs
    python3 scripts/jaiba_ssot.py harvest-legacy --enable-hosts <host...> --disable-hosts <host...> --write
    ```
    (`--enable-hosts` and `--disable-hosts` accept comma-separated or repeated
-   host IDs; `--write` creates `.bak-<YYYY-MM-DD>` backups on divergent
-   existing SSOT files/symlinks and preserves existing SSOT keys via
+   host IDs; `--write` emits the raw GitHub `$schema=` header on line 1 of
+   `config.yaml` and `mappings.yaml`, creates `.bak-<YYYY-MM-DD>` backups on
+   divergent existing SSOT files/symlinks, and preserves existing SSOT keys via
    non-destructive `setdefault` merging. Disabled hosts and third-party
    non-JAIBA agent files remain untouched.)
 3. **Project & verify.** If any enabled host has a pre-existing
@@ -219,12 +274,13 @@ Use this procedure to migrate legacy per-agent JAIBA installs
    python3 scripts/jaiba_ssot.py project --backup
    ```
    `project --backup` honors `contract-path` from `~/.jaiba/config.yaml`,
-   validates `conduct.yaml` (if present) and `mappings.yaml` fail-closed,
-   projects `~/.jaiba/schemas/conduct.schema.json`, handles symlink backups
-   and replacements, and writes wrappers + contract projections exclusively to
-   `enabled: true` hosts.
+   validates `conduct.yaml` (if present) against `session:` caveats and
+   `mappings.yaml` against subagent caveats fail-closed, projects
+   `~/.jaiba/schemas/{config,mappings,conduct}.schema.json` offline backups,
+   handles symlink backups and replacements, and writes wrappers + contract
+   projections exclusively to `enabled: true` hosts.
    Verify by reading back `~/.jaiba/config.yaml`, `~/.jaiba/mappings.yaml`,
-   and `~/.jaiba/schemas/conduct.schema.json`, and running:
+   and `~/.jaiba/schemas/{config,mappings,conduct}.schema.json`, and running:
    ```bash
    python3 scripts/jaiba_ssot.py detect-hosts
    ```

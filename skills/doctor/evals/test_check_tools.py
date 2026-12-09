@@ -804,6 +804,44 @@ class CheckToolsSsotAndAdapterTests(unittest.TestCase):
                 self.assertNotIn(payload, report)
                 self.assertNotIn(payload, res.stdout)
 
+    def test_real_jaiba_orca_orchestrator_package_indexed_cleanly(self) -> None:
+        """The real jaiba-orca-orchestrator skill validates and indexes without rejection."""
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            home = tmp_path / "home"
+            ssot = tmp_path / "no-ssot"
+            project = tmp_path / "project"
+            skills_dir = project / ".agents" / "skills"
+            home.mkdir(parents=True)
+            skills_dir.mkdir(parents=True)
+            (skills_dir / "jaiba-orca-orchestrator").symlink_to(
+                REPO_ROOT / "skills" / "jaiba-orca-orchestrator",
+            )
+
+            res = _run_check_tools(
+                [str(skills_dir), str(project)],
+                cwd=project,
+                home=home,
+                ssot_root=ssot,
+            )
+            self.assertEqual(res.returncode, 0, res.stderr)
+            self.assertNotIn("rejected by validation", res.stdout)
+
+            report = (project / ".atl" / "tool-layout.md").read_text(encoding="utf-8")
+
+            self.assertIn("### Orchestrator Adapters", report)
+            self.assertIn(
+                "| `jaiba-orca-orchestrator` | `jaiba-orca-orchestrator` | "
+                "`jaiba-orchestrator-surface` | `1.0.0` | ❔ UNVERIFIED |",
+                report,
+            )
+            self.assertIn("- **Rejected (failed validation):** 0", report)
+            self.assertIn("_No rejected entries._", report)
+            self.assertIn(
+                "| `jaiba-orca-orchestrator` | framework | `git`, `python3` |",
+                report,
+            )
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
