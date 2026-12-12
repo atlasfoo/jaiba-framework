@@ -227,6 +227,20 @@ failed, a merge conflict is present, or integration is not verified
 (readonly roles do not require the integration flag). A failed `worktree
 rm` stays `worktree-rm-failed` with the tree still in place.
 
+`worktree rm --force --delete-branch` is additionally gated by a
+fail-closed Git precheck in the helper (`release`): for
+`--readonly-role` the worker tree must be clean with no commits
+unreachable from the Coordinator `HEAD`; under
+`--integration-verified` every dirty worker path must already match
+`--coordinator-root` byte for byte and no worker commit may be
+unintegrated. A failure retains the worktree with reason
+`unintegrated-worker-changes` (plus `unintegrated_paths`) before any
+removal. The orphan `R_worker` binding is inspected before removal
+(while `R_worker` still exists) and, only after a successful removal,
+moved non-destructively to `<sha256>.yaml.bak-<YYYY-MM-DD>`
+(`orphan-backed-up`, `deleted: false`) — it is never unlinked. Full
+teardown rules are in [safety-and-teardown.md](safety-and-teardown.md).
+
 ## 6. Transport, inbox polling, and teardown (`ORCA-003`..`ORCA-006`)
 
 ### No heredocs
@@ -272,7 +286,28 @@ close the agent terminal. It is not evidence the worker process is gone,
 and it is not a reason to close another terminal. Escalate the
 uncertainty to the human (`escalate_human: true`, error
 `stop-unknown-or-unverifiable`). An orphan worker binding is detected and
-retained in this state; it is not deleted.
+retained in this state; it is neither backed up nor deleted.
+
+### Failed `worker-start`: the raw receipt never reaches the model
+
+A failed start (non-zero exit, `ok` other than `true`, a receipt with no
+`result.dispatchId`, or truncated/non-JSON stdout) is `worker-start-failed`.
+The Orca CLI emits the raw receipt, stderr, and a subsequent `worker-list`
+to the helper process; those raw streams are **adapter-internal**. The
+helper sanitizes them in Python (JSON-key-sensitive §4.4 redaction),
+scans them for §4.5 directives, and returns only a compact allow-listed
+projection: `failed_stage`, `returncode`, `relaunched`,
+`untrusted_data`, `adr_012_exempt`, `secrets_redacted`,
+`directives_detected`, `directives`, `start_error_summary`,
+`worker_list_count`, and `worker_list_summary` (per row only
+`dispatchId` / `agent` / `liveness` / `terminalState`). There is no raw
+`start_receipt` or `worker_list_inspection` field. Never instruct the
+model to scan a raw receipt, raw stderr, or raw worker-list stream
+directly, and never paste one into model context to "check" it — the
+helper's projection and directive fields are the only sanctioned view.
+The same boundary covers mailbox payloads: `collect` and the directive
+branch of `classify-question` carry `quarantined: true` plus
+`quarantine_notice` whenever `directives_detected` is true.
 
 `release_unknown` (release error or `result.status`, or a non-zero exit
 whose body is not JSON):

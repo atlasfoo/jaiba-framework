@@ -1,0 +1,18 @@
+{
+  "ok": true,
+  "result": {
+    "dispatchId": "ctx_child_001",
+    "taskId": "sk-live-secret1234567890abcdef",
+    "runId": "run_001",
+    "status": "ready",
+    "keepOpenByDefault": true,
+    "pairingCode": "pair-secret-value-123",
+    "spawnToken": "spawn-secret-value-123",
+    "worktree": {
+      "mode": "new-child",
+      "path": "/tmp/jaiba-worktree-t001",
+      "branch": "atlasfoo/jaiba-t001",
+      "selector": "path:/tmp/jaiba-worktree-t001"
+    }
+  }
+}

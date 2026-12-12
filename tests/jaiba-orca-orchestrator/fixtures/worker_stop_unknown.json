@@ -1,0 +1,10 @@
+{
+  "ok": false,
+  "error": "stop_unknown",
+  "result": {
+    "dispatchId": "ctx_child_001",
+    "status": "stop_unknown",
+    "processAction": "closed_agent_terminal",
+    "liveness": "unverifiable"
+  }
+}

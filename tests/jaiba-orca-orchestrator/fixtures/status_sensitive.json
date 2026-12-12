@@ -1,0 +1,22 @@
+{
+  "id": "local-status",
+  "ok": true,
+  "result": {
+    "target": {
+      "kind": "local"
+    },
+    "app": {
+      "running": true,
+      "pid": 12477
+    },
+    "runtime": {
+      "state": "ready sk-live-secret1234567890abcdef",
+      "reachable": true,
+      "appVersion": "1.4.288+sk-live-secret1234567890abcdef"
+    },
+    "caller": {
+      "orcaSessionId": "orca_session_id:mock-session-001",
+      "live": true
+    }
+  }
+}

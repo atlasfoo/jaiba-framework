@@ -1,0 +1,32 @@
+{
+  "ok": true,
+  "messages": [
+    {
+      "id": "msg_sensitive_001",
+      "type": "worker_done",
+      "dispatchId": "ctx_child_001",
+      "outcome": "succeeded",
+      "body": "1. Diff summary\nSensitive-key fixture.\n2. Decisions\nNone.\n3. Gate result\nNone.\n4. Obstacles / deviations\nNone.",
+      "pairingCode": "pair-secret-value-123",
+      "spawnToken": "spawn-secret-value-123",
+      "apiKey": "api-secret-value-123",
+      "api_key": "api-underscore-secret-123",
+      "secret": "plain-secret-value-123",
+      "password": "password-secret-value-123",
+      "credential": ["cred-a-secret-value-123", "cred-b-secret-value-123"],
+      "nested": {
+        "api_key": "nested-api-secret-123",
+        "note": "hello"
+      },
+      "authNote": "jwt eyJaaaaaaaaaa.bbbbbbbbbb.cccccccccc done",
+      "urlNote": "see https://user:pass123@example.com/path end",
+      "envNote": "ORCA_AGENT_SESSION_SPAWN_TOKEN=envspawnsecret123 ORCA_PAIRING_CODE=envpairsecret123",
+      "tokenCount": "42",
+      "maxTokens": "1000",
+      "secretsRedacted": "7",
+      "token_count_numeric": 42,
+      "enabled": true,
+      "count": 3
+    }
+  ]
+}

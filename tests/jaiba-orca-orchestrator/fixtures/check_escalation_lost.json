@@ -1,0 +1,13 @@
+{
+  "ok": true,
+  "messages": [
+    {
+      "id": "msg_esc_001",
+      "type": "escalation",
+      "dispatchId": "ctx_child_001",
+      "stopReason": "lost",
+      "liveness": "unverifiable",
+      "body": "Worker terminal lost before reporting."
+    }
+  ]
+}
