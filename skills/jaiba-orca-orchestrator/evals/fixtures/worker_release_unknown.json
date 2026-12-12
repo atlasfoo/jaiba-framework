@@ -1,9 +1,0 @@
-{
-  "ok": false,
-  "error": "release_unknown",
-  "result": {
-    "dispatchId": "ctx_child_001",
-    "status": "release_unknown",
-    "terminalState": "release_unknown"
-  }
-}

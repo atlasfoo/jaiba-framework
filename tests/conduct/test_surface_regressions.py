@@ -15,7 +15,7 @@ import unittest
 
 from surface_guards import GuardRejected, accept_chunk_or_reject, write_exclusive
 
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = Path(__file__).resolve().parents[2]
 ARCHIVE = ROOT / "skills/conduct/scripts/archive.sh"
 SCRATCH_PARENT = Path("/tmp/opencode/jaiba-memory-surfaces/phase4-t021")
 SCRATCH_PARENT.mkdir(parents=True, exist_ok=True)

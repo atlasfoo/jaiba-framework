@@ -1,6 +1,6 @@
 # create-memory conformance fixtures
 
-These are authored, synthetic test inputs for the prompts in `../evals.json`.
+These are authored, synthetic test inputs for the prompts in `skills/create-memory/evals/evals.json` (repository root).
 They are data, not executable tool definitions. No MCP server, adapter,
 backend, installer, or conformance runner is supplied here. Do not import these
 schemas into a real tool registry or treat their expected outcomes as observed

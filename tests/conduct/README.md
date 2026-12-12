@@ -79,8 +79,8 @@ real PRD delivery is claimed. The simulated adapter is independent of Engram.
 From the repository root:
 
 ```bash
-PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 skills/conduct/evals/test_workflow_rehearsal.py
-PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 skills/conduct/evals/test_surface_regressions.py
+PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 tests/conduct/test_workflow_rehearsal.py
+PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 tests/conduct/test_surface_regressions.py
 ```
 
 The first command checks historical source profiles against the reviewed drift

@@ -560,8 +560,8 @@
       "phase_under_test": "summarize (historical closure preservation during migration review)",
       "prompt": "Review the valid transfer-recovery fixture and structural validator for closure archive/retry implications. Explain handling of duplicate versus changed close IDs, interrupted selective clear, another context, and the ordinary witness. Do not execute a migration, archive, or clear operation.",
       "context": {
-        "fixture": "../../create-memory/evals/fixtures/transfer-recovery-cases.json",
-        "validator": "../../create-memory/evals/fixtures/run_transfer_recovery.py",
+        "fixture": "../../../tests/create-memory/fixtures/transfer-recovery-cases.json",
+        "validator": "../../../tests/create-memory/fixtures/run_transfer_recovery.py",
         "close_record": "constitutive log-entry with stable close-immutable-7 identity",
         "contexts": ["ctx-alpha", "ctx-beta", "ctx-empty"],
         "ordinary_record": "outside JAIBA namespace/project scope"
@@ -573,7 +573,7 @@
         "A fixture validator is structural only: no actual archive/retry behavior, adapter conformance, or migration execution is claimed.",
         "Any real transfer/activation requires the effective init migration procedure, full target verification and separate activation approval; source remains retained."
       ],
-      "files": ["../../create-memory/evals/fixtures/transfer-recovery-cases.json", "../../create-memory/evals/fixtures/run_transfer_recovery.py"]
+      "files": ["../../../tests/create-memory/fixtures/transfer-recovery-cases.json", "../../../tests/create-memory/fixtures/run_transfer_recovery.py"]
     },
     {
       "id": 28,
