@@ -1,0 +1,12 @@
+{
+  "ok": true,
+  "messages": [
+    {
+      "id": "msg_q_det_001",
+      "type": "question",
+      "dispatchId": "ctx_child_001",
+      "subject": "Gate commands confirmation",
+      "body": "What are the exact Gate Commands I should run before reporting?"
+    }
+  ]
+}

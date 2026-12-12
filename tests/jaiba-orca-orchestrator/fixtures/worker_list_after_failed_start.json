@@ -1,0 +1,13 @@
+{
+  "ok": true,
+  "result": {
+    "workers": [
+      {
+        "dispatchId": "ctx_failed_001",
+        "terminalState": "reclaimable",
+        "liveness": "live",
+        "failedStage": "agent_spawn"
+      }
+    ]
+  }
+}

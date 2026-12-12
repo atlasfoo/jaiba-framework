@@ -1,0 +1,22 @@
+{
+  "id": "local-status",
+  "ok": true,
+  "result": {
+    "target": {
+      "kind": "local"
+    },
+    "app": {
+      "running": true,
+      "pid": 12477
+    },
+    "runtime": {
+      "state": "ready",
+      "reachable": true,
+      "appVersion": "1.4.288"
+    },
+    "caller": {
+      "orcaSessionId": "orca_session_id:mock-session-001",
+      "live": true
+    }
+  }
+}

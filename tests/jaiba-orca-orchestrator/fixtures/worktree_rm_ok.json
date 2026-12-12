@@ -1,0 +1,8 @@
+{
+  "ok": true,
+  "result": {
+    "removed": true,
+    "worktree": "path:/tmp/jaiba-worktree-t001",
+    "branchDeleted": true
+  }
+}

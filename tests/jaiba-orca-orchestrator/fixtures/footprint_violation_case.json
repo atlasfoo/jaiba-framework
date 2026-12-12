@@ -1,0 +1,12 @@
+{
+  "task_id": "T-999",
+  "owned_paths": [
+    "src/a.py"
+  ],
+  "observed_modified": [
+    "src/a.py",
+    ".ai/work/tasks.md",
+    "README.md"
+  ],
+  "expected_violation": "footprint-violation"
+}

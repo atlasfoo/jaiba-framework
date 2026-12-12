@@ -1,0 +1,9 @@
+{
+  "ok": true,
+  "result": {
+    "dispatchId": "ctx_child_001",
+    "status": "stopped",
+    "processAction": "closed_agent_terminal",
+    "liveness": "exited"
+  }
+}
