@@ -100,7 +100,7 @@ The release-tag suffix pins the install to that git tag — the tag *is* the fra
 - Installs the **workflow/meta skillset** (`conduct`, `ask`, `fast`, `jaiba-init`, `create-knowledge`, `create-memory`, `jaiba-doctor` — seven core skills, exactly what `assets/skillset.txt` lists) globally under `~/.agents/skills/` (Option A shared global skills directory, the standard `npx skills -g` location) — or project-locally, if you want one project's versions pinned
 - Installs the 7 canonical base subagent templates in `~/.jaiba/agents/base/` with per-host model and effort pins in `~/.jaiba/mappings.yaml`, projecting host-native wrappers into `enabled: true` hosts' `agents/` folders via `python3 scripts/jaiba_ssot.py` (leaving `enabled: false` hosts and third-party agent files untouched)
 - Configures machine orchestration routing conditionally in `~/.jaiba/conduct.yaml` only when `N > 1` enabled hosts or an `orchestrator-adapter` skill is detected — single-agent (`N = 1`) setups work out of the box with zero `conduct.yaml` configuration
-- Projects **JSON Schema Draft 2020-12** backups for all three SSOT YAML files into `~/.jaiba/schemas/{config,mappings,conduct}.schema.json` via `python3 scripts/jaiba_ssot.py project`, while templates and generated YAML keep line-1 IDE headers pointing at the raw GitHub schemas (`# yaml-language-server: $schema=https://raw.githubusercontent.com/atlasfoo/jaiba-framework/master/skills/jaiba-configure/assets/<name>.schema.json`)
+- Projects **JSON Schema Draft 2020-12** backups for all three SSOT YAML files into `~/.jaiba/schemas/{config,mappings,conduct}.schema.json` via `python3 scripts/jaiba_ssot.py project`, while templates and generated YAML keep line-1 IDE headers pointing at the raw GitHub schemas (`# yaml-language-server: $schema=https://raw.githubusercontent.com/atlasfoo/jaiba-framework/v4.1.0/skills/jaiba-configure/assets/<name>.schema.json`)
 
 As separate, explicitly chosen extras — never part of the core install — `jaiba-configure` can also offer the optional first-party `jaiba-engram-memory` adapter (see [Memory surfaces](#pluggable-memory-surfaces-architecture)) and `jaiba-orca-orchestrator` adapter (see [Orca adapter](#-jaiba-orca-orchestrator--optional-orca-adapter)). Declining either is a successful core-only setup; neither is auto-activated.
 
@@ -620,9 +620,9 @@ All three SSOT YAML files are backed by **JSON Schema Draft 2020-12** definition
 
 | Schema | Line-1 YAML Language Server header | Offline projected backup |
 |---|---|---|
-| `config.schema.json` | `# yaml-language-server: $schema=https://raw.githubusercontent.com/atlasfoo/jaiba-framework/master/skills/jaiba-configure/assets/config.schema.json` | `~/.jaiba/schemas/config.schema.json` |
-| `mappings.schema.json` | `# yaml-language-server: $schema=https://raw.githubusercontent.com/atlasfoo/jaiba-framework/master/skills/jaiba-configure/assets/mappings.schema.json` | `~/.jaiba/schemas/mappings.schema.json` |
-| `conduct.schema.json` | `# yaml-language-server: $schema=https://raw.githubusercontent.com/atlasfoo/jaiba-framework/master/skills/jaiba-configure/assets/conduct.schema.json` | `~/.jaiba/schemas/conduct.schema.json` |
+| `config.schema.json` | `# yaml-language-server: $schema=https://raw.githubusercontent.com/atlasfoo/jaiba-framework/v4.1.0/skills/jaiba-configure/assets/config.schema.json` | `~/.jaiba/schemas/config.schema.json` |
+| `mappings.schema.json` | `# yaml-language-server: $schema=https://raw.githubusercontent.com/atlasfoo/jaiba-framework/v4.1.0/skills/jaiba-configure/assets/mappings.schema.json` | `~/.jaiba/schemas/mappings.schema.json` |
+| `conduct.schema.json` | `# yaml-language-server: $schema=https://raw.githubusercontent.com/atlasfoo/jaiba-framework/v4.1.0/skills/jaiba-configure/assets/conduct.schema.json` | `~/.jaiba/schemas/conduct.schema.json` |
 
 `python3 scripts/jaiba_ssot.py project` copies packaged schemas into `~/.jaiba/schemas/*.schema.json` as offline backups (use `./schemas/<name>.schema.json` in the header only when disconnected). Validate orchestration with `python3 scripts/jaiba_ssot.py validate-conduct` (optional `--conduct`, `--config`, `--mappings` paths).
 

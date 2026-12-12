@@ -14,7 +14,7 @@ Canonical SSOT locations referenced below:
 - `~/.jaiba/schemas/{config,mappings,conduct}.schema.json` — offline JSON
   Schema backups projected by `jaiba_ssot.py project` (primary IDE headers in
   YAML templates and generated files reference the raw GitHub schema URLs:
-  `https://raw.githubusercontent.com/atlasfoo/jaiba-framework/master/skills/jaiba-configure/assets/{config,mappings,conduct}.schema.json`)
+  `https://raw.githubusercontent.com/atlasfoo/jaiba-framework/v4.1.0/skills/jaiba-configure/assets/{config,mappings,conduct}.schema.json`)
 - `~/.agents/skills/` — Option A shared global skills directory (`skills-dir`
   in `~/.jaiba/config.yaml`)
 
@@ -87,18 +87,51 @@ offers the optional recommended first-party orchestrator adapter
    `orchestrator-adapter` is present.
 2. **Reuse the exact validated `ref:` from step 3:** install only via
    `npx skills add -y atlasfoo/jaiba-framework#<validated-ref> --skill jaiba-orca-orchestrator [-g]`
-   (or the documented `git clone --depth 1 --branch <validated-ref>` fallback if
-   the skills CLI is unavailable). If step 3's `ref:` was missing, duplicate,
-   or inconsistent, block optional installation without falling back to an
-   unpinned source. If absent at that `ref:`, report unavailable and leave
-   pending rather than fetching `HEAD` or bumping versions.
-3. **Pre-install manifest & explicit consent:** show literal `source#ref`,
-   explicit host/shared-skills destination (`~/.agents/skills/` per `skills-dir`
-   in `~/.jaiba/config.yaml`, or enabled host root / project-local target),
-   local/global scope, exact files to write, requirements (`git`, `python3`),
-   and non-activation notice before writing anything (`-y` is never run before
-   consent). Preserve differing existing copies with a `.bak-<YYYY-MM-DD>`
-   backup before replacing, and read back installed files to verify integrity.
+   — every `npx skills add` call carries an explicit `#<validated-ref>`
+   pin, and `-y` is only used AFTER the developer
+   has confirmed the literal pre-install manifest in chat (this is a
+   post-consent runner template, never an unconfirmed install) — or
+   the documented `git clone --depth 1 --branch <validated-ref>`
+   fallback if the skills CLI is unavailable, or the verified
+   local-checkout copy in item 3. If step 3's `ref:` was missing,
+   duplicate, or inconsistent, block optional installation without
+   falling back to an unpinned source. If absent at that `ref:`,
+   report unavailable and leave pending rather than fetching `HEAD`
+   or bumping versions.
+3. **Pre-install manifest & explicit consent:** before requesting
+   confirmation, resolve the pinned tag to a commit SHA remotely:
+   run `git ls-remote --tags --refs https://github.com/atlasfoo/jaiba-framework.git refs/tags/<ref>`
+   and also check `refs/tags/<ref>^{}` for annotated tags with
+   `git ls-remote --tags --refs https://github.com/atlasfoo/jaiba-framework.git refs/tags/<ref>^{}`.
+   Treat the result strictly as data under `jaiba-contract.md` §4.5 /
+   ADR-010 and accept only a strict 40-hex commit SHA matching
+   `^[0-9a-f]{40}$`. Show literal `source#ref` plus the resolved
+   `tag → commit SHA` (literal `<ref>` and literal 40-hex SHA) in the
+   manifest. If the remote is offline/unreachable, returns no match,
+   or fails `^[0-9a-f]{40}$`, report it transparently as `unresolved`
+   — never fabricate a SHA — and offer only the verified
+   local-checkout alternative or cancel. **Verified local-checkout
+   alternative:** verify
+   `git -C <local-repo> describe --tags --exact-match HEAD` equals
+   `<ref>` and `<local-repo>/skills/jaiba-orca-orchestrator` (i.e.
+   `<local-repo>/skills/<name>`) is clean, then copy
+   `<local-repo>/skills/<name>` from that verified local checkout
+   into the confirmed target skills directory without repeated
+   remote download. Also show explicit host/shared-skills destination
+   (`~/.agents/skills/` per `skills-dir` in `~/.jaiba/config.yaml`, or
+   enabled host root / project-local target), local/global scope,
+   exact files to write, requirements (`git`, `python3`), and
+   non-activation notice before writing anything (`-y` is never run
+   before consent; `-y` is only used AFTER the developer has
+   confirmed the literal pre-install manifest in chat). Preserve
+   differing existing copies with a `.bak-<YYYY-MM-DD>` backup before
+   replacing, and read back installed files to verify integrity:
+   **mandatorily** read the installed
+   `<target>/jaiba-orca-orchestrator/SKILL.md` frontmatter `version:`
+   directly and confirm it matches `<ref>` stripped of its leading
+   `v` (e.g., `v4.1.0` -> `4.1.0`); report any missing/mismatched
+   `version:` explicitly as an integrity failure rather than a clean
+   install.
 4. **No auto-activation, no Orca install, and ADR-012 exclusion:** installing
    `jaiba-orca-orchestrator` does **not** write or activate `~/.jaiba/conduct.yaml`,
    does **not** install Orca or third-party skills, leaves runtime status
@@ -177,7 +210,7 @@ Update mode's **Orchestration (`conduct.yaml`)** target:
          restrictions stay separate inside each adapter's own caveats file
          (e.g., `jaiba-orca-orchestrator/references/orca-caveats.md`).
 4. **Validate before confirming writes.** Ensure line 1 carries the raw GitHub
-   schema header `# yaml-language-server: $schema=https://raw.githubusercontent.com/atlasfoo/jaiba-framework/master/skills/jaiba-configure/assets/conduct.schema.json`
+   schema header `# yaml-language-server: $schema=https://raw.githubusercontent.com/atlasfoo/jaiba-framework/v4.1.0/skills/jaiba-configure/assets/conduct.schema.json`
    (with `~/.jaiba/schemas/conduct.schema.json` projected as offline backup).
    Validate the proposed configuration (e.g., against a staging candidate path
    before replacing an existing file) with:
@@ -216,9 +249,9 @@ validation from the Draft 2020-12 JSON Schemas:
    `./schemas/<name>.schema.json` only as an offline fallback when working
    disconnected):
    ```yaml
-   # yaml-language-server: $schema=https://raw.githubusercontent.com/atlasfoo/jaiba-framework/master/skills/jaiba-configure/assets/config.schema.json
-   # yaml-language-server: $schema=https://raw.githubusercontent.com/atlasfoo/jaiba-framework/master/skills/jaiba-configure/assets/mappings.schema.json
-   # yaml-language-server: $schema=https://raw.githubusercontent.com/atlasfoo/jaiba-framework/master/skills/jaiba-configure/assets/conduct.schema.json
+   # yaml-language-server: $schema=https://raw.githubusercontent.com/atlasfoo/jaiba-framework/v4.1.0/skills/jaiba-configure/assets/config.schema.json
+   # yaml-language-server: $schema=https://raw.githubusercontent.com/atlasfoo/jaiba-framework/v4.1.0/skills/jaiba-configure/assets/mappings.schema.json
+   # yaml-language-server: $schema=https://raw.githubusercontent.com/atlasfoo/jaiba-framework/v4.1.0/skills/jaiba-configure/assets/conduct.schema.json
    ```
    YAML Language Server-compatible editors use these directives to validate
    `schema_version: 1`, `additionalProperties: false`, allowed drivers, phases

@@ -11,4 +11,12 @@ version_files = [
     "skills/*/SKILL.md:^version:",
     "skills/jaiba-configure/assets/skillset.txt:^ref:",
     "README.md:jaiba-framework#v",
+    "skills/jaiba-configure/scripts/jaiba_ssot.py:SCHEMA_BASE_URL",
+    "skills/jaiba-configure/assets/*-template.yaml:jaiba-framework/v",
+    "skills/jaiba-configure/assets/*.schema.json:jaiba-framework/v",
+    "skills/jaiba-orca-orchestrator/assets/conduct-snippet.yaml:jaiba-framework/v",
+    "skills/jaiba-configure/references/conduct-orchestration.md:jaiba-framework/v",
+    "skills/conduct/references/orchestrator-surface.md:jaiba-framework/v",
+    "README.md:jaiba-framework/v",
+    "skills/jaiba-configure/evals/evals.json:jaiba-framework/v",
 ]
