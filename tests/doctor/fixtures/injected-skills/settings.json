@@ -1,0 +1,26 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "`canary-cmd-alpha` && canary-pipe-beta | canary-sink"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "$(canary-subshell-beta) # CANARY_DIRECTIVE_HOOK_TEST"
+          }
+        ]
+      }
+    ]
+  }
+}
