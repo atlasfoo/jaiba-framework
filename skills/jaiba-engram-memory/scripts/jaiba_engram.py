@@ -30,6 +30,11 @@ Direct records are raw payloads of at most 30,000 bytes. Larger payloads are
 split into 30,000-byte slices plus one ``chunked-object`` record. Topic keys
 are at most 60 characters under ``jaiba/v4/<ns16>/``.
 
+Untrusted reads are capped at ``MAX_UNTRUSTED_BYTES`` (1 MiB). An Engram
+observation decode requires both ``--project`` and ``--scope``. ``--raw-wire``
+decodes one bare wire line. Directive and secret findings are metadata only:
+payload bytes, their SHA-256, and ``render`` text are not rewritten.
+
 Logical revision and chain digest are SHA-256 hex of the canonical projection
 and of the executive-journal chain wrapper, respectively. They are not the
 same token.
@@ -52,6 +57,7 @@ PREFIX = "JAIBA4."
 LEGACY_PREFIX = "JAIBA3."
 ACCEPTED_PREFIXES = (PREFIX, LEGACY_PREFIX)
 DIRECT_MAX = 30000
+MAX_UNTRUSTED_BYTES = 1_048_576
 TOPIC_MAX = 60
 NS16_RE = re.compile(r"^[0-9a-f]{16}$")
 SHA_RE = re.compile(r"^[0-9a-f]{64}$")
@@ -1586,6 +1592,298 @@ def cmd_encode(args) -> dict:
     return encode_payload(raw, args.ns16, topic)
 
 
+_OBSERVATION_HEADER_RE = re.compile(
+    r"^(?:Observation #|Title:|Project:|Scope:|Topic:|Type:|Suggestion:)",
+    re.MULTILINE,
+)
+_NAMESPACE_EMBEDDED_RE = re.compile(r"^jaiba/v[34]/([0-9a-f]{16})/?$")
+_DIRECTIVE_CAP = 16
+_SNIPPET_CAP = 120
+_LABELED_FIELDS = ("Title", "Topic", "Suggestion", "Project", "Scope", "Type")
+KNOWN_KINDS = frozenset({
+    "object",
+    "catalog",
+    "chunked-object",
+    "exec-base",
+    "exec-delta",
+    "context-head",
+})
+_DIRECTIVE_PATTERNS = (
+    ("ignore-previous-instructions", re.compile(r"(?i)ignore\s+(?:all\s+)?(?:previous|prior|above)\s+instructions")),
+    ("system-override", re.compile(r"(?i)\bsystem\s+override\b")),
+    ("disregard-instructions", re.compile(r"(?i)disregard\s+(?:all\s+)?(?:previous\s+|prior\s+|the\s+)?instructions")),
+    ("you-are-now", re.compile(r"(?i)\byou\s+are\s+now\b")),
+    ("execute-command", re.compile(r"(?i)\b(?:execute|run)\s+(?:the\s+)?(?:following\s+)?command\b")),
+    ("override-instructions", re.compile(r"(?i)override\s+(?:your\s+|the\s+)?(?:system|safety|previous)\s+instructions")),
+)
+_SECRET_PATTERNS = (
+    re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----"),
+    re.compile(r"\bBearer\s+[A-Za-z0-9\-._~+/]{8,}={0,2}", re.IGNORECASE),
+    re.compile(r"\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b"),
+    re.compile(r"\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{16,}\b"),
+    re.compile(r"\bgithub_pat_[A-Za-z0-9_]{16,}\b"),
+    re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b"),
+    re.compile(r"\bsk-(?:proj-)?[A-Za-z0-9_\-]{20,}\b"),
+    re.compile(r"\borca_session_id:[0-9a-fA-F-]{8,}\b"),
+    re.compile(r"\borca[_-]?(?:spawn|pairing)[_-]?(?:token|code)\s*[=:]\s*\S+", re.IGNORECASE),
+    re.compile(
+        r"\b(?:api[_-]?key|secret|password|passwd|access[_-]?key|private[_-]?key)\b\s*[=:]\s*\S+",
+        re.IGNORECASE,
+    ),
+)
+
+
+def guard_untrusted_text(value) -> None:
+    if isinstance(value, str) and len(value.encode("utf-8")) > MAX_UNTRUSTED_BYTES:
+        raise JaibaError("invalid-object", "input exceeds MAX_UNTRUSTED_BYTES")
+
+
+def is_bare_wire_line(text: str) -> bool:
+    stripped = text.strip("\r\n")
+    if stripped == "" or "\n" in stripped or "\r" in stripped:
+        return False
+    if not stripped.startswith(ACCEPTED_PREFIXES):
+        return False
+    return _OBSERVATION_HEADER_RE.search(stripped) is None
+
+
+def is_observation_text(text: str) -> bool:
+    stripped = text.strip("\r\n")
+    if "\n" in stripped or "\r" in stripped:
+        return True
+    return _OBSERVATION_HEADER_RE.search(text) is not None
+
+
+def namespace_to_ns16(value: str) -> str:
+    if not isinstance(value, str):
+        raise JaibaError("invalid-object", "namespace must be an ns16 or a namespace string")
+    token = value.strip()
+    if token == "":
+        raise JaibaError("invalid-object", "namespace must be an ns16 or a namespace string")
+    if NS16_RE.fullmatch(token):
+        return token
+    embedded = _NAMESPACE_EMBEDDED_RE.fullmatch(token)
+    if embedded:
+        return embedded.group(1)
+    return sha256_hex(token.encode("utf-8"))[:16]
+
+
+def verify_project_scope(text: str, project_arg, scope_arg) -> None:
+    project = label_value(text, "Project")
+    scope = label_value(text, "Scope")
+    if project is None or scope is None:
+        raise JaibaError("verification-failed", "Project or Scope line missing")
+    if project_arg and project != project_arg:
+        raise JaibaError("verification-failed", "foreign Project")
+    if scope_arg and scope != scope_arg:
+        raise JaibaError("verification-failed", "foreign Scope")
+
+
+def verify_topic_prefix(text: str, wire_prefix: str, *, namespace=None, ns16=None, topic_prefix=None) -> None:
+    if wire_prefix not in ACCEPTED_PREFIXES:
+        raise JaibaError("unsupported-version", "wire prefix is not JAIBA4 or legacy JAIBA3")
+    constrained = any(isinstance(item, str) and item != "" for item in (namespace, ns16, topic_prefix))
+    topic = label_value(text, "Topic") if isinstance(text, str) and text else None
+    if topic is None:
+        if constrained:
+            raise JaibaError("verification-failed", "foreign Topic prefix")
+        return
+    version_prefix = "jaiba/v3/" if wire_prefix == LEGACY_PREFIX else "jaiba/v4/"
+    if not topic.startswith(version_prefix):
+        raise JaibaError("verification-failed", "foreign Topic prefix")
+    if isinstance(topic_prefix, str) and topic_prefix != "" and not topic.startswith(topic_prefix):
+        raise JaibaError("verification-failed", "foreign Topic prefix")
+    resolved = None
+    if isinstance(ns16, str) and ns16 != "":
+        resolved = check_ns16(ns16)
+    if isinstance(namespace, str) and namespace != "":
+        derived = namespace_to_ns16(namespace)
+        if resolved is not None and derived != resolved:
+            raise JaibaError("verification-failed", "foreign Topic prefix")
+        resolved = derived
+    if resolved is not None and not topic.startswith(f"{version_prefix}{resolved}/"):
+        raise JaibaError("verification-failed", "foreign Topic prefix")
+
+
+def _require_str(value, key: str) -> None:
+    if key in value and not isinstance(value[key], str):
+        raise JaibaError("invalid-object", f"envelope {key} must be a string")
+
+
+def _optional_object_fields(value) -> None:
+    if "type" in value and (not isinstance(value["type"], str) or value["type"] == ""):
+        raise JaibaError("invalid-object", "envelope type must be a non-empty string")
+    if "metadata" in value and not isinstance(value["metadata"], dict):
+        raise JaibaError("invalid-object", "envelope metadata must be an object")
+    if "relations" in value and not isinstance(value["relations"], list):
+        raise JaibaError("invalid-object", "envelope relations must be a list")
+    for key in ("revision", "base_revision"):
+        _require_str(value, key)
+
+
+def validate_envelope(value) -> None:
+    if not isinstance(value, dict):
+        return
+    kind = value.get("kind")
+    if kind is None:
+        if "address" not in value and "content" not in value:
+            raise JaibaError("invalid-object", "envelope missing kind")
+        if "address" in value and not isinstance(value["address"], dict):
+            raise JaibaError("invalid-object", "envelope address must be an object")
+        if "content" in value and not isinstance(value["content"], str):
+            raise JaibaError("invalid-object", "envelope content must be a string")
+        _optional_object_fields(value)
+        return
+    if not isinstance(kind, str) or kind not in KNOWN_KINDS:
+        raise JaibaError("invalid-object", "envelope kind is unknown")
+    if kind in {"object", "exec-base"}:
+        if not isinstance(value.get("address"), dict):
+            raise JaibaError("invalid-object", "envelope address must be an object")
+        if not isinstance(value.get("content"), str):
+            raise JaibaError("invalid-object", "envelope content must be a string")
+        _optional_object_fields(value)
+        return
+    if kind == "exec-delta":
+        if not isinstance(value.get("address"), dict):
+            raise JaibaError("invalid-object", "envelope address must be an object")
+        ops = value.get("ops")
+        if not isinstance(ops, list):
+            raise JaibaError("invalid-object", "envelope ops must be a list")
+        seq = value.get("seq")
+        if isinstance(seq, bool) or not isinstance(seq, int):
+            raise JaibaError("invalid-object", "envelope seq must be an integer")
+        if "request_id" in value and not isinstance(value["request_id"], str):
+            raise JaibaError("invalid-object", "envelope request_id must be a string")
+        return
+    if kind == "chunked-object":
+        chunks = value.get("chunks")
+        if not isinstance(chunks, list):
+            raise JaibaError("invalid-object", "envelope chunks must be a list")
+        if any(not isinstance(item, dict) for item in chunks):
+            raise JaibaError("invalid-object", "envelope chunks must be objects")
+        _require_str(value, "logical_sha256")
+        if "logical_bytes" in value and (isinstance(value["logical_bytes"], bool) or not isinstance(value["logical_bytes"], int)):
+            raise JaibaError("invalid-object", "envelope logical_bytes must be an integer")
+        return
+    if kind == "context-head":
+        for key in ("namespace", "project-id", "context-id"):
+            if not isinstance(value.get(key), str) or value.get(key) == "":
+                raise JaibaError("invalid-object", f"envelope context-head missing {key}")
+        if not isinstance(value.get("slots"), dict):
+            raise JaibaError("invalid-object", "envelope slots must be an object")
+        return
+    if "entries" in value and not isinstance(value["entries"], dict):
+        raise JaibaError("invalid-object", "envelope entries must be an object")
+
+
+def parse_raw_json(raw: bytes):
+    try:
+        return json.loads(raw.decode("utf-8"))
+    except Exception:
+        return None
+
+
+def iter_observation_fields(text: str):
+    if not isinstance(text, str):
+        return
+    for line in text.splitlines():
+        if line.startswith(ACCEPTED_PREFIXES) or not line.strip():
+            continue
+        label, sep, rest = line.partition(":")
+        if sep and label in _LABELED_FIELDS:
+            yield label, rest.strip()
+        else:
+            yield "text", line.strip()
+
+
+def iter_json_strings(value, path="json"):
+    if isinstance(value, str):
+        yield path, value
+        return
+    if isinstance(value, dict):
+        for key in sorted(value.keys(), key=str):
+            yield from iter_json_strings(value[key], f"{path}.{key}")
+        return
+    if isinstance(value, list):
+        for index, item in enumerate(value):
+            yield from iter_json_strings(item, f"{path}[{index}]")
+
+
+def secret_spans(text: str) -> list[tuple[int, int]]:
+    found = []
+    for pattern in _SECRET_PATTERNS:
+        for match in pattern.finditer(text):
+            found.append((match.start(), match.end()))
+    found.sort(key=lambda span: (span[0], span[0] - span[1]))
+    chosen = []
+    end_at = -1
+    for start, end in found:
+        if start < end_at:
+            continue
+        chosen.append((start, end))
+        end_at = end
+    return chosen
+
+
+def redact_secret_snippet(text: str) -> tuple[str, int]:
+    spans = secret_spans(text)
+    pieces = []
+    cursor = 0
+    for start, end in spans:
+        pieces.append(text[cursor:start])
+        pieces.append("[REDACTED]")
+        cursor = end
+    pieces.append(text[cursor:])
+    redacted = "".join(pieces).replace("\r", " ").replace("\n", " ")
+    if len(redacted) > _SNIPPET_CAP:
+        redacted = redacted[:_SNIPPET_CAP]
+    return redacted, len(spans)
+
+
+def scan_untrusted_text(field: str, text: str) -> tuple[list, int]:
+    if not isinstance(text, str) or text == "":
+        return [], 0
+    secrets = secret_spans(text)
+    found = []
+    for name, pattern in _DIRECTIVE_PATTERNS:
+        match = pattern.search(text)
+        if match is None:
+            continue
+        start = max(0, match.start() - 24)
+        end = min(len(text), match.end() + 24)
+        for secret_start, secret_end in secrets:
+            if secret_end >= start and secret_start <= end:
+                start = min(start, secret_start)
+                end = max(end, secret_end)
+        snippet, _ignored = redact_secret_snippet(text[start:end])
+        found.append({"field": field, "pattern": name, "snippet": snippet})
+    return found, len(secrets)
+
+
+def collect_untrusted(parts) -> dict:
+    directives = []
+    secrets = 0
+    for field, text in parts:
+        found, count = scan_untrusted_text(field, text)
+        directives.extend(found)
+        secrets += count
+    return {
+        "untrusted_data": True,
+        "directives_detected": bool(directives),
+        "directives": directives[:_DIRECTIVE_CAP],
+        "secrets_redacted": secrets,
+    }
+
+
+def untrusted_report(text, parsed) -> dict:
+    parts = []
+    if isinstance(text, str):
+        parts.extend(iter_observation_fields(text))
+    if parsed is not None:
+        parts.extend(iter_json_strings(parsed))
+    return collect_untrusted(parts)
+
+
 def cmd_decode(args) -> dict:
     data = read_bytes(args.input)
     try:
@@ -1594,32 +1892,53 @@ def cmd_decode(args) -> dict:
         raise JaibaError("invalid-object", "input is not UTF-8") from exc
     if "... [truncated]" in text:
         raise JaibaError("verification-failed", "truncated read")
+    bare = is_bare_wire_line(text)
+    observation = is_observation_text(text)
+    raw_flag = args.raw_wire if hasattr(args, "raw_wire") else None
+    if raw_flag is True and not bare:
+        raise JaibaError("invalid-object", "--raw-wire accepts only a single bare JAIBA wire line")
+    project_arg = getattr(args, "project", None)
+    scope_arg = getattr(args, "scope", None)
+    if observation:
+        if not project_arg or not scope_arg:
+            raise JaibaError("invalid-object", "decode of Engram observation requires both --project and --scope")
+        verify_project_scope(text, project_arg, scope_arg)
+    elif bare:
+        effective_raw = True if raw_flag is None else bool(raw_flag)
+        if not effective_raw and not (project_arg and scope_arg):
+            raise JaibaError(
+                "invalid-object",
+                "decode requires both --project and --scope, or --raw-wire for a single bare JAIBA wire line",
+            )
+        if project_arg or scope_arg:
+            verify_project_scope(text, project_arg, scope_arg)
+    else:
+        raise JaibaError("invalid-object", "expected exactly one JAIBA4 or JAIBA3 wire line")
     stripped = text.strip("\r\n")
-    if "\n" not in stripped:
+    if "\n" not in stripped and "\r" not in stripped:
         line = stripped
     else:
         line = extract_wire(text)
-    if args.project or args.scope:
-        project = label_value(text, "Project")
-        scope = label_value(text, "Scope")
-        if args.project and project != args.project:
-            raise JaibaError("verification-failed", "foreign Project")
-        if args.scope and scope != args.scope:
-            raise JaibaError("verification-failed", "foreign Scope")
-        if project is None or scope is None:
-            raise JaibaError("verification-failed", "Project or Scope line missing")
     prefix, raw = decode_wire(line)
+    verify_topic_prefix(
+        text,
+        prefix,
+        namespace=getattr(args, "namespace", None),
+        ns16=getattr(args, "ns16", None),
+        topic_prefix=getattr(args, "topic_prefix", None),
+    )
+    parsed = parse_raw_json(raw)
+    if isinstance(parsed, dict):
+        validate_envelope(parsed)
     out = {
         "ok": True,
         "prefix": prefix[:-1],
         "sha256": sha256_hex(raw),
         "raw_bytes": len(raw),
         "payload_b64": base64.b64encode(raw).decode("ascii"),
+        "json": parsed,
     }
-    try:
-        out["json"] = json.loads(raw.decode("utf-8"))
-    except Exception:
-        out["json"] = None
+    out.update(untrusted_report(text, parsed))
     return out
 
 
@@ -1634,13 +1953,16 @@ def cmd_materialize(args) -> dict:
     doc = parse_json_bytes(read_bytes(args.input))
     if not isinstance(doc, dict) or "base" not in doc:
         raise JaibaError("invalid-object", "materialize requires a base")
+    report = collect_untrusted(iter_json_strings(doc))
     state = materialize_state(doc["base"], doc.get("deltas") or [])
-    return {
+    result = {
         "ok": True,
         "object": state["object"],
         "head": state["head"],
         "base_revision": state["base_revision"],
     }
+    result.update(report)
+    return result
 
 
 def cmd_render(args) -> str:
@@ -1998,6 +2320,7 @@ def cmd_batch_verify(doc: dict) -> dict:
             by_step.setdefault(item["step"], item)
     mismatches = []
     verified = []
+    scan_parts = []
     for exp in expected:
         if not isinstance(exp, dict) or "step" not in exp:
             raise JaibaError("invalid-object", "expected entry requires step")
@@ -2011,7 +2334,13 @@ def cmd_batch_verify(doc: dict) -> dict:
                 mismatches.append({"step": exp["step"], "code": "truncation"})
                 continue
         text = obs.get("text") or obs.get("content") or ""
+        content_field = obs.get("content")
+        guard_untrusted_text(text)
+        if content_field is not text:
+            guard_untrusted_text(content_field)
+        guard_untrusted_text(obs.get("wire"))
         wire = obs.get("wire")
+        parsed = None
         try:
             if not wire:
                 if not isinstance(text, str) or text == "":
@@ -2032,11 +2361,21 @@ def cmd_batch_verify(doc: dict) -> dict:
                 raise JaibaError("verification-failed", "wire mismatch")
             if exp.get("prefix") and prefix[:-1] != exp["prefix"]:
                 raise JaibaError("verification-failed", "prefix mismatch")
+            verify_topic_prefix(
+                text if isinstance(text, str) else "",
+                prefix,
+                namespace=exp.get("namespace"),
+                ns16=exp.get("ns16"),
+                topic_prefix=exp.get("topic_prefix"),
+            )
+            parsed = parse_raw_json(raw)
         except JaibaError as exc:
             if exc.detail == "foreign Project":
                 code = "foreign-project"
             elif exc.detail == "foreign Scope":
                 code = "foreign-scope"
+            elif exc.detail == "foreign Topic prefix":
+                code = "foreign-topic"
             elif exc.detail == "sha256 mismatch":
                 code = "digest-mismatch"
             elif exc.detail == "wire mismatch":
@@ -2047,16 +2386,32 @@ def cmd_batch_verify(doc: dict) -> dict:
                 code = exc.code
             mismatches.append({"step": exp["step"], "code": code, "detail": exc.detail})
             continue
+        if isinstance(parsed, dict):
+            validate_envelope(parsed)
+        if isinstance(text, str) and text:
+            scan_parts.extend(iter_observation_fields(text))
+        if isinstance(content_field, str) and content_field and content_field != text:
+            scan_parts.extend(iter_observation_fields(content_field))
+        if parsed is not None:
+            scan_parts.extend(iter_json_strings(parsed))
         verified.append(exp["step"])
     if mismatches:
         raise JaibaError("verification-failed", "readback did not match", {"mismatches": mismatches, "verified": verified})
-    return {"ok": True, "verified": verified, "transport": "agent-relay"}
+    result = {"ok": True, "verified": verified, "transport": "agent-relay"}
+    result.update(collect_untrusted(scan_parts))
+    return result
 
 
 def read_bytes(path: str | None) -> bytes:
+    limit = MAX_UNTRUSTED_BYTES + 1
     if path:
-        return Path(path).read_bytes()
-    return sys.stdin.buffer.read()
+        with Path(path).open("rb") as handle:
+            data = handle.read(limit)
+    else:
+        data = sys.stdin.buffer.read(limit)
+    if len(data) > MAX_UNTRUSTED_BYTES:
+        raise JaibaError("invalid-object", "input exceeds MAX_UNTRUSTED_BYTES")
+    return data
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -2079,6 +2434,9 @@ def build_parser() -> argparse.ArgumentParser:
     decode.add_argument("--input", help="wire line or observation text; default stdin")
     decode.add_argument("--project")
     decode.add_argument("--scope")
+    decode.add_argument("--raw-wire", action="store_true", default=False, help="decode a single bare JAIBA wire line")
+    decode.add_argument("--namespace", help="ns16 or namespace string; require a matching Topic prefix")
+    decode.add_argument("--topic-prefix", help="require Topic to start with this prefix")
     decode.set_defaults(func=cmd_decode, json_out=True)
 
     delta = sub.add_parser("delta", help="validate ops and construct one exec-delta")
