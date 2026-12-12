@@ -13,7 +13,7 @@ from pathlib import Path
 import subprocess
 import sys
 
-ROOT = Path(__file__).resolve().parents[3]
+ROOT = Path(__file__).resolve().parents[2]
 PARENT = Path('/tmp/opencode/jaiba-memory-surfaces/phase4-t021')
 NAMESPACE = 'jaiba-owned-rehearsal'
 PROJECT = 'fixture:code.example/Team/Greeting'

@@ -1,8 +1,8 @@
 # Ask surface rehearsal
 
 Actual source-guided executor-as-consumer synthetic outputs and exact tool
-traces are indexed in [conduct's regression evidence](../../conduct/evals/README.md)
-and `../../conduct/evals/fixtures/surface-rehearsal/index.json`.
+traces are indexed in [conduct's regression evidence](../conduct/README.md)
+and `../conduct/fixtures/surface-rehearsal/index.json`.
 
 For all three surfaces, the `ask` turn answers the full-read selected
 checkout-A plan/tasks/PRD, citing exact addresses/revisions. The `ask-failure`
@@ -13,7 +13,7 @@ executive/binding mutations, fallback mirror or Quality Gate command.
 Run the shared check from repository root:
 
 ```bash
-PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 skills/conduct/evals/test_workflow_rehearsal.py CapturedRehearsal.test_ask_read_only_exact_context_and_failure_without_fallback
+PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 tests/conduct/test_workflow_rehearsal.py CapturedRehearsal.test_ask_read_only_exact_context_and_failure_without_fallback
 ```
 
 Existing eval IDs 1–8 are explicitly filesystem-scoped and retain their stated
