@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://raw.githubusercontent.com/atlasfoo/jaiba-framework/master/skills/jaiba-configure/assets/mappings.schema.json",
+  "$id": "https://raw.githubusercontent.com/atlasfoo/jaiba-framework/v4.1.0/skills/jaiba-configure/assets/mappings.schema.json",
   "title": "JAIBA Global SSOT Model & Effort Mappings (mappings.yaml)",
   "description": "Schema for ~/.jaiba/mappings.yaml defining per-host model and effort pins. Per ADR-017, 'researcher' MUST NEVER appear under tiers or roles.",
   "type": "object",

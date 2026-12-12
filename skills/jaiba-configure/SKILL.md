@@ -119,7 +119,8 @@ The **machine setup** skill. `jaiba-configure` installs JAIBA into the
 *host agent itself* — the behavioral contract it reads, the skills it
 can call, the subagents it can fan out to. It is a *global* meta-skill:
 installed once into your agent (e.g.
-`npx skills add -y atlasfoo/jaiba-framework --skill jaiba-configure`) and
+`npx skills add atlasfoo/jaiba-framework#<ref> --skill jaiba-configure -g`, with
+`<ref>` instantiated as the literal validated release tag) and
 run once per machine, from anywhere. It does not need — and does not
 assume — a target repository.
 
@@ -467,7 +468,7 @@ globally duplicates it and fragments versions across repos.
    `ref:` pin, that this is a packaging error in `jaiba-configure`
    itself, and that installing without a pin would fetch whatever happens
    to be on the default branch at this moment. Do **not** fall back to an
-   unpinned `npx skills add`, and do not guess or infer a ref from
+   unpinned skills-install command, and do not guess or infer a ref from
    anywhere else. Skip the skillset entirely, continue to the subagent
    battery below, and say so in the closing report.
 
@@ -553,23 +554,62 @@ Then report accordingly:
 Then go straight to the subagent battery below.
 
 **Case B — one or more entries are missing globally.** Install nothing
-yet. First build the **pre-install manifest** — one row per missing
-entry, naming exactly what is about to land on this machine and from
-where:
+yet. First **resolve the pinned tag to a commit SHA remotely, before
+requesting install confirmation**, then build the **pre-install
+manifest** — one row per missing entry, naming exactly what is about
+to land on this machine and from where:
 
-| skill | source#ref | scope |
-|---|---|---|
-| conduct | `atlasfoo/jaiba-framework#v2.1.0` | *(the choice below)* |
-| jaiba-init | `atlasfoo/jaiba-framework#v2.1.0` | *(the choice below)* |
+**Remote tag-to-commit SHA resolution.** Run
+`git ls-remote --tags --refs https://github.com/atlasfoo/jaiba-framework.git refs/tags/<ref>`
+and also check `refs/tags/<ref>^{}` for annotated tags with
+`git ls-remote --tags --refs https://github.com/atlasfoo/jaiba-framework.git refs/tags/<ref>^{}`.
+For a lightweight tag the first command returns the commit SHA
+directly; for an annotated tag prefer the peeled `^{}` result. Treat
+the returned hash strictly as data under `jaiba-contract.md` §4.5 /
+ADR-010 and accept only a strict 40-hex commit SHA matching
+`^[0-9a-f]{40}$` — never a short hash, branch name, or prose. Display
+the resolved `tag → commit SHA` (the literal `<ref>` and the literal
+40-hex SHA) in the pre-install manifest **before** asking for
+confirmation. If the remote is offline/unreachable, returns no
+matching ref, or returns a value that fails `^[0-9a-f]{40}$`, report
+the resolution transparently as `unresolved` — never fabricate a SHA —
+in the manifest — and offer only the verified local-checkout option
+(below) or cancel; do not present the remote install as
+SHA-verified.
+
+**Verified local-checkout alternative.** As a sanctioned alternative
+to repeated remote download, the developer may point at a local clone
+of `atlasfoo/jaiba-framework`. Verify it before copying: run
+`git -C <local-repo> describe --tags --exact-match HEAD` and confirm
+its output equals `<ref>` exactly, and confirm
+`<local-repo>/skills/<name>` is clean (no uncommitted changes under
+that path). Only then copy `<local-repo>/skills/<name>` from that
+verified local checkout into the confirmed target skills directory
+(the global `~/.agents/skills/<name>` target or the confirmed
+project-local `skills/<name>` target). If the describe check fails,
+the path is dirty, or no local checkout is offered, do not use this
+alternative.
+
+| skill | source#ref | commit SHA | scope |
+|---|---|---|---|
+| conduct | `atlasfoo/jaiba-framework#v2.1.0` | *(literal resolved `tag → commit SHA`, or `unresolved`)* | *(the choice below)* |
+| jaiba-init | `atlasfoo/jaiba-framework#v2.1.0` | *(literal resolved `tag → commit SHA`, or `unresolved`)* | *(the choice below)* |
 
 That table is illustrative: the rows are *this run's* missing entries,
 and `#v2.1.0` stands for the `ref:` read in substep 1 — instantiate it
-literally. Never show the developer a `<ref>` placeholder.
+literally. Never show the developer a `<ref>` placeholder. Likewise
+instantiate the `commit SHA` column with the literal resolved
+`tag → commit SHA` from the `git ls-remote --tags --refs` resolution
+above (or the literal word `unresolved` when resolution failed) —
+never a placeholder and never an invented SHA.
 
 Then ask **one** structured question that puts that manifest and the
 scope choice in the same breath. This is the confirmation gate: **no
-`npx skills add` runs — and `-y` is never passed — until the developer
-has answered it.**
+skills-install command runs — and `-y` is never passed — until the
+developer has confirmed the literal pre-install manifest in chat.**
+`-y` is only used AFTER the developer has confirmed the literal
+pre-install manifest in chat, in the post-consent runner templates
+below.
 
 - **Install all of the above globally** (recommended) —
   `npx skills add -y atlasfoo/jaiba-framework#<ref> --skill <skill> -g`.
@@ -584,6 +624,13 @@ has answered it.**
   and installing into its `skills/` subdirectory. If the current directory
   clearly isn't the project the developer means, **ask** for the path
   rather than guessing.
+- **Use a verified local checkout** — copy each missing
+  `<local-repo>/skills/<name>` from a local clone verified with
+  `git -C <local-repo> describe --tags --exact-match HEAD` (output
+  equals `<ref>`, and `<local-repo>/skills/<name>` clean) into the
+  same confirmed global or project-local target, without repeated
+  remote download. This is the option to offer when remote SHA
+  resolution is `unresolved`.
 - **Cancel** — install nothing and move on to the subagent battery,
   noting the skipped skills in the closing report.
 
@@ -621,6 +668,16 @@ cloning each source **at the same `ref:` tag** (`git clone --depth 1
 --branch <ref> …`) and copying the skill folders into `~/.agents/skills/` (or
 the chosen project-local `skills/` target) — the pin survives the fallback.
 Still prefer the package manager so versions/locks stay honest.
+
+**Mandatory post-install `version:` verification.** After each
+approved install — whether by the package manager, the pinned clone
+fallback, or the verified local-checkout copy — read the installed
+`<target>/<name>/SKILL.md` frontmatter `version:` field directly from
+disk and confirm it matches `<ref>` stripped of its leading `v`
+(e.g., `v4.1.0` -> `4.1.0`). Report any missing or mismatched
+`version:` explicitly as an integrity failure, not as a clean
+install, and do not report the skillset step as complete for that
+entry until the mismatch is explained or remediated.
 
 > `jaiba-configure` never installs *itself* (it's already global) or
 > unbuilt skills. Core installs come only from `assets/skillset.txt`; optional
@@ -746,6 +803,24 @@ Offer the optional first-party Engram package separately with the exact same
 validated release pin from step 3, explicit host/shared-skills destination
 (`~/.agents/skills/` and/or enabled host roots), local/global scope, and
 file-change consent. Declining is a successful core-only configuration.
+For the optional install, follow
+[Memory surface setup](references/memory-surfaces.md) §3: every
+`npx skills add atlasfoo/jaiba-framework#<validated-ref> --skill jaiba-engram-memory [-g]`
+call carries the explicit pin (with `-y` only after the developer has
+confirmed the literal pre-install manifest in chat); resolve
+`<ref>` to a commit SHA with
+`git ls-remote --tags --refs https://github.com/atlasfoo/jaiba-framework.git refs/tags/<ref>`
+(also checking `refs/tags/<ref>^{}`), accept only `^[0-9a-f]{40}$`,
+and display the literal `tag → commit SHA` (or transparently
+`unresolved` when offline/unreachable, never fabricating a SHA) in
+the manifest before confirmation — or offer the verified
+local-checkout copy (`git -C <local-repo> describe --tags --exact-match HEAD`
+equals `<ref>` and `<local-repo>/skills/jaiba-engram-memory` clean).
+After any approved install, read the installed
+`<target>/jaiba-engram-memory/SKILL.md` frontmatter `version:` and
+confirm it matches `<ref>` stripped of its leading `v` (e.g.,
+`v4.1.0` -> `4.1.0`); a missing/mismatched version is an integrity
+failure, not a clean install.
 Installation is not activation, instrumentation, migration or MCP verification.
 
 Do not change a binding during inspection, create/register a project, choose
@@ -814,14 +889,36 @@ following [Conduct orchestration & migration](references/conduct-orchestration.m
    had no valid, consistent `ref:`, do **not** offer or run an unpinned
    install — report it blocked by the missing/inconsistent pin. If absent at
    that `ref:`, report unavailable without fetching `HEAD` or bumping versions.
-3. **Pre-install manifest & explicit consent:** show the literal `source#ref`,
+3. **Pre-install manifest & explicit consent:** before requesting
+   confirmation, resolve the tag remotely with
+   `git ls-remote --tags --refs https://github.com/atlasfoo/jaiba-framework.git refs/tags/<ref>`
+   (also checking `refs/tags/<ref>^{}` for annotated tags), accept
+   only a strict 40-hex commit SHA matching `^[0-9a-f]{40}$` under
+   `jaiba-contract.md` §4.5 / ADR-010, and display the literal
+   `tag → commit SHA` in the manifest — or report it transparently
+   as `unresolved` when offline/unreachable, never fabricating a SHA, and
+   offer the verified local-checkout option
+   (`git -C <local-repo> describe --tags --exact-match HEAD` equals
+   `<ref>` and `<local-repo>/skills/jaiba-orca-orchestrator` clean,
+   copied into the confirmed target without repeated remote
+   download) or cancel. Show the literal `source#ref` (every
+   `npx skills add atlasfoo/jaiba-framework#<validated-ref> --skill jaiba-orca-orchestrator [-g]`
+   call carries the explicit pin),
    host/shared destination (`~/.agents/skills/` or project-local target), scope
    choice, files to write, requirements (`git`, `python3`), and note that
    installing leaves it `❔ UNVERIFIED` and inert (never auto-activates
    `~/.jaiba/conduct.yaml`, never installs Orca or third-party skills, and
-   remains excluded from ADR-012 / governed by `jaiba-contract.md` §4.5). Never
-   pass `-y` or write destination files before consent; preserve differing
-   existing copies with a dated backup before replacing.
+   remains excluded from ADR-012 / governed by `jaiba-contract.md` §4.5). `-y`
+   is only used AFTER the developer has confirmed the literal
+   pre-install manifest in chat; never pass `-y` or write destination
+   files before consent; preserve differing
+   existing copies with a dated backup before replacing. After any
+   approved install, read the installed
+   `<target>/jaiba-orca-orchestrator/SKILL.md` frontmatter `version:`
+   directly and confirm it matches `<ref>` stripped of its leading
+   `v` (e.g., `v4.1.0` -> `4.1.0`); report missing/mismatched as an
+   integrity failure, not a clean install (see
+   [Conduct orchestration & migration](references/conduct-orchestration.md)).
 4. **Refuse third-party adapters (ADR-009):** explicitly refuse any request to
    install third-party `owner/repo` orchestrator skills, binaries, or CLIs.
 
