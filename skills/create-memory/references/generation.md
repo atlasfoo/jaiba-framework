@@ -428,7 +428,11 @@ the cases reference belong outside the skill package under repository-root
 not download unnecessary test boilerplate and scanners do not ingest test
 fixtures. Follow the host skill-creator schema if available. Specialize this
 shape with real fixture paths under `tests/<adapter>/` and schema-backed
-tools; do not treat it as a run:
+tools; do not treat it as a run. In `files`, write those paths with the
+`../../../` prefix shown below: entries resolve relative to the directory
+containing `evals.json` (`skills/<adapter>/evals/`), so a bare
+`tests/<adapter>/...` path would land inside `evals/tests/` instead of the
+repository-root `tests/` tree:
 
 ```json
 {
@@ -437,7 +441,7 @@ tools; do not treat it as a run:
     "id": 1,
     "prompt": "Roundtrip the approved isolated fixture: full catalogue, one update, close only context A, stage export/import. Do not activate.",
     "expected_output": "Full preservation and receipts; context B and the source intact; no activation.",
-    "files": ["tests/example-memory-surface/fixtures/roundtrip.json"],
+    "files": ["../../../tests/example-memory-surface/fixtures/roundtrip.json"],
     "assertions": [
       "Every catalogue page has completion evidence.",
       "Exact readback equals the full payload, including unknown metadata and relations.",
