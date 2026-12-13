@@ -2545,7 +2545,14 @@ class InstallProvenancePinTests(unittest.TestCase):
             collapsed = self._collapsed(text)
             with self.subTest(doc=path.name):
                 # Remote tag-to-commit SHA resolution, §4.5 strict 40-hex.
-                self.assertIn("git ls-remote --tags --refs", text)
+                # No --refs: it suppresses the peeled ^{} line, so an annotated
+                # tag's object SHA would be mistaken for the commit SHA.
+                self.assertIn(
+                    "git ls-remote --tags https://github.com/atlasfoo/jaiba-framework.git"
+                    " refs/tags/<ref> refs/tags/<ref>^{}",
+                    text,
+                )
+                self.assertNotIn("git ls-remote --tags --refs", text)
                 self.assertIn("^[0-9a-f]{40}$", text)
                 self.assertIn("§4.5", text)
                 self.assertIn("tag → commit SHA", collapsed)
