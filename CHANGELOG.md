@@ -1,5 +1,19 @@
 # CHANGELOG
 
+## v4.1.1 (2026-12-13)
+
+### Fix
+
+- **configure**: drop --refs from ls-remote so the annotated-tag peel resolves the commit SHA
+- **configure**: enforce pinned skill provenance and pin schema URLs via commitizen
+- **memory**: quarantine external docs in create-memory and harden JAIBA4 codec
+- **doctor**: neutralize fixture payloads and tighten section 4.5 boundaries
+- **orca-orchestrator**: harden secret redaction, teardown checks, and mailbox quarantine
+
+### Refactor
+
+- **tests**: extract skill test suites and fixtures from skills/ to tests/
+
 ## v4.1.0 (2026-12-09)
 
 ### Feat

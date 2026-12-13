@@ -1,4 +1,4 @@
-# yaml-language-server: $schema=https://raw.githubusercontent.com/atlasfoo/jaiba-framework/v4.1.0/skills/jaiba-configure/assets/conduct.schema.json
+# yaml-language-server: $schema=https://raw.githubusercontent.com/atlasfoo/jaiba-framework/v4.1.1/skills/jaiba-configure/assets/conduct.schema.json
 # Inactive illustrative snippet for optional manual binding inside ~/.jaiba/conduct.yaml.
 # Copying or retaining this file in the package/repo activates nothing and never auto-configures conduct.
 # Machine-level orchestration routing lives strictly in ~/.jaiba/conduct.yaml (never commit machine routing into repo files).

@@ -58,7 +58,7 @@ RETIRED_MAPPINGS_KEYS = ("tier-affinity", "cross-agent-bridge")
 ADAPTER_SKILL_CATEGORIES = ("memory-surface", "memory-surface-draft", "orchestrator-adapter")
 DEFAULT_CONTRACT_PATH = "~/.jaiba/contract/jaiba-contract.md"
 DEFAULT_SKILLS_DIR = "~/.agents/skills"
-SCHEMA_BASE_URL = "https://raw.githubusercontent.com/atlasfoo/jaiba-framework/v4.1.0/skills/jaiba-configure/assets"
+SCHEMA_BASE_URL = "https://raw.githubusercontent.com/atlasfoo/jaiba-framework/v4.1.1/skills/jaiba-configure/assets"
 CONFIG_SCHEMA_HEADER = f"# yaml-language-server: $schema={SCHEMA_BASE_URL}/config.schema.json\n"
 MAPPINGS_SCHEMA_HEADER = f"# yaml-language-server: $schema={SCHEMA_BASE_URL}/mappings.schema.json\n"
 PROJECTED_SCHEMAS = ("config.schema.json", "mappings.schema.json", "conduct.schema.json")

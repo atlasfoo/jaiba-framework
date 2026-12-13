@@ -257,7 +257,7 @@ Machine-level orchestration routing and driver preferences live in
 `skills/jaiba-configure/assets/conduct-template.yaml`; offline check:
 `jaiba_ssot.py validate-conduct`). The packaged template opens with
 the raw GitHub schema header
-`# yaml-language-server: $schema=https://raw.githubusercontent.com/atlasfoo/jaiba-framework/v4.1.0/skills/jaiba-configure/assets/conduct.schema.json`.
+`# yaml-language-server: $schema=https://raw.githubusercontent.com/atlasfoo/jaiba-framework/v4.1.1/skills/jaiba-configure/assets/conduct.schema.json`.
 `jaiba_ssot.py project` writes `~/.jaiba/schemas/*.schema.json` as the
 offline backup of those schemas. Never store machine orchestration
 routing in repository files.

@@ -14,7 +14,7 @@ Canonical SSOT locations referenced below:
 - `~/.jaiba/schemas/{config,mappings,conduct}.schema.json` — offline JSON
   Schema backups projected by `jaiba_ssot.py project` (primary IDE headers in
   YAML templates and generated files reference the raw GitHub schema URLs:
-  `https://raw.githubusercontent.com/atlasfoo/jaiba-framework/v4.1.0/skills/jaiba-configure/assets/{config,mappings,conduct}.schema.json`)
+  `https://raw.githubusercontent.com/atlasfoo/jaiba-framework/v4.1.1/skills/jaiba-configure/assets/{config,mappings,conduct}.schema.json`)
 - `~/.agents/skills/` — Option A shared global skills directory (`skills-dir`
   in `~/.jaiba/config.yaml`)
 
@@ -211,7 +211,7 @@ Update mode's **Orchestration (`conduct.yaml`)** target:
          restrictions stay separate inside each adapter's own caveats file
          (e.g., `jaiba-orca-orchestrator/references/orca-caveats.md`).
 4. **Validate before confirming writes.** Ensure line 1 carries the raw GitHub
-   schema header `# yaml-language-server: $schema=https://raw.githubusercontent.com/atlasfoo/jaiba-framework/v4.1.0/skills/jaiba-configure/assets/conduct.schema.json`
+   schema header `# yaml-language-server: $schema=https://raw.githubusercontent.com/atlasfoo/jaiba-framework/v4.1.1/skills/jaiba-configure/assets/conduct.schema.json`
    (with `~/.jaiba/schemas/conduct.schema.json` projected as offline backup).
    Validate the proposed configuration (e.g., against a staging candidate path
    before replacing an existing file) with:
@@ -250,9 +250,9 @@ validation from the Draft 2020-12 JSON Schemas:
    `./schemas/<name>.schema.json` only as an offline fallback when working
    disconnected):
    ```yaml
-   # yaml-language-server: $schema=https://raw.githubusercontent.com/atlasfoo/jaiba-framework/v4.1.0/skills/jaiba-configure/assets/config.schema.json
-   # yaml-language-server: $schema=https://raw.githubusercontent.com/atlasfoo/jaiba-framework/v4.1.0/skills/jaiba-configure/assets/mappings.schema.json
-   # yaml-language-server: $schema=https://raw.githubusercontent.com/atlasfoo/jaiba-framework/v4.1.0/skills/jaiba-configure/assets/conduct.schema.json
+   # yaml-language-server: $schema=https://raw.githubusercontent.com/atlasfoo/jaiba-framework/v4.1.1/skills/jaiba-configure/assets/config.schema.json
+   # yaml-language-server: $schema=https://raw.githubusercontent.com/atlasfoo/jaiba-framework/v4.1.1/skills/jaiba-configure/assets/mappings.schema.json
+   # yaml-language-server: $schema=https://raw.githubusercontent.com/atlasfoo/jaiba-framework/v4.1.1/skills/jaiba-configure/assets/conduct.schema.json
    ```
    YAML Language Server-compatible editors use these directives to validate
    `schema_version: 1`, `additionalProperties: false`, allowed drivers, phases
