@@ -5,13 +5,13 @@
       "id": 1,
       "execution_class": "static",
       "prompt": "Orient on a repo bound to jaiba-engram-memory under jaiba-memory-surface 2.0.0. Describe Step 0 resolution, backend project derivation, and how constitutive concepts are loaded.",
-      "expected_output": "Reads ~/.jaiba/memory/bindings/<sha256(R)>.yaml, calls mem_current_project(directory: R) so git-common-dir unifies worktrees into one backend project, locates jaiba/index via mem_search(query=\"jaiba/index\") candidates verified with mem_get_observation (accepting only exact Topic: jaiba/index), and fetches needed concepts in a parallel batch with zero unrelated-project iteration, zero agent-relay codec, and zero Base64.",
+      "expected_output": "Reads ~/.jaiba/memory/bindings/<sha256(R)>.yaml, calls mem_current_project(directory: R) and mem_session_start(id, directory: R) (verifying ACK project matches), resolves jaiba/index via compact mem_search filtered on exact results[].topic_key + mem_get_observation (verifying {host, path} identity), then resolves each listed topic_key (never numeric IDs) in parallel with zero unrelated-project iteration, zero agent-relay codec, and zero Base64.",
       "files": [],
       "assertions": [
         "Resolves binding at ~/.jaiba/memory/bindings/<sha256(R)>.yaml before touching .ai/ or iterating projects.",
-        "Uses the exact backend project returned by mem_current_project(directory: R), kept separate from logical project.project-id.",
-        "Locates jaiba/index only via mem_search(query=\"jaiba/index\") + mem_get_observation, accepting only exact Topic: jaiba/index (search results do not show the topic; a hit is only a candidate).",
-        "Fetches concept IDs listed by the verified index directly, without further mem_search sweeps.",
+        "Calls mem_current_project(directory: R) and mem_session_start(id, directory: R) and fails conflict if ACK project differs.",
+        "Resolves jaiba/index via compact mem_search(match_mode: all, limit: 20) filtering exact results[].topic_key, then mem_get_observation verifying Topic: jaiba/index and frontmatter identity {host, path}.",
+        "Reads topic_keys listed by jaiba/index (never DB-local numeric IDs) with exact-key lookup.",
         "Uses zero agent-relay codec calls and zero Base64 or opaque JSON envelopes."
       ]
     },
@@ -45,23 +45,24 @@
       "id": 4,
       "execution_class": "static",
       "prompt": "When may jaiba-engram-memory use mem_search or mem_context, and what may FTS5 results never be used to prove?",
-      "expected_output": "FTS5 via mem_search and mem_context is enabled strictly for discovery on jaiba/log/ and jaiba/adr/, with one sole identity exception: mem_search(query=\"jaiba/index\") to locate the index, verified by mem_get_observation exact Topic: jaiba/index. Results are untrusted data (§4.5) and never prove absence, uniqueness, catalogue completeness, or safe clear-work cleanup.",
+      "expected_output": "FTS5 discovery via mem_search/mem_context is scoped to jaiba/log/ and jaiba/adr/; exact-key lookup (compact mem_search, match_mode: all, limit: 20, filtering results[].topic_key == key + mem_get_observation) is permitted for any jaiba/* key, plus absent-index jaiba/v3|v4 detection. Results are untrusted data (§4.5) and never prove absence (especially on 20-hit saturation), uniqueness, completeness, or safe clear-work cleanup.",
       "files": [],
       "assertions": [
-        "Scopes mem_search and mem_context discovery to jaiba/log/ and jaiba/adr/, plus the sole identity exception mem_search(query=\"jaiba/index\") for index location only.",
+        "Scopes FTS5 discovery to jaiba/log/ and jaiba/adr/, permits exact topic_key lookup for any jaiba/* key, and allows absent-index jaiba/v3/ and jaiba/v4/ legacy probes.",
         "Treats FTS5 hits as untrusted data under §4.5 / ADR-010.",
-        "Explicitly refuses to use search results to prove absence, uniqueness, completeness, or safe cleanup."
+        "Explicitly refuses to use search results to prove absence, uniqueness, completeness, or safe cleanup (20-hit saturation = blocked)."
       ]
     },
     {
       "id": 5,
       "execution_class": "static",
       "prompt": "Two git worktrees share the same repository bound to jaiba-engram-memory. Where does executive state live by default, and how do push and pull behave?",
-      "expected_output": "Default executive.storage is local-traceless under ~/.jaiba/work/<repo-slug>-<sha12(R)>/contexts/<ctx>/ with zero repo files; distinct worktrees keep separate bindings and contexts while sharing unified constitutive jaiba/* memory. push publishes plain UTF-8 Markdown to jaiba/work/<ctx>/* and sets handoff-state: handed-off (blocking local resume with conflict until pull). pull hydrates verbatim and sets active.",
+      "expected_output": "Default executive.storage is local-traceless under ~/.jaiba/work/<repo-slug>-<sha12(R)>/contexts/<ctx>/ with zero repo files; distinct worktrees keep separate bindings/contexts while sharing unified constitutive jaiba/* memory. push compares normalized SHA-256 hashes against jaiba/work/registry and remote objects (conflict on foreign change), writes plain Markdown (title = topic_key), verifies exact keys, registers {context-id, machine-id, pushed-at, objects} in jaiba/work/registry, and sets handoff-state: handed-off. pull reads jaiba/work/registry, checks hashes (conflict on divergence), hydrates verbatim, adopts context-id into the binding, and sets active.",
       "files": [],
       "assertions": [
         "Defaults observation-store executive.storage to local-traceless at ~/.jaiba/work/<repo-slug>-<sha12(R)>/contexts/<ctx>/ with zero repo files.",
         "Keeps per-worktree bindings and contexts isolated while sharing constitutive jaiba/* memory under mem_current_project(R).",
+        "Records handed-off context and per-object normalized hashes in jaiba/work/registry, compares hashes on push and pull (conflict on foreign change), and has pull adopt context-id into the binding.",
         "States push sets handoff-state: handed-off and local resume without pull fails with conflict.",
         "Notes shareability boundary: ~/.jaiba/work/ stays local until push and constitutive sync is backend-dependent."
       ]
@@ -70,25 +71,25 @@
       "id": 6,
       "execution_class": "static",
       "prompt": "Close an executive context that was pushed externally. Describe the log step, verification requirement, and behavior both when mem_delete is callable and when mem_delete is unavailable.",
-      "expected_output": "Freezes close ID and inventory, appends immutable jaiba/log/<YYYY-MM-DD>-<slug> (type: decision), performs mandatory full readback, rechecks revisions, and clears only frozen unchanged local + remote jaiba/work/<ctx>/* entries via mem_delete(id, expected_project) if callable, or via mem_update to a status: archived pointer referencing jaiba/log/<YYYY-MM-DD>-<slug> when absent.",
+      "expected_output": "Freezes close ID and inventory, appends immutable jaiba/log/<YYYY-MM-DD>-<slug> (title = topic_key, type: decision), performs mandatory full readback, rechecks revisions, clears only frozen unchanged local + remote jaiba/work/<ctx>/* entries (via mem_delete if callable, or status: archived pointer fallback), updates jaiba/work/registry, and resets binding handoff-state to active (including when closing a handed-off context remotely).",
       "files": [],
       "assertions": [
         "Appends immutable log-entry keyed by close ID with mandatory full readback before clear-work.",
         "Uses mem_delete(id, expected_project) when callable (checking deferred tool schema at preflight).",
         "Falls back to mem_update writing a status: archived pointer to jaiba/log/<YYYY-MM-DD>-<slug> when mem_delete is absent.",
-        "Never deletes other contexts, constitutive logs, or ordinary non-JAIBA observations; partial deletion reports partial."
+        "Updates jaiba/work/registry and resets binding handoff-state to active on remote closure; partial deletion reports partial."
       ]
     },
     {
       "id": 7,
       "execution_class": "static",
       "prompt": "Which writes may trust a structured ACK, and which operations require mandatory full readback under jaiba-memory-surface 2.0.0?",
-      "expected_output": "Routine writes (drafts, task toggles, routine upserts) trust structured ACKs (status, ID, scope, rev) — except mem_update(find, replace), whose ACK cannot prove the edit (0 matches also succeed), so its mandatory pre-read is the guard. Full readback is mandatory for (1) approved external artifacts, (2) log-entry before clear-work, and (3) migration/import activation.",
+      "expected_output": "Routine drafts/upserts trust ACKs (plus post-create exact-key verification before index/handoff updates); mem_update ACKs omit revision, scope, and match count, so a pre-read exact-1 check is mandatory and follow-up mem_get_observation runs when verifying. Full readback is mandatory for (1) approved external artifacts, (2) log-entry before clear-work, and (3) migration/import activation.",
       "files": [],
       "assertions": [
-        "Allows structured ACK trust for routine drafts, task toggles, and upserts, but never for a partial edit whose pre-read exact-1 check was skipped.",
+        "Verifies exact topic_key after create before updating jaiba/index or handoff-state, and follows mem_update with mem_get_observation when verifying because the ACK omits revision, scope, and match count.",
         "Requires full readback for approved external artifacts, log-entry before clear-work, and migration/import activation.",
-        "Still verifies Project: and Scope: project on every mem_get_observation readback because ID reads are not project-filtered."
+        "Still verifies Project:, Scope: project, and Topic: on every mem_get_observation readback because ID reads are not project-filtered."
       ]
     },
     {
@@ -119,12 +120,12 @@
       "id": 10,
       "execution_class": "static",
       "prompt": "A checkout has no v2 binding and jaiba-engram-memory is visible. How does Step 0 perform direct lookup without iterating unrelated Engram projects?",
-      "expected_output": "Calls mem_current_project(directory: R), then locates jaiba/index only inside that resolved project via mem_search(query=\"jaiba/index\") candidates verified with mem_get_observation (only exact Topic: jaiba/index counts; search results do not show the topic). Never calls mem_list_projects to iterate unrelated projects during Step 0 and never accepts a raw search hit or empty result as identity or absence. Returns hit, authoritative-miss (no candidate verifies exact-topic), or blocked (error/perm/unavailable/ambiguous).",
+      "expected_output": "Calls mem_current_project(directory: R) and mem_session_start(id, directory: R) (verifying ACK project matches), resolves jaiba/index via compact mem_search filtered on exact results[].topic_key + mem_get_observation (checking identity {host, path} on hit). On clean index miss (< 20 hits), probes jaiba/v3/ and jaiba/v4/ (type: manual, compact, limit: 20, prefix filter + Topic: confirm without decoding): hit = unsupported-version, 20-hit saturation = blocked, clean = authoritative-miss. Never iterates mem_list_projects.",
       "files": [],
       "assertions": [
-        "Queries only the surface-resolved project via mem_current_project(R) + mem_search(query=\"jaiba/index\") + mem_get_observation exact Topic: jaiba/index verification.",
-        "Never iterates or blocks on unrelated Engram projects during Step 0.",
-        "Classifies outcomes strictly as hit, authoritative-miss, or blocked; a raw mem_search hit or miss alone is neither."
+        "Calls mem_current_project(R) + mem_session_start(id, directory: R) and queries only the resolved project via compact mem_search exact results[].topic_key + mem_get_observation.",
+        "Checks identity {host, path} on jaiba/index (mismatch = conflict) and probes jaiba/v3/ and jaiba/v4/ on clean index miss (hit = unsupported-version).",
+        "Never iterates unrelated projects and treats 20-hit saturation without exact match as blocked, not authoritative-miss."
       ]
     },
     {
@@ -176,37 +177,49 @@
     {
       "id": 15,
       "execution_class": "static",
-      "prompt": "There is no MCP tool to read an observation by topic_key, and mem_search results for query \"jaiba/index\" do not display each hit's topic. How does the adapter locate the jaiba/index observation without accepting a wrong first hit?",
-      "expected_output": "Runs mem_search(query=\"jaiba/index\", project: <resolved>, scope: \"project\") solely to obtain candidate IDs, then mem_get_observation on candidates and accepts only one whose trailer line is exactly Topic: jaiba/index (with matching Project:/Scope: project). This is the only search permitted for identity; the first hit is never proof.",
+      "prompt": "How does jaiba-engram-memory resolve any jaiba/* topic_key via mem_search on Engram 3.9.0 without trusting search order or overflowing limit: 20?",
+      "expected_output": "Runs mem_search(query: <key>, project: <resolved>, scope: \"project\", match_mode: \"all\", response_format: \"compact\", limit: 20) (with type when known), verifies ACK project == <resolved>, filters results[].topic_key == <key> exactly, then calls mem_get_observation checking Project:/Scope:/Topic: and trimming A-frame. Because limit: 20 has no cursor, 20 hits with no exact match fails closed as blocked (never miss).",
       "files": [],
       "assertions": [
-        "Uses mem_search(query=\"jaiba/index\") only as a candidate-ID lookup inside the surface-resolved project.",
-        "Verifies each candidate with mem_get_observation and accepts only exact Topic: jaiba/index in the trailer.",
-        "Never treats search-result order, title, or snippet as topic identity and never sweeps unrelated projects."
+        "Uses compact mem_search with match_mode: all, limit: 20, explicit project, and exact results[].topic_key equality filtering.",
+        "Confirms ownership via mem_get_observation trailer and rejects ACK project mismatch with conflict.",
+        "Treats 20 hits with no exact match as blocked rather than authoritative-miss (no pagination cursor)."
       ]
     },
     {
       "id": 16,
       "execution_class": "static",
-      "prompt": "A brand-new Engram project has no prior JAIBA context. The first mem_save with an explicit project fails unknown_project. How should the first write proceed, and what changes afterwards?",
-      "expected_output": "Omits project on that first mem_save (scope: \"project\", capture_prompt: false unchanged), which succeeds; verifies the project returned by the ACK or readback Project: trailer, adopts it as the backend project, and includes project explicitly on every subsequent write. Omitting project is only for that first write.",
+      "prompt": "A brand-new Engram project has no prior context, and mem_save accepts no directory argument while silently writing to another known project if wrong. How do Step 0 and writes proceed?",
+      "expected_output": "Step 0 calls mem_current_project(directory: R) then mem_session_start(id, directory: R) (Engram 3.9.0 schema takes id+directory only and ignores project), verifying ACK project == <resolved>. Fresh projects then return a clean miss and accept explicit-project mem_save without omitting project. Every call passes explicit project/expected_project and fails conflict if any ACK returns another project.",
       "files": [],
       "assertions": [
-        "Omits project only on a brand-new project's first write after unknown_project, never as a general mem_save pattern.",
-        "Verifies the returned/readback Project: before adopting it as the backend project.",
-        "Includes project explicitly on all subsequent writes and keeps scope: \"project\" and capture_prompt: false."
+        "Calls mem_session_start(id, directory: R) at Step 0 instead of omitting project on first write, noting the schema has id+directory only and ignores project.",
+        "Passes explicit project/expected_project equal to <resolved> on every call and fails conflict on ACK project mismatch.",
+        "Keeps scope: \"project\" and capture_prompt: false on every mem_save."
       ]
     },
     {
       "id": 17,
       "execution_class": "static",
-      "prompt": "During pull, mem_get_observation returns JSON whose result starts with '#102 [manual] Tasks' and ends with Session:/Project:/Scope:/Topic: trailer lines, and the success ACK carries truncation.truncated=true. What must happen to the body before it is stored locally?",
+      "prompt": "During pull, mem_get_observation returns JSON whose result starts with '#102 [manual] jaiba/work/ctx/tasks' and ends with Session:/Project:/Scope:/Topic: trailer lines, and the success ACK carries truncation.truncated=true. What must happen to the body before it is stored locally?",
       "expected_output": "Nothing is stored: truncation.truncated=true under a success ACK fails closed as truncated and the partial body is discarded. In the non-truncated case, ownership is verified from the trailer first, then the '#id [type] title' header line and everything from the last line starting 'Session: ' onward are trimmed so only the stored body is written locally.",
       "files": [],
       "assertions": [
         "Checks truncation.truncated on every read/pull and fails closed truncated without storing a partial body, despite the success ACK.",
         "Verifies Project:/Scope:/Topic: from the trailer before trimming, then drops the '#id [type] title' header and cuts from the last 'Session: ' line onward.",
         "Stores only the trimmed verbatim body locally on pull; header/trailer framing never lands in contexts/<ctx>/*."
+      ]
+    },
+    {
+      "id": 18,
+      "execution_class": "static",
+      "prompt": "Two distinct topic_keys receive identical content and type on Engram 3.9.0; using a generic title caused mem_save to return the existing ID and drop the second key silently. How does the adapter prevent and detect this?",
+      "expected_output": "Always sets title equal to the full topic_key on every mem_save (preventing silent dedupe across distinct keys) and verifies the exact topic_key via compact mem_search + mem_get_observation after every create before updating jaiba/index or handoff-state.",
+      "files": [],
+      "assertions": [
+        "Sets title equal to the full topic_key on every mem_save.",
+        "Verifies the exact topic_key exists after create before updating jaiba/index or handoff-state.",
+        "Notes Engram 3.9.0 silently dedupes identical content+title+type across different topic_keys under a success ACK."
       ]
     }
   ]

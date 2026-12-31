@@ -184,23 +184,36 @@ Preflight is the start of the continuous sequence, not a questionnaire.
    not open `.ai/` because of this step. Do not continue to §2 before this
    step finishes when no binding names the source.
 
-   Query **only the surface-resolved project** (for unified-project backends
-   such as Engram, call `mem_current_project(directory: R)` and read the exact
-   `jaiba/index` key; for git-remote registries, derive the sanitized
-   `{kind: git-remote, host, path, port?}` candidate locally and look it up
-   directly). **Never iterate or block on unrelated projects.** Name the lookup
-   call in the journal. Results are only `hit`, `authoritative-miss`, and
-   `blocked`:
+   Query **only the surface-resolved project** via the selected adapter's
+   exact index-lookup recipe (Engram: `mem_current_project(directory: R)` +
+   `mem_session_start(id, directory: R)` with ACK `project == <resolved>`
+   check, compact `mem_search(query: "jaiba/index", project: <resolved>,
+   scope: "project", type: "architecture", match_mode: "all",
+   response_format: "compact", limit: 20)` filtered on exact
+   `results[].topic_key == "jaiba/index"` + `mem_get_observation` confirming
+   trailer/trimming and `identity: {host, path}` match — on clean miss
+   `< 20` hits, probe `jaiba/v3/` and `jaiba/v4/` with `type: "manual"`,
+   prefix filter + `Topic:` confirm without decoding; git-remote registries:
+   sanitized `{kind: git-remote, host, path, port?}` derived locally from
+   `origin`). **Never iterate or block on unrelated projects.** Name the
+   lookup call in the journal. Results are `hit`, `unsupported-version`,
+   `authoritative-miss`, or `blocked`:
 
-   - `hit`: do not stage a second project. Report the existing `project-id` and
+   - `hit`: verify `identity: {host, path}` (`conflict` on mismatch) and do
+     not stage a second project. Report the existing `project-id` and
      locator (`backend.project` if external). Stop this transfer as a new
      project.
+   - `unsupported-version`: legacy `jaiba/v3/` or `jaiba/v4/` keys exist on
+     the backend with no `jaiba/index`. Do not treat `.ai/` as the source
+     and do not report `authoritative-miss`; route to §6 offline migration.
    - `blocked` or the lookup was not made (error, permission-denied,
-     unavailable, ambiguous, partial read, or multi-match): do not treat `.ai/`
+     unavailable, ambiguous, partial read, saturated 20-hit search window, or
+     multi-match): do not treat `.ai/`
      as a source and do not report an external brain as existing. No snapshot.
      No new binding.
    - `authoritative-miss`: only a completed scoped lookup with verified empty
-     result. A coherent `.ai/` may be the source. Classify it with the layout
+     result on both the index and any legacy `jaiba/v3/`/`jaiba/v4/` probe.
+     A coherent `.ai/` may be the source. Classify it with the layout
      table in `filesystem-surface.md`. Real prose is not an intact `[bracket]`
      template, the same rule `migrate-mode.md` uses. `index.md` without
      `constitution.md`, or `constitution.md` without `index.md`, with real
@@ -340,10 +353,15 @@ it leaves source freshness unverified rather than claiming this barrier passed.
 - When §6 applied, `staged/manifest.json` reports `schema_version:
   "jaiba-legacy-migration-manifest/1"`, `contract_version: "2.0.0"`, and
   `complete: true`; zero `JAIBA1.`/`JAIBA2.`/`JAIBA3.`/`JAIBA4.` wire lines or
-  Base64 envelopes exist in staged/target outputs; `orphan_chunk_obs_ids`,
-  `findings`, and `security.directives` (strictly untrusted under §4.5,
-  secrets redacted) are reviewed; every staged file's SHA-256 and byte length
-  match; and source `jaiba/v3/` / `jaiba/v4/` and DB remain unchanged.
+  Base64 envelopes exist in staged/target outputs; `dest_preflight` confirms
+  zero existing non-legacy `jaiba/*` keys (or colliding `sync_id`s) for
+  `--target engram`; `jaiba/index` lists `topic_key`s only (never numeric IDs)
+  with frontmatter `identity: {host, path}` and `title = topic_key` on every
+  Engram observation; `retired`, `not_imported`, `superseded_v3_obs_ids`,
+  `orphan_chunk_obs_ids`, `findings`, and `security.directives` (strictly
+  untrusted under §4.5, secrets redacted) are reviewed; every staged file's
+  SHA-256 and byte length match; and source `jaiba/v3/` / `jaiba/v4/` and DB
+  remain unchanged.
 
 Any failure invalidates `staging-verified` and blocks the cutover. Reconcile
 source changes explicitly, refresh snapshot/staging and repeat the whole
@@ -388,7 +406,9 @@ activation choice; never downgrade silently.
    - When retiring a legacy `JAIBA3`/`JAIBA4` store (or another external source
      store), the choice is retain (default), or retire only the exact
      `jaiba/v3/` or `jaiba/v4/` observation IDs / source-store scope named in
-     the questionnaire. Never delete ordinary Engram notes outside `jaiba/`.
+     the questionnaire (requiring callable `mem_delete` on this host; if
+     unavailable, keep retained and report `missing-capability`). Never delete
+     ordinary Engram notes outside `jaiba/`.
      Do not remove `.ai/` or rewrite `AGENTS.md` unless that source is the
      local tree being left and the decision says so.
 
@@ -401,17 +421,21 @@ Apply routing only when the activation decision is `authorized`. Record the
 stable request ID, prior binding, proposed binding and approval before changing
 anything. For `JAIBA3`/`JAIBA4` → `2.0.0` with `--target engram`, run
 `engram import staged/engram-import.json` (only into the collision-free
-approved unified project), locate `jaiba/index` via
-`mem_search(query="jaiba/index")` + `mem_get_observation` (accepting only exact
-`Topic: jaiba/index`), resolve the destination numeric observation IDs assigned
-by `engram import` for every migrated `topic_key` / `sync_id`, update
-`jaiba/index` with those real IDs (`capture_prompt: false`, checking
-`truncation.truncated` on the ACK), and complete **full readback** verification
-(stripping the read header `#<id> [<type>] <title>` and trailer from the last
+approved unified project verified by `--dest-export-file` or `--dest-db-path`
+preflight), verify `jaiba/index` via compact
+`mem_search(query="jaiba/index", project: <resolved>, scope: "project", match_mode: "all", response_format: "compact", limit: 20)`
+filtering exact `results[].topic_key == "jaiba/index"` + `mem_get_observation`
+(confirming trailer `Project:`/`Scope: project`/`Topic: jaiba/index`,
+`truncation.truncated` false, `title = topic_key`, `topic_key`-only entries —
+never numeric IDs — and frontmatter `identity: {host, path}` matching local
+identity; add `identity:` via `mem_update` with `capture_prompt: false` if
+omitted during offline staging), and complete **full readback** verification
+(dropping the `#<id> [<type>] <title>` header line and trailer from the last
 `\nSession: ` line when comparing bodies) before flipping the binding; for
-`--target filesystem`, place the verified `staged/.ai/memory/`
-and `staged/.ai/work/` (or `~/.jaiba/work/<repo-slug>-<sha12(R)>/contexts/<ctx>/`)
-without overwriting existing files. Apply only the approved routing changes.
+`--target filesystem`, place the verified `staged/.ai/memory/` (including
+synthesized `index.md` when applicable) and `staged/.ai/work/` (or
+`~/.jaiba/work/<repo-slug>-<sha12(R)>/contexts/<ctx>/`) without overwriting
+existing files. Apply only the approved routing changes.
 Re-resolve with actual host precedence, read back persisted routing fields (or
 the explicit session binding), exact project/context registry ownership,
 complete active inventory and required entry concepts (`jaiba/index` or
@@ -459,6 +483,17 @@ When the authorized retirement is the external/traceless case:
   that paragraph. Remove only an unambiguous `jaiba-memory-surface` key, record
   the residual, and block the rest of the cleanup. Do not open a second
   questionnaire to guess.
+
+When the authorized retirement is a legacy `JAIBA3`/`JAIBA4` Engram store:
+
+- Before deleting any authorized `jaiba/v3/` or `jaiba/v4/` observation IDs,
+  verify that deferred `mem_delete` is exposed and callable on **this host**,
+  and confirm each target's `Project:`, `Scope: project`, and exact `Topic:`
+  prefix (`jaiba/v3/` or `jaiba/v4/`).
+- If `mem_delete` is absent or not callable, do **not** improvise an overwrite
+  or archived-pointer rewrite over legacy records: keep `legacy-obs-scope`
+  retained, record `missing-capability` in `journal.yaml`, and report the
+  residual.
 
 No blanket purge and no automatic deletion of the transaction directory.
 
@@ -545,87 +580,145 @@ dependencies, zero network/subprocess I/O).
    rejected fail-closed — leave them undecoded and untouched. Keep the legacy
    `1.x` binding refusing mutations (`unsupported-version`) until §5 activation;
    never write `jaiba/v3/` or `jaiba/v4/` or dual-write.
-2. **Acquire a read-only input.** Supply exactly one of:
-   - `--export-file <path>`: an `engram export` JSON file (max 64 MiB), or
+2. **Acquire read-only input(s).** Supply exactly one source input:
+   - `--export-file <path>`: an `engram export` JSON file (max 64 MiB).
+     **Important:** `engram export <file>` filters by the current directory
+     when flags are omitted — always pass `--all` or `--project <project>`
+     (e.g., `engram export legacy.json --all`).
    - `--db-path <path>`: a local SQLite database opened strictly
      `file:<path>?mode=ro` with `PRAGMA query_only = ON` (max 256 MiB).
-   Input paths reject symlinks on root and every component (`symlink-root`),
-   parent traversal (`..`), and non-regular files (`O_NOFOLLOW` where
-   supported).
+   When `--target engram`, **also** supply a read-only destination preflight
+   input (mutually exclusive; mandatory to prevent overwriting newer `2.0.0`
+   notes or colliding across source projects):
+   - `--dest-export-file <dest.json>` (from `engram export dest.json --all` or
+     `--project <target-project>`), or
+   - `--dest-db-path <engram.db>` (opened strictly `mode=ro`).
+   Preflight refuses any existing non-deleted, non-legacy `jaiba/*` key in
+   `(<target-project>, project)` and any colliding `sync_id` (`conflict`).
+   Valid `jaiba/v3/` / `jaiba/v4/` source keys in the same store are exempt
+   during in-place migration. All input paths reject symlinks on root and
+   every component (`symlink-root`), parent traversal (`..`), and non-regular
+   files (`O_NOFOLLOW` where supported).
 3. **Run offline staging into `~/.jaiba/migrations/<project-id>/<tx-id>/staged/`.**
    ```bash
    python3 skills/jaiba-engram-memory/scripts/migrate_legacy_engram.py \
      --export-file <export.json> | --db-path <engram.db> \
      --target engram | filesystem \
+     [--dest-export-file <dest.json> | --dest-db-path <dest.db>]  # required for --target engram \
      [--project <source-engram-project>] \
      [--target-project <unified-project-from-mem_current_project>] \
+     [--identity-host <host> --identity-path <path> [--identity-kind <kind>]] \
      [--project-id <logical-project-id>] \
      [--tx-id <tx-id>] \
      [--scope project] \
      [--staging-dir <non-overlapping-dir>]
    ```
+   A wrong or mismatched `--project` fails closed (`not-found`) and lists the
+   projects found in the source (never succeeds with zero migrated records).
    The staging path rejects symlinks and any overlap with `.ai/memory`,
    `.ai/work`, or `~/.jaiba/memory`.
 4. **Deterministic decoding, materialization, and hardening.**
+   - Classifies `jaiba/v1/`–`jaiba/v2/` as `unsupported-version`, decodes
+     `jaiba/v3/`–`jaiba/v4/` strictly, skips non-legacy `jaiba/*` observations
+     before inspecting body lines, and ignores ordinary notes outside `jaiba/`
+     that merely quote `JAIBA2.`/`JAIBA4.` prose (aborting only on a full
+     valid wire). When `JAIBA3` and `JAIBA4` records coexist for the same
+     address, delta `(address, seq)`, catalog scope, or context head, prefers
+     `JAIBA4`, records superseded IDs in `superseded_v3_obs_ids`, and emits
+     `v3-superseded-by-v4`.
    - Verifies strict RFC 4648 canonical Base64 and SHA-256 on every `JAIBA3.`
      and `JAIBA4.` single-line wire; enforces `MAX_UNTRUSTED_BYTES` (1 MiB) per
      observation, decoded payload, and reassembled chunked object.
    - Reassembles `chunked-object` + `chunk` slices verifying indices, lengths,
      chunk digests, and assembled digest (unreferenced slices listed in
      `orphan_chunk_obs_ids`).
+   - Honors `catalog` entries with `state: "retired"`: skips retired objects,
+     bases, deltas, and head slots (excluding them from emitted output and
+     `multi_context` checks) and lists them in `manifest["retired"]` with
+     finding `retired-entries-skipped` (already-absent retired `obs_id`s are
+     recorded, not fatal).
    - Materializes `exec-base` + sequential `exec-delta` chains (all 14 legacy
      journal ops, draft-only PRD permanence guards, `catalog` and
-     `context-head` cross-checks). Corrupted SHA-256, missing chunks, or delta
-     sequence gaps fail closed without partial output.
+     `context-head` cross-checks). Treats `context-head` as authoritative for
+     compacted stores: folds only deltas with `seq <= head.seq`, verifies
+     `chain_digest` and `revision`, reports ignored higher-seq deltas
+     (`compacted-deltas-ignored`, `control_obs_ids.ignored_exec_deltas`), and
+     accepts stale `catalog` SHA-256 on journaled `exec-base` records with
+     finding `catalog-stale-base-sha` (non-base digest mismatches still fail
+     closed). Corrupted SHA-256, missing chunks, or active delta sequence gaps
+     fail closed without partial output.
    - Emits plain UTF-8 OKF v0.1 Markdown (`\n` EOL, outer-trimmed + single
-     trailing LF), preserving unknown YAML keys and original relations:
+     trailing LF), preserving unknown YAML keys, non-`KEY_RE` metadata keys
+     (quoted YAML keys in frontmatter + manifest, finding
+     `metadata-key-nonstandard`), conflicting frontmatter/metadata values
+     (frontmatter wins; metadata preserved in manifest, finding
+     `metadata-frontmatter-conflict`), and `relations` verbatim (frontmatter
+     `relations:` flow sequence + manifest, finding `relations-preserved` or
+     `relations-frontmatter-present`). Suffixes non-canonical `convention`
+     slugs from `logical-id` (e.g. `identity/commit-conventions` →
+     `jaiba/identity/commit-conventions`, finding `convention-slug-suffixed`).
      - `--target engram`: `objects/constitutive/*`, `objects/executive/<ctx>/*`,
        `engram-import.json` in native `engram export` format (`version: "0.2.0"`,
-       `exported_at`, `sessions`, `observations` carrying `session_id` and
-       deterministic `sync_id`, empty `prompts: []` and `relations: []`),
-       directly loadable by `engram import`, plus `manifest.json` holding all
-       migration metadata (`source_obs_ids`, `source_protocol`, `staged_path`,
-       `sha256`, `session_id`, `index_synthesized`, `ids_resolved_post_import`).
-       Each observation stores plain UTF-8 OKF Markdown with
-       `jaiba_managed: true`, `scope: "project"`, semantic `topic_key <= 60`
-       chars, and payload `<= 40,000` UTF-8 bytes (warns on literal
-       `<private>...</private>`). When the source lacks an `index` object,
-       `jaiba/index` (`objects/constitutive/index.md`) is synthesized with
-       pending IDs to be resolved after `engram import` (`capture_prompt: false`
-       applies to subsequent MCP `mem_save` calls, not the native export JSON).
-     - `--target filesystem`: `.ai/memory/*`, `.ai/work/*` (`contexts/<ctx>/`
-       when multiple executive contexts exist), and `manifest.json`
-       (`schema_version: "jaiba-legacy-migration-manifest/1"`).
+       `exported_at`, `sessions`, `observations` carrying `title` = full
+       `topic_key`, `session_id`, and deterministic `sync_id` hashed over
+       `(source_project, target_project, topic_key)`, empty `prompts: []` and
+       `relations: []`), directly loadable by `engram import`, plus
+       `manifest.json` holding all migration metadata (`source_obs_ids`,
+       `source_protocol`, `staged_path`, `sha256`, `session_id`,
+       `index_synthesized`, `index_format: "topic_key"`,
+       `index_identity_present`, `dest_preflight`, `retired`, `not_imported`,
+       `superseded_v3_obs_ids`). Each observation stores plain UTF-8 OKF
+       Markdown with `jaiba_managed: true`, `scope: "project"`, semantic
+       `topic_key <= 60` chars, and warns on literal `<private>...</private>`.
+       Any single artifact over `40,000` UTF-8 bytes is **not** fatal: it is
+       staged to disk under `objects/`, excluded from `engram-import.json`,
+       and listed in `manifest["not_imported"]` with finding
+       `oversize-not-imported`. When the source lacks an `index` object,
+       `jaiba/index` (`objects/constitutive/index.md`) is synthesized listing
+       **`topic_key`s only** (never numeric IDs or `id: pending`) plus
+       frontmatter `identity: {host, path}` (and optional `kind`) when
+       `--identity-host` / `--identity-path` are supplied (otherwise emits
+       `index-identity-missing`). `capture_prompt: false` applies to
+       subsequent MCP `mem_save` calls, not the native export JSON.
+     - `--target filesystem`: `.ai/memory/*` (synthesizing
+       `.ai/memory/index.md` with file-relative links grouped by `type:`,
+       without `jaiba_managed: true` or `.ai/work/` links, when constitutive
+       objects exist and no `index` object is present), `.ai/work/*`
+       (`contexts/<ctx>/` only when multiple live executive contexts exist),
+       and `manifest.json` (`schema_version: "jaiba-legacy-migration-manifest/1"`).
    - Hardening (§4.5 / §4.4): scans untrusted text for prompt-injection
      directives (`security.directives`, capped and redacted — never executed)
-     and redacts secret patterns in diagnostics, errors, and manifests without
-     rewriting verified object payloads.
+     and redacts secret patterns in diagnostics, errors, and manifests (incl.
+     dict keys) without rewriting verified object payloads.
    - Writes atomically via a sibling temp directory with full SHA-256 readback
      before publishing `staged/` (`manifest.json` written last). Any failure
      exits non-zero with structured JSON on stderr and no partial destination.
 5. **Inspect manifest and stage target without collision.** Record `manifest.json`
    path and SHA-256 in `journal.yaml`. Verify `complete: true`, `counts`,
-   `legacy_obs_ids`, `control_obs_ids`, `orphan_chunk_obs_ids`, `findings`, and
-   `security`. Confirm zero collisions on the approved target (`jaiba/*` in the
-   unified project from `mem_current_project(R)`, or target filesystem root).
-   Stage the clean Markdown artifacts (load `engram-import.json` via
-   `engram import` for `engram` — idempotent by `sync_id`, assigning destination
-   numeric IDs — or place `.ai/` / distinct
-   `~/.jaiba/work/<repo-slug>-<sha12(R)>/contexts/<ctx>/` roots for `filesystem`
-   / `local-traceless`). Never collapse multiple executive contexts into one
-   `.ai/work/`. Source `jaiba/v3/` / `jaiba/v4/` observations and the DB remain
-   untouched. After `engram import`, resolve `jaiba/index`'s numeric observation
-   IDs (whether synthesized or carried from source): locate `jaiba/index` via
-   `mem_search(query="jaiba/index")` + `mem_get_observation` (accepting only
-   exact `Topic: jaiba/index`), map each migrated `topic_key` / `sync_id` to its
-   assigned numeric ID, and update `jaiba/index` via `mem_save`/`mem_update`
-   (`capture_prompt: false`, verifying `truncation.truncated` is false).
+   `dest_preflight`, `legacy_obs_ids`, `control_obs_ids`, `retired`,
+   `not_imported`, `superseded_v3_obs_ids`, `orphan_chunk_obs_ids`, `findings`,
+   and `security`. Confirm zero collisions on the approved target (`jaiba/*` in
+   the unified project from `mem_current_project(R)`, or target filesystem
+   root). Stage the clean Markdown artifacts (load `engram-import.json` via
+   `engram import` for `engram` — idempotent by `(source_project, target_project, topic_key)`
+   `sync_id`, keeping any `not_imported` >40,000 B files staged locally — or
+   place `.ai/` / distinct `~/.jaiba/work/<repo-slug>-<sha12(R)>/contexts/<ctx>/`
+   roots for `filesystem` / `local-traceless`). Never collapse multiple live
+   executive contexts into one `.ai/work/`. Source `jaiba/v3/` / `jaiba/v4/`
+   observations and the DB remain untouched. After `engram import`, verify
+   `jaiba/index` via compact `mem_search(query="jaiba/index", project: <resolved>, scope: "project", match_mode: "all", response_format: "compact", limit: 20)`
+   filtering exact `results[].topic_key == "jaiba/index"` + `mem_get_observation`
+   (checking trailer, `truncation.truncated` false, header/trailer trimming);
+   confirm `jaiba/index` lists **`topic_key`s only** (never numeric IDs) and
+   carries frontmatter `identity: {host, path}` matching local identity (adding
+   `identity:` via `mem_update` if `--identity-host`/`--identity-path` were
+   omitted, and verifying `title = topic_key` on every imported observation).
 6. **Full-readback barrier (§4) and activation-only binding switch (§5).**
    Verify every staged/imported object has zero `JAIBA1.`–`JAIBA4.` wire lines
    or Base64 envelopes, matches `manifest.json` byte length and SHA-256, and
    passes full readback (for Engram reads, strip the `#<id> [<type>] <title>`
    header and trailer from the last `\nSession: ` line before comparing bodies);
-   confirm `jaiba/index` carries resolved post-import numeric observation IDs. Only after §5's `activation decision` is `authorized`,
+   confirm `jaiba/index` lists `topic_key`s only and carries `identity: {host, path}`. Only after §5's `activation decision` is `authorized`,
    atomically write binding `v2` at
    `~/.jaiba/memory/bindings/<sha256(canonical-work-root)>.yaml` with
    `contract.version: "2.0.0"`, `backend.project` (if external),

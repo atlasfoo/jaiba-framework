@@ -48,7 +48,13 @@ creation below:
    templates or source; §4.5 still applies.
 3. Show the proposed concept inventory and offer the developer an explicit
    choice between **full initial inventory** and **minimal inventory**
-   (`MSV-014`, `C1`):
+   (`MSV-014`, `C1`). *(If entered from `bootstrap-mode.md` step 9 with
+   `minimal` or `full` already approved and the C5–C6 cost disclosure
+   already shown in C3 Q4, skip re-asking and proceed directly with that
+   approved depth, recording it in the closing report. Note that `minimal`
+   here creates the essential identity concepts + `ADR-001`; it is distinct
+   from `bootstrap-mode.md`'s `bare` / `link-only`, which creates no
+   constitutive concepts.)*
    - **Cost disclosure and zero-cost alternative (`C5–C6`):** For an
      external adapter, present the estimated storage and token cost for the
      selected adapter (projected call counts, roundtrip operations, payload
@@ -88,7 +94,14 @@ creation below:
 5. Batch creation of independent constitutive concepts (`purpose`, `scope`,
    `quality-gate`, `conventions`, `architecture`, ADR-001, and applicable
    `reference` concepts). Execute creations sequentially under single-writer
-   discipline: before each create verify exact absence (and `<= 40,000` B /
+   discipline: defer write-time project-parameter handling to the selected
+   adapter's session/first-write contract (e.g. Engram `A-session`:
+   `mem_session_start(id, directory: R)` runs in Step 0, then pass explicit
+   `project: <resolved>` on **every** write with `title = topic_key`,
+   `scope: "project"`, and `capture_prompt: false`, verifying exact
+   `topic_key` after create and failing `conflict` if ACK
+   `project != <resolved>`; never assume omitting `project` on the first
+   write). Before each create verify exact absence (and `<= 40,000` B /
    `<= 60`-char topic caps on Engram); for authorized template updates read
    and compare the complete revision, preserving unknown fields; without CAS
    establish actual single-writer access; never call this sequence atomic
@@ -246,8 +259,11 @@ list is inventoried inside another concept.
 
 ### Inventory depth: full vs minimal (`MSV-014`, `C1`)
 
-When proposing the concept inventory (in both external and filesystem onboarding),
-offer an explicit choice between:
+When proposing the concept inventory (in both external and filesystem onboarding,
+unless already selected as `minimal` or `full` in `bootstrap-mode.md` C3 Q4 —
+in which case reuse that approved choice without re-asking), offer an explicit
+choice between (`minimal` here is distinct from `bootstrap-mode.md`'s
+`bare` / `link-only`, which creates no constitutive concepts):
 
 - **Full inventory:** Materializes all identity concepts, applicable unit
   concepts, and all discoverable `reference` concepts (infrastructure,

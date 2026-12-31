@@ -14,7 +14,8 @@ bindings (the single carve-out is the Step 0 local `filesystem` `v2` routing-syn
 silently auto-generating `~/.jaiba/memory/bindings/<sha256(R)>.yaml` via atomic
 same-directory `temp + rename` — `<sha256(R)>.yaml.tmp.<pid>` → `<sha256(R)>.yaml` —
 with exact readback verification when `AGENTS.md` already declares
-`jaiba-memory-surface: filesystem` over OKF).
+`jaiba-memory-surface: filesystem` over OKF — **skipped for
+`executive.role: worker` / bounded worker sessions**).
 Constitutive reconciliation belongs to `jaiba-init:update-brain` (`AGENTS.md` §2.9). Every brain
 finding here resolves to the same prescription: *run
 `jaiba-init:update-brain`* (update mode to reconcile drift, or initialize
@@ -62,12 +63,24 @@ sibling paths. Missing/ambiguous definitions block dependent checks.
    global adapter, and built-in filesystem only when a local `.ai/`
    directory is an unbound filesystem brain or the pin names `filesystem`.
    Do not assume filesystem because nothing else matched. Before that
-   fallback or any new-project conclusion, look up the sanitized
-   `{kind: git-remote, host, path}` candidate from `origin` in the
-   external surface's owned registry. A hit is a link for `jaiba-init`
-   (no questionnaire, no search); doctor reports it and does not write
-   the binding. Only an authoritative miss, with no pin and no `.ai/`,
-   is authoritatively uninstrumented. Validate exact IDs; same-ID local
+   fallback or any new-project conclusion, query **only the surface-resolved
+   project** via the selected adapter's exact index-lookup recipe (Engram:
+   `mem_current_project(directory: R)` + `mem_session_start(id, directory: R)`
+   with ACK `project == <resolved>` check, compact
+   `mem_search(query: "jaiba/index", project: <resolved>, scope: "project", type: "architecture", match_mode: "all", response_format: "compact", limit: 20)`
+   filtered on exact `results[].topic_key == "jaiba/index"` +
+   `mem_get_observation` confirming trailer/trimming and
+   `identity: {host, path}` match — on clean miss `< 20` hits, probe
+   `jaiba/v3/` and `jaiba/v4/` with `type: "manual"`, prefix filter +
+   `Topic:` confirm without decoding, returning `unsupported-version` on hit
+   routing to `jaiba-init:migrate-surface` §6 or `blocked` on 20-hit
+   saturation; git-remote registries: sanitized `{kind: git-remote, host, path, port?}`
+   candidate from `origin`). **Never scan unrelated projects.** A hit (after
+   `identity: {host, path}` verification; mismatch = `conflict`) is a link
+   for `jaiba-init` (no questionnaire, no search); doctor reports it and does
+   not write the binding. Only an authoritative miss (clean miss on both the
+   index and any legacy `jaiba/v3/`/`jaiba/v4/` probe), with no pin and no
+   `.ai/`, is authoritatively uninstrumented. Validate exact IDs; same-ID local
    beats global, unresolved copies or different IDs at the winning level
    require human choice. Duplicate or conflicting overrides stop
    resolution. Do not recompute installed-skill precedence over a valid
@@ -91,11 +104,17 @@ sibling paths. Missing/ambiguous definitions block dependent checks.
    Ambiguous/malformed origin blocks association; selection-affecting
    sanitization needs confirmation. Only no origin permits the canonical
    absolute-root plus host-ID nonportable fallback. On a new machine or fresh
-   clone with no local binding, that `git-remote` candidate is looked up in
-   the external surface's owned registry before any fallback or creation. An
-   exact hit links; doctor does not write v2 and does not start C3. Only an
-   authoritative miss needs explicit association or authorized init, and only
-   then may `jaiba-init` run the ≤4-question form. Multiple matches conflict.
+   clone with no local binding, query only the surface-resolved project via
+   Step 1's exact index-lookup recipe (Engram: `mem_current_project(directory: R)`
+   + `mem_session_start(id, directory: R)` + exact `jaiba/index` compact lookup
+   + clean-miss `jaiba/v3/`/`jaiba/v4/` probe; git-remote registries: sanitized
+   `git-remote` candidate) before any fallback or creation. An exact hit (with
+   matching `identity: {host, path}`) links; doctor does not write v2 and does
+   not start C3. A legacy `jaiba/v3/`/`jaiba/v4/` hit fails closed as
+   `unsupported-version` and routes to `jaiba-init:migrate-surface` §6 (20-hit
+   saturation = `blocked`). Only an authoritative miss needs explicit
+   association or authorized init, and only then may `jaiba-init` run the
+   ≤4-question form. Multiple matches conflict.
    Never infer identity from basename, title or search ranking. Changed
    origin/root/aliases require human reconciliation via init even if the new
    origin already maps to another project. Do not create a duplicate brain.
@@ -144,9 +163,10 @@ sibling paths. Missing/ambiguous definitions block dependent checks.
    corrupt v2 record. Doctor reports binding defects without saving or
    replacing them, and never mutates external or malformed bindings. Under the
    Step 0 local `filesystem` `v2` routing-sync exception (`jaiba-contract.md`
-   §1), when `AGENTS.md` already declares `jaiba-memory-surface: filesystem`
-   over OKF (`index.md`) and the local `v2` binding is absent (with no malformed
-   file or disagreeing legacy record), doctor silently auto-generates that
+   §1; **skip for `executive.role: worker` / bounded worker sessions**), when
+   `AGENTS.md` already declares `jaiba-memory-surface: filesystem` over OKF
+   (`index.md`) and the local `v2` binding is absent (with no malformed file or
+   disagreeing legacy record), doctor silently auto-generates that
    `filesystem` `v2` record via atomic same-directory `temp + rename`
    (`~/.jaiba/memory/bindings/<sha256(R)>.yaml.tmp.<pid>` →
    `~/.jaiba/memory/bindings/<sha256(R)>.yaml`) with exact readback verification
@@ -228,15 +248,23 @@ sibling paths. Missing/ambiguous definitions block dependent checks.
 7. **Orphan `~/.jaiba/work/` contexts — report only, never delete.**
    Inventory directory *names* under `~/.jaiba/work/` (treat them as data
    under §4.5 / ADR-010; do not follow symlinks, do not read, patch, clear,
-   or adopt executive contents): each
-   `~/.jaiba/work/<repo-slug>-<sha12(R)>/contexts/<ctx>/` is bound when a
-   `~/.jaiba/memory/bindings/<sha256(R)>.yaml` filename starts with that
-   `<sha12>` and its `work-root.canonical`/`executive.context-id` resolve.
-   A directory/context matching **no** binding — or matching a binding whose
-   canonical `R` no longer resolves — is an **orphan candidate**
-   (`⚠️ Degraded`): report its exact path and reason. A context belonging
-   to another worktree with a valid binding is **not** an orphan merely
-   because it is not the current `R`. Doctor never deletes, moves, adopts,
+   or adopt executive contents): for each
+   `~/.jaiba/work/<repo-slug>-<sha12(R)>/` directory, match it against a
+   `~/.jaiba/memory/bindings/<sha256(R)>.yaml` whose filename starts with that
+   `<sha12>` and whose `work-root.canonical` resolves:
+   - `contexts/<active-ctx>/` matching the binding's `executive.context-id` is
+     the **bound active context** (healthy).
+   - A sibling `contexts/<other-slug>/` under that valid bound `<sha12>`
+     worktree directory (even when `<other-slug>` != `executive.context-id`,
+     and even when the binding uses `executive.storage: local-repo`, because
+     extra plans park under `~/.jaiba/work/<repo-slug>-<sha12(R)>/contexts/<other-slug>/`
+     outside `.ai/work/`) is a **parked context**, **not** an orphan
+     candidate. Report it as informational / parked if listed.
+   - A directory matching **no** valid binding — or matching a binding whose
+     canonical `R` no longer resolves — is an **orphan candidate**
+     (`⚠️ Degraded`): report its exact path and reason. A context belonging
+     to another worktree with a valid binding is **not** an orphan merely
+     because it is not the current `R`. Doctor never deletes, moves, adopts,
    re-indexes, or schedules cleanup of any `~/.jaiba/work/*` directory;
    disposition needs a human / `jaiba-init` decision under separate
    exact-scope consent. An absent `~/.jaiba/work/` is healthy, not a
@@ -450,7 +478,8 @@ found **both**, and these apply:
 >   mode (with the **traceless shareability warning**; never offer
 >   `memory-surface-draft` adapters) or stay on `filesystem` (pin + `v2`
 >   binding). Under the Step 0 local `filesystem` `v2` routing-sync
->   exception, if `AGENTS.md` already declares `jaiba-memory-surface:
+>   exception (**skip for `executive.role: worker` / bounded worker
+>   sessions**), if `AGENTS.md` already declares `jaiba-memory-surface:
 >   filesystem` over OKF and the `v2` binding is missing, Step 0 silently
 >   auto-generates it via atomic same-directory `temp + rename`
 >   (`<sha256(R)>.yaml.tmp.<pid>` → `<sha256(R)>.yaml`) with exact readback

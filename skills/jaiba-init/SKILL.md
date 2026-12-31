@@ -79,9 +79,10 @@ Absence of local files is never evidence of an absent external brain.
 Bare `jaiba-init` means bootstrap; `jaiba-init:update-brain` selects the
 maintenance mode, which then picks `initialize` or `update` from the two
 rows above. A new filesystem bootstrap, and a traceless bootstrap whose
-inventory depth is **full**, enters `initialize` itself — that transition
-is internal, not a hand-off. Linking a verified existing external brain,
-or a traceless **minimal** bootstrap, does not initialize.
+inventory depth is **minimal** or **full**, enters `initialize` itself —
+that transition is internal, not a hand-off. Linking a verified existing
+external brain, or a traceless **bare (`link-only`)** bootstrap, does not
+initialize.
 
 ## Universal Preconditions
 
@@ -157,15 +158,26 @@ developer means rather than guessing.
    filesystem default. Check an `AGENTS.md` pin first: `filesystem` jumps
    straight to local `.ai/` inspection; an exact external adapter pin
    queries that adapter directly. Otherwise query the external surface
-   **scoped strictly to the surface-resolved project** — for unified-project
-   backends such as Engram, call `mem_current_project(directory: R)` and
-   read the exact `jaiba/index` key; for git-remote registries, derive
-   `{kind: git-remote, host, path, port?}` locally from `origin` and look
-   it up directly. **Never iterate or block on unrelated projects.** A
-   `hit` links and writes binding `v2` with a fresh per-root `context-id`,
-   no fuzzy search and no ≤4-question form. Only an `authoritative-miss`
-   (verified empty lookup, never an error, partial read or search miss)
-   continues. Then a local `.ai/` directory is unbound filesystem or legacy.
+   **scoped strictly to the surface-resolved project** via the selected
+   adapter's exact index-lookup recipe (Engram: `mem_current_project(directory: R)`
+   + `mem_session_start(id, directory: R)` with ACK `project == <resolved>`
+   check, compact `mem_search(query: "jaiba/index", project: <resolved>,
+   scope: "project", type: "architecture", match_mode: "all",
+   response_format: "compact", limit: 20)` filtered on exact
+   `results[].topic_key == "jaiba/index"` + `mem_get_observation` confirming
+   trailer/trimming and `identity: {host, path}` match — on clean miss
+   `< 20` hits, probe `jaiba/v3/` and `jaiba/v4/` with `type: "manual"`,
+   prefix filter + `Topic:` confirm without decoding, returning
+   `unsupported-version` on hit routing to `migrate-surface` §6 or `blocked`
+   on 20-hit saturation; git-remote registries: sanitized
+   `{kind: git-remote, host, path, port?}` derived locally from `origin`).
+   **Never iterate or block on unrelated projects.** A `hit` links (after
+   verifying `identity: {host, path}`; mismatch = `conflict`) and writes
+   binding `v2` with a fresh per-root `context-id`, no fuzzy search and no
+   ≤4-question form. Only an `authoritative-miss` (verified empty lookup on
+   both the index and any legacy `jaiba/v3/`/`jaiba/v4/` probe, never an
+   error, partial read, saturated search, or search miss) continues. Then a
+   local `.ai/` directory is unbound filesystem or legacy.
    If there is no pin, no `.ai/`, and no registry hit, the checkout is
    authoritatively uninstrumented — do not invent memory. Installed-skill order
    (host-visible project-local `memory-surface`, then global, then
@@ -212,21 +224,30 @@ developer means rather than guessing.
    backend's default project. A valid binding `v2` already names
    `project.project-id` and `executive.context-id`: that identification is
    O(1). Do not search to re-identify, and do not run the questionnaire.
-   With no local binding, query only the surface-resolved project
-   (`mem_current_project(R)` + exact `jaiba/index`, or exact sanitized
+   With no local binding, query only the surface-resolved project via the
+   selected adapter's exact index-lookup recipe (Engram:
+   `mem_current_project(directory: R)` + `mem_session_start(id, directory: R)`
+   with ACK `project` match check, compact `mem_search` filtered on exact
+   `results[].topic_key == "jaiba/index"` + `mem_get_observation` confirming
+   trailer/trimming and `identity: {host, path}`, plus clean-miss
+   `jaiba/v3/`/`jaiba/v4/` probe returning `unsupported-version` on hit or
+   `blocked` on 20-hit saturation; git-remote registries: exact sanitized
    `git-remote` candidate) before any fallback or create — never iterate
-   unrelated projects. An exact hit links that registered project and
-   writes binding `v2` with a fresh per-root context, without search and
-   without prompting. Keep its stable `project-id`. The ≤4-question
-   questionnaire runs only on an authoritative miss, and only when no
-   reusable binding already names the project: adapter confirmation,
-   namespace (sibling-binding suggestion as the default when one exists),
-   stable project-id (link/create, plus per-root `context-id` and
-   `executive.storage` choice), and inventory depth (minimal vs full). Do
-   not drip those decisions across turns or add a fifth question. Multiple
-   matches block. Aliases, changed origins, moved roots and registry
-   edits require explicit approval and collision checks here, even if the
-   new identity already names another project. Do not create a second brain.
+   unrelated projects. An exact hit links that registered project (after
+   verifying `identity: {host, path}`; mismatch = `conflict`) and writes
+   binding `v2` with a fresh per-root context, without search and without
+   prompting. Keep its stable `project-id`. The ≤4-question questionnaire
+   runs only on an authoritative miss, and only when no reusable binding
+   already names the project: adapter confirmation, namespace
+   (sibling-binding suggestion as the default when one exists), stable
+   project-id (link/create, plus per-root `context-id` and
+   `executive.storage` choice), and inventory depth (`bare` / `link-only`
+   vs `minimal` vs `full`, with C5–C6 cost disclosure and zero-cost
+   `filesystem` alternative). Do not drip those decisions across turns or
+   add a fifth question. Multiple matches block. Aliases, changed origins,
+   moved roots and registry edits require explicit approval and collision
+   checks here, even if the new identity already names another project. Do
+   not create a second brain.
    Filesystem without a registry retains its supported layout; canonical
    filesystem identity/locator mapping must not introduce required metadata
    or a hidden mirror merely to read existing files.
@@ -247,13 +268,16 @@ developer means rather than guessing.
    in opt-in `external`) while sharing constitutive memory. One active
    `context-id` per worktree; extra plans park in `contexts/<other-slug>/`.
    `handoff-state: handed-off` blocks local executive writes until `pull` or
-   reconciliation. Worker links (`executive.role: worker`) keep `R_worker`
-   binding (or session-only preamble) and never write `~/.jaiba/work/`,
-   `.ai/work/`, external memory or bindings. Creating an empty context
+   reconciliation. Worker links (`executive.role: worker`) **never generate
+   bindings** in `R_worker` (session-only preamble or existing pre-configured
+   link only); on `local-repo` they use the Coordinator's **absolute**
+   `<R_coordinator>/.ai/work` locator (never relative `.ai/work`) and never
+   write `~/.jaiba/work/`, `.ai/work/`, external memory or bindings. Creating an empty context
    registry identity is allowed when authorized; writing PRD, plan, tasks
    or walkthrough is not. Switching retains old work.
 6. Persist the routing-only binding `v2` (and any Step 0 silent
-   `filesystem` auto-generation or agreeing `2.x` legacy consolidation into
+   `filesystem` auto-generation — **skip for `executive.role: worker` /
+   bounded worker sessions** — or agreeing `2.x` legacy consolidation into
    `v2`) atomically via same-directory temp-file write + rename: write the
    YAML payload to `~/.jaiba/memory/bindings/<sha256(R)>.yaml.tmp.<pid>`,
    atomically replace `~/.jaiba/memory/bindings/<sha256(R)>.yaml`
@@ -662,9 +686,10 @@ Per `AGENTS.md` §3.5:
   `jaiba-configure` as the prerequisite the developer should run.
 - **bootstrap → `initialize` is internal.** Laying the skeleton and
   filling the brain are two modes of *this* skill, so a filesystem
-  bootstrap, and a traceless bootstrap at full inventory depth, transition
-  into `initialize` directly rather than handing off. Traceless minimal
-  depth and a verified existing brain do not. The artifact templates have
+  bootstrap, and a traceless bootstrap at `minimal` or `full` inventory
+  depth, transition into `initialize` directly rather than handing off.
+  Traceless `bare` (`link-only`) depth and a verified existing brain do
+  not. The artifact templates have
   always belonged here. On an external surface they are logical content,
   not a requirement to create local files.
 - **`jaiba-init` → `jaiba-doctor`.** On a new bootstrap (filesystem after

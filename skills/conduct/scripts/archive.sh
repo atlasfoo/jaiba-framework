@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
 # Filesystem local-repo closure helper (.ai/work/ only), not a surface
-# resolver. Split-Horizon local-traceless/external closure writes
-# jaiba/log/<date>-<slug> directly and cleans ~/.jaiba/work/... after
-# verified log readback. The caller must resolve ownership and establish
-# serialized writers before either mode. prepare freezes evidence IN the
+# resolver. Filesystem local-traceless closure writes
+# .ai/memory/log/<close-id>.md and cleans executive.work-dir after
+# verified full readback; external surface closure writes
+# jaiba/log/<date>-<slug>, cleans unchanged local work-dir + remote
+# jaiba/work/<ctx>/*, drops <ctx> from jaiba/work/registry, and resets
+# handoff-state to active after verified full readback. The caller must
+# resolve ownership and establish serialized writers before either mode. prepare freezes evidence IN the
 # visible summary; archive verifies the log before selective cleanup. No
 # hidden receipt store or memory mirror.
 # Usage: archive.sh {prepare|archive} "<slug>" "<project-id>" "<context-id>"

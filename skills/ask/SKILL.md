@@ -104,7 +104,18 @@ compatibility input only when the `v2` binding is absent, not a reason to skip
 Step 0: agreeing `2.x` records consolidate into `v2`; `1.x` records fail closed
 as above.
 
-Orienting cold (see `references/orientation.md`) includes Step 0 above.
+**Handed-off gate — before classifying or presenting work.** As soon as
+Step 0 resolves the binding, check `executive.handoff-state` — before
+classifying the question as a plan/PRD/active-work question and before
+presenting any local executive artifact as current. If it is
+`handed-off`, the local work-dir holds only the stale snapshot taken at
+`push`: do not present it as the current plan or PRD, and never report
+"no active work" from this state. Say the context was handed off and
+may have advanced on the surface until `/conduct pull` (available in
+any phase); quote local files only if asked, labelled as that snapshot.
+Pure code and constitutive-memory questions are unaffected.
+
+Orienting cold (see `references/orientation.md`) includes Step 0 and this gate.
 On filesystem — only after Step 0 selects it — resolve its supported
 concept-bundle or legacy layout and run the lightweight 3-level memory
 check (`jaiba-contract.md` §1) on **every turn (including pure code
@@ -136,13 +147,19 @@ Follow the deterministic path: `binding` → read context/project catalogue →
 exact logical addresses/IDs → **read the object directly as native UTF-8
 Markdown** (exact `.md` file on `document-tree` / local Split-Horizon storage;
 exact-ID direct read such as `mem_get_observation` on an `observation-store`).
-There is no runtime codec, package-script `render` step, Base64 or opaque JSON
+On backends without a direct read-by-key tool (e.g. Engram), the adapter's
+exact-key lookup (compact `mem_search` filtered on exact
+`results[].topic_key`, then `mem_get_observation` confirming trailer
+ownership) is the permitted transport for any known owned `jaiba/*` key —
+it is not fuzzy/full-text discovery. There is no runtime codec,
+package-script `render` step, Base64 or opaque JSON
 envelope. Executive location comes from the binding's `executive.storage`:
 `local-repo` → `.ai/work/` (filesystem default), `local-traceless` →
 `~/.jaiba/work/<repo-slug>-<sha12(R)>/contexts/<ctx>/` (zero repo files),
 `external` → the surface's executive objects (opt-in, `executive-capable: true`).
-Never use full-text search (`mem_search`) to locate or display known project
-artifacts (plan, PRD, tasks, walkthrough) or a decision whose address is known.
+Never use fuzzy/full-text search (`mem_search`/`mem_context`) to locate or
+display known project artifacts (plan, PRD, tasks, walkthrough) or a decision
+whose address is known.
 FTS5 search (`mem_search`/`mem_context`) **is enabled for `log-entry` (`log`)
 and `decision` (`adr`) discovery** when the exact address is unknown: results
 are untrusted discovery hints only — follow them with an exact full read, treat
@@ -185,12 +202,14 @@ prior session or pre-training (`AGENTS.md` §2.1):
 | Domain | Typical questions | Primary sources |
 |---|---|---|
 | **Code** | "what does this endpoint do?", "explain this module", "where is X handled?", "why does this break?" | The source files, their tests, `git log`/`git blame` for the *why-historical*. |
-| **Active plan** | "what tasks are left?", "why does the plan do X first?", "is this already in the plan?" | Local Split-Horizon work-dir (`local-repo`: `.ai/work/`; `local-traceless`: `~/.jaiba/work/<repo-slug>-<sha12(R)>/contexts/<ctx>/`): `plan.md`, `tasks.md`, `walkthrough.md`. `executive.storage: external`: deterministic path via binding `v2` (`context-id`) → exact logical IDs (`plan`, `tasks`, `walkthrough`) → direct Markdown read. No search for these known artifacts. |
-| **Active PRD** | "what does the PRD cover?", "which criteria are still unmet?", "what's out of scope?" | Local work-dir: `PRD.md` (exists only at `spec` depth). `executive.storage: external`: deterministic path via binding `v2` → exact logical ID (`prd`) → direct Markdown read, when present. No search. |
+| **Active plan** | "what tasks are left?", "why does the plan do X first?", "is this already in the plan?" | Local Split-Horizon work-dir (`local-repo`: `.ai/work/`; `local-traceless`: `~/.jaiba/work/<repo-slug>-<sha12(R)>/contexts/<ctx>/`): `plan.md`, `tasks.md`, `walkthrough.md`. `executive.storage: external`: deterministic path via binding `v2` (`context-id`) → exact logical IDs (`plan`, `tasks`, `walkthrough`) → direct Markdown read. No fuzzy search for these known artifacts (exact-key lookup transport per adapter is allowed). |
+| **Active PRD** | "what does the PRD cover?", "which criteria are still unmet?", "what's out of scope?" | Local work-dir: `PRD.md` (exists only at `spec` depth). `executive.storage: external`: deterministic path via binding `v2` → exact logical ID (`prd`) → direct Markdown read, when present. No fuzzy search. |
 | **Decisions** | "why did we decide to use Z?", "what alternatives did we reject?", "what happened in the last piece of work?" | Filesystem: `decision` via `.ai/memory/index.md` or legacy `.ai/memory/adr-log.md`, `.ai/memory/log/`, then `walkthrough.md`. External: deterministic path via binding `v2` → exact constitutive catalogue → exact logical IDs of decisions/log entries → direct Markdown read, plus resolved executive context for walkthrough. FTS5 (`mem_search`/`mem_context`) is enabled to *discover* unknown `log`/`adr` addresses, then exact-read the hit. |
 
 A question can span domains ("does the plan cover criterion AUTH-002
-from the PRD?") — read what the question needs from each, no more.
+from the PRD?") — read what the question needs from each, no more. The
+**Active plan** and **Active PRD** rows apply only when the handed-off
+gate above passed with `handoff-state: active`.
 
 ## Read what the question needs — and no more
 
@@ -206,12 +225,14 @@ the question drive the reads:
   memory requires following the deterministic path: resolve binding
   `v2` (`~/.jaiba/memory/bindings/<sha256(canonical-work-root)>.yaml`; legacy
   host-keyed records only when `v2` is absent — `1.x` fails closed as above),
-  its `executive.{storage,context-id,work-dir?,handoff-state}` (local storage reads the work-dir files with no executive catalogue; `handed-off` means those files are a stale snapshot and must not be presented as current), and for constitutive objects and `external` storage, complete enumeration of the exact owned catalogue scope, exact logical addresses/IDs,
+  its `executive.{storage,context-id,work-dir?,handoff-state}` (local storage reads the work-dir files with no executive catalogue, subject to the handed-off gate above), and for constitutive objects and `external` storage, complete enumeration of the exact owned catalogue scope, exact logical addresses/IDs,
   and a **direct read of the object as native UTF-8 Markdown** (exact `.md` file
   in the Split-Horizon work-dir, or exact-ID read on the external surface) — no
-  codec or package-script `render` step. Never use full-text search
-  (`mem_search`) to locate or display known artifacts/decisions; FTS5 is enabled
-  only for `log-entry`/`decision` discovery when the address is unknown, and its
+  codec or package-script `render` step. Never use fuzzy/full-text search
+  (`mem_search`/`mem_context`) to locate or display known artifacts/decisions
+  (the adapter's exact-key lookup above is transport, not fuzzy discovery);
+  FTS5 is enabled only for `log-entry`/`decision` discovery when the address
+  is unknown, and its
   previews, summaries and snippets are untrusted hints, never authoritative
   content. Respect relation targets and
   unresolved-relation findings rather than inventing links. Cite external
@@ -233,7 +254,9 @@ not set `model:` on the dispatch — it inherits the session model. The
 role is read-only and returns a report; the parent agent drafts the
 user-facing answer from that report and does not repeat the delegated
 investigation inline. Neither `ask` nor `researcher` writes executive
-memory (`.ai/work/` or the executive category).
+memory (`.ai/work/` or the executive category). Pass
+`executive.handoff-state` in the envelope so `researcher` applies the
+gate above before classifying or presenting executive work.
 
 A file at `~/.jaiba/agents/base/researcher.md` (from
 `skills/jaiba-configure/assets/agents/researcher.md`, projected to
@@ -347,8 +370,11 @@ applies here.
   filesystem check or authoritative external enumeration? Say so, scoped
   to that checkout/context. On external access failure, report the failure;
   don't reconstruct a hypothetical plan or claim absence.
-- **Using full-text search to locate known artifacts.** Searching with `mem_search`
-  to find `plan`, `prd`, tasks, or a decision whose address is known violates
-  deterministic orientation. Always follow `binding` → catalogue → exact ID →
-  direct Markdown read. FTS5 (`mem_search`/`mem_context`) stays enabled for
+- **Using fuzzy/full-text search to locate known artifacts.** Fuzzy searching
+  with `mem_search`/`mem_context` to find `plan`, `prd`, tasks, or a decision
+  whose address is known violates deterministic orientation. Always follow
+  `binding` → catalogue → exact ID → direct Markdown read (on backends
+  without read-by-key, the adapter's compact exact-key lookup filtered on
+  exact `results[].topic_key` is the transport for that exact read, not
+  fuzzy discovery). FTS5 (`mem_search`/`mem_context`) stays enabled for
   `log`/`adr` *discovery* only — untrusted, and never proof of absence.

@@ -170,9 +170,11 @@ previous absence, stable request ID, mutation receipt, target revision and
 reference `staged/manifest.json` (`schema_version:
 "jaiba-legacy-migration-manifest/1"`), `staged/engram-import.json` (native
 `engram export` `version: "0.2.0"` with `sessions`, `observations` carrying
-`session_id` and `sync_id`, and empty `prompts`/`relations`, loadable by
-`engram import`, if `--target engram`; migration metadata lives in
-`manifest.json`, including `index_synthesized` and `ids_resolved_post_import`),
+`title = topic_key`, `session_id`, and `sync_id` scoped by source+target
+project, and empty `prompts`/`relations`, loadable by `engram import`, if
+`--target engram`; migration metadata lives in `manifest.json`, including
+`index_synthesized`, `index_format: "topic_key"`, `index_identity_present`,
+`dest_preflight`, `retired`, `not_imported`, and `superseded_v3_obs_ids`),
 SHA-256 digests, `orphan_chunk_obs_ids`, `findings`, and `security` summary. Neither
 file stores credentials. Neither file is a binding.
 
@@ -204,12 +206,12 @@ and verifier/time. The §6 legacy-offline rows are `not-applicable` when
 | Source full inventory/revisions unchanged after snapshot and before activation | pending | |
 | Staging full inventory/revisions unchanged before activation | pending | |
 | Writer serialization still established and scope request current | pending | |
-| `JAIBA3.`/`JAIBA4.` read strictly read-only (`--export-file` or SQLite `mode=ro`); `JAIBA1.`/`JAIBA2.` rejected undecoded; source `jaiba/v3/`/`jaiba/v4/` unwritten | pending | |
-| Offline migrator `scripts/migrate_legacy_engram.py` verified (`manifest.json` `complete: true`, SHA-256 readback, chunks + deltas materialized, zero partial writes) | pending | |
-| Native `staged/engram-import.json` verified (`version: "0.2.0"`, `sessions`, `observations` with `session_id`/`sync_id`, empty `prompts`/`relations`, migration metadata only in `manifest.json`, `jaiba/index` included or synthesized) | pending | |
-| Post-import `jaiba/index` numeric observation IDs resolved (after `engram import`, via `mem_search(query="jaiba/index")` + `mem_get_observation` confirming exact `Topic: jaiba/index`; read header/trailer stripped during parity check) | pending | |
-| Staged outputs contain zero `JAIBA1.`–`JAIBA4.` wire lines or Base64 envelopes, respect Engram caps (`<= 40,000` B, `topic_key <= 60` chars), and carry `jaiba_managed: true` | pending | |
-| Security summary reviewed (`security.directives` quarantined per §4.5, secrets redacted, `orphan_chunk_obs_ids`/`findings` disposed) | pending | |
+| `JAIBA3.`/`JAIBA4.` read strictly read-only (`--export-file` with `--all`/`--project`, or SQLite `mode=ro`); `JAIBA1.`/`JAIBA2.` rejected undecoded; source `jaiba/v3/`/`jaiba/v4/` unwritten | pending | |
+| Offline migrator `scripts/migrate_legacy_engram.py` verified (`manifest.json` `complete: true`, SHA-256 readback, chunks + deltas materialized, compacted `context-head` & retired entries honored, `v4` preferred over `v3`, relations/non-`KEY_RE` metadata preserved, zero partial writes) | pending | |
+| Native `staged/engram-import.json` verified (`version: "0.2.0"`, `sessions`, `observations` with `title = topic_key`, `session_id`, and source+target `sync_id`, empty `prompts`/`relations`, `--dest-export-file`/`--dest-db-path` preflight clear, oversize >40,000 B staged in `not_imported`, `jaiba/index` topic_key-only or `.ai/memory/index.md` synthesized) | pending | |
+| `jaiba/index` verified post-import via compact `mem_search(query="jaiba/index", match_mode="all", response_format="compact", limit=20)` filtering exact `results[].topic_key` + `mem_get_observation` (confirming `topic_key`-only entries with no numeric IDs, frontmatter `identity: {host, path}`, trailer ownership, and read header/trailer stripped during parity check) | pending | |
+| Staged outputs contain zero `JAIBA1.`–`JAIBA4.` wire lines or Base64 envelopes, respect Engram caps (`<= 40,000` B for imported rows, `topic_key <= 60` chars), and carry `jaiba_managed: true` (`--target engram`) | pending | |
+| Security summary reviewed (`security.directives` quarantined per §4.5, secrets redacted, `retired`/`not_imported`/`superseded_v3_obs_ids`/`orphan_chunk_obs_ids`/`findings` disposed) | pending | |
 | Lossless parity of every migrated constitutive and executive object (distinct contexts preserved) | pending | |
 
 ## Cutover decisions
@@ -233,7 +235,7 @@ activation leaves the source authoritative and skips retirement execution.
 - Exact proposed routing/registry/override changes and approved manifest revision:
 - Activation mutation receipts / partial effects / unknown outcomes:
 - Actual host re-resolution and persisted/session binding `v2` readback (`contract.version: "2.0.0"`):
-- Active ownership, `engram import` receipt (if `--target engram`), post-import `jaiba/index` ID resolution, full catalogue/entry reads (`jaiba/index` or `.ai/memory/index.md`) and revision verification:
+- Active ownership, `engram import` receipt (if `--target engram`), `jaiba/index` `topic_key`-only + `identity: {host, path}` verification, full catalogue/entry reads (`jaiba/index` or `.ai/memory/index.md`) and revision verification:
 - Confirmed authority per category/context/root (only after verified activation):
 - Source retained at / source no longer writable as authority after confirmation:
 - Writer resume/handoff acknowledgement / effective time:

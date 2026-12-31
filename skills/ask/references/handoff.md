@@ -58,7 +58,7 @@ an explanation *and* a fix, and they're owed both, in that order.
 
 | Developer's intent | Owner | Notes |
 |---|---|---|
-| Advance the approved, active plan | `conduct` — `execute` phase | Only if the selected context's plan is authoritatively resolved and approved and the message is a continuation cue. Local Split-Horizon storage uses the binding's work-dir (`local-repo` → `.ai/work/plan.md`; `local-traceless` → `~/.jaiba/work/<repo-slug>-<sha12(R)>/contexts/<ctx>/plan.md`); `executive.storage: external` requires the exact binding/context, complete executive catalogue, and a direct full Markdown read of the plan object. If authoritative enumeration confirms no plan, ask what they mean; lookup failures are not absence and must be surfaced. |
+| Advance the approved, active plan | `conduct` — `execute` phase | **Handed-off gate first:** only if `executive.handoff-state` is `active` (see `orientation.md` handed-off gate) — if `handed-off`, the local plan is a stale `push` snapshot: do not route to `execute` from it; route to `/conduct pull` first. Otherwise, only if the selected context's plan is authoritatively resolved and approved and the message is a continuation cue. Local Split-Horizon storage uses the binding's work-dir (`local-repo` → `.ai/work/plan.md`; `local-traceless` → `~/.jaiba/work/<repo-slug>-<sha12(R)>/contexts/<ctx>/plan.md`); `executive.storage: external` requires the exact binding/context, complete executive catalogue, and a direct full Markdown read of the plan object. If authoritative enumeration confirms no plan, ask what they mean; lookup failures are not absence and must be surfaced. |
 | Spec / design / plan new work | `conduct` — chain entry | "let's plan this", a fuzzy requirement to shape (`propose`), or work too big for `fast`. The chain's triage decides the depth (design vs. spec — PRD only when warranted). |
 | Small, contained change now | `fast` | `fast` runs the shared triage; if the change is bigger than it looks, `fast` itself escalates into the conduct chain (or, with a plan active, offers fold-as-phase / park-and-replan). Don't pre-judge size in `ask` beyond a rough offer. |
 | Reconcile / update the brain | `jaiba-init:update-brain` | For drift you surfaced while answering. Propose it; don't edit memory from `ask`. |
@@ -101,7 +101,8 @@ fallback to `execute`.
 
 1. **Confirm the shift is real.** If you're inferring action from an
    ambiguous message, don't — default to `ask` and ask (`AGENTS.md`
-   §2.6). Cheap question vs. unwanted edit.
+   §2.6). Cheap question vs. unwanted edit. For a continuation cue,
+   also confirm the handed-off gate in the routing table passed.
 2. **Name the receiving lane and why.** *"This is a small, contained
    change → `fast`."* The developer should know which mode they're
    entering and can veto it.

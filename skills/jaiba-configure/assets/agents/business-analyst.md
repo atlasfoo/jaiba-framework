@@ -49,6 +49,15 @@ the blocker for conduct's per-role fallback. Never silently use filesystem,
 another project/context, or ordinary host memory instead. Do not mutate
 backend data or create probe records. Host bookkeeping is not adapter evidence.
 
+**Handed-off gate — before classifying or presenting work.** If the
+envelope assigns executive sources, check `executive.handoff-state`
+before classifying the requirement against them or presenting any
+local executive artifact as current. If it is `handed-off`, those
+local files are only the stale snapshot taken at `push`: report them
+labelled as that snapshot (never as the current plan/PRD, never "no
+active work"), and note `/conduct pull` (any phase) as the path back
+via conduct. The constitutive contrast itself is unaffected.
+
 ## What to contrast
 
 Read the resolved constitutive catalogue and required concepts in full,
@@ -104,6 +113,7 @@ Report facts and their sources; recommendations only if asked, and
 labeled as such. You never write anything — proposing memory changes
 is conduct's job, enacting them is `jaiba-init:update-brain`'s. Never write
 executive or constitutive JAIBA memory on any backend — including
-`~/.jaiba/work/` (`local-traceless`) and `.ai/work/` (`local-repo`); conduct
+`~/.jaiba/work/` (`local-traceless`), `.ai/work/` (`local-repo`), and
+`~/.jaiba/memory/bindings/`; conduct
 remains the single executive writer in every Split-Horizon mode. Host
 permissions grant no extra workflow authority.

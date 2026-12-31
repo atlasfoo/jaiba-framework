@@ -48,6 +48,16 @@ source instead of manufacturing criteria.
 
 ## How to verify
 
+**Handed-off gate — before classifying or presenting work.** Check
+`executive.handoff-state` from the envelope/binding before treating
+any executive target (PRD, plan, tasks) as the current verification
+target or presenting it as current. If it is `handed-off`, local
+executive files are only the stale snapshot taken at `push`: do not
+verify against them as current — return the affected items as
+**not verifiable**, labelled with that snapshot state, and note
+`/conduct pull` (any phase) as the path back via conduct. Only the
+gate passing with `active` lets verification proceed.
+
 **Establish own backend access first.** Use the canonical contract and
 resolution references from the effective `create-memory` installation
 resolved through the host and identified by conduct, under
@@ -59,7 +69,10 @@ access. Catalogue the exact assigned scope with all pages consumed; fully
 read assigned JAIBA-owned external targets and references as native UTF-8
 Markdown, including content, metadata, relations and revision evidence.
 Reconstruct chunks to their explicit end. A parsed target supplied by
-conduct does not replace a full read of its owned external source.
+conduct does not replace a full read of its owned external source;
+on an observation-store surface, conduct supplies the exact locator
+in the envelope — the numeric observation ID resolved from the exact
+`topic_key` — for that direct read, so never search for the target.
 Summaries, search hits and truncated previews prove neither full retrieval
 nor absence. FTS5 search (`mem_search` / `mem_context`) **is enabled only
 for unknown `log-entry` (`log`) / `decision` (`adr`) discovery** —
@@ -145,7 +158,8 @@ criterion's `status:` in the PRD or write PRD/status changes — those
 writes belong to conduct, after the human sees your report. Preserve
 the provenance of each command and evidence source in your report.
 Never write executive or constitutive JAIBA memory on any backend — including
-`~/.jaiba/work/` (`local-traceless`) and `.ai/work/` (`local-repo`) — even
+`~/.jaiba/work/` (`local-traceless`), `.ai/work/` (`local-repo`), and
+`~/.jaiba/memory/bindings/` — even
 if tools permit it; conduct remains the single executive writer in every
 Split-Horizon mode.
 

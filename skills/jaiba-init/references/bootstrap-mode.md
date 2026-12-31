@@ -116,14 +116,24 @@ filesystem-mode mechanism only. It is not used here.
    already names `backend.project`, `project.project-id`, and
    `executive.{storage,context-id}`: do not search, and do not inspect `.ai/`
    to confirm it. With no local binding, query **only the surface-resolved
-   project** — for unified-project backends such as Engram, call
-   `mem_current_project(directory: R)` and read exact `jaiba/index`; for
-   git-remote registries, derive `{kind: git-remote, host, path, port?}`
-   locally from `origin` (absolute-root + host fallback only without origin)
-   and look it up directly. **Never iterate or block on unrelated projects.**
-   An exact hit is step 5's link, not a reason to open `.ai/`. Inspect
-   existing local memory/work only after an authoritative miss, or when the
-   human has requested a populated-store transition. A populated-store
+   project** via the selected adapter's exact index-lookup recipe (Engram:
+   `mem_current_project(directory: R)` + `mem_session_start(id, directory: R)`
+   with ACK `project == <resolved>` check, compact
+   `mem_search(query: "jaiba/index", project: <resolved>, scope: "project", type: "architecture", match_mode: "all", response_format: "compact", limit: 20)`
+   filtered on exact `results[].topic_key == "jaiba/index"` +
+   `mem_get_observation` confirming trailer/trimming and
+   `identity: {host, path}` match — on clean miss `< 20` hits, probe
+   `jaiba/v3/` and `jaiba/v4/` with `type: "manual"`, prefix filter +
+   `Topic:` confirm without decoding, returning `unsupported-version` on hit
+   routing to `migrate-surface` §6 or `blocked` on 20-hit saturation;
+   git-remote registries: `{kind: git-remote, host, path, port?}` derived
+   locally from `origin`, with absolute-root + host fallback only without
+   origin). **Never iterate or block on unrelated projects.**
+   An exact hit (after `identity: {host, path}` verification; mismatch =
+   `conflict`) is step 5's link, not a reason to open `.ai/`. Inspect
+   existing local memory/work only after an authoritative miss (clean miss
+   on both the index and any legacy `jaiba/v3/`/`jaiba/v4/` probe), or when
+   the human has requested a populated-store transition. A populated-store
    transition is not fresh initialization: route an explicit migration
    request to `migrate-surface` (`references/surface-migration.md`), or offer
    the explicit filesystem exception. Require verified endpoint capabilities
@@ -145,8 +155,10 @@ filesystem-mode mechanism only. It is not used here.
    unknown (`1.x` legacy records fail closed as `unsupported-version`).
    Disagreeing legacy blocking fields need an explicit human choice, not a
    new project. With no v2 and no matching legacy, query only the
-   surface-resolved project (`mem_current_project(R)` + exact `jaiba/index`,
-   or exact sanitized `git-remote` candidate). Do not use fuzzy search or
+   surface-resolved project via step 2's exact index-lookup recipe (incl.
+   `identity: {host, path}` verification on hit and clean-miss
+   `jaiba/v3/`/`jaiba/v4/` probe returning `unsupported-version` or
+   `blocked`). Do not use fuzzy search or
    scan unrelated projects.
 5. **Link.** If the direct lookup, or a valid binding, already resolves one
    real external brain, verify the complete catalogue, full index
@@ -201,12 +213,22 @@ filesystem-mode mechanism only. It is not used here.
    context silently on every session.
 9. **Create, then depth.** A new project needs an authoritatively empty
    scope. Empty catalogue alone is not instrumentation.
-   - **minimal** — registry project, empty context identity, and binding
-     `v2` only. Do not create constitutive concepts. Say plainly that the
-     project is not yet instrumented.
-   - **full** — after that empty scope is verified, transition internally
-     to `initialize`'s external branch and populate the plain UTF-8 Markdown
-     concept bundle. Still write no repository file.
+   - **`bare` (`link-only`)** — registry project, empty context identity,
+     and binding `v2` only. Do not create constitutive concepts. Say plainly
+     that the project is not yet instrumented.
+   - **`minimal`** — after that empty scope is verified, transition
+     internally to `initialize`'s external branch with depth `minimal`
+     already approved (do **not** re-ask inventory depth or repeat C5–C6
+     disclosure inside `initialize-mode.md`): essential identity concepts
+     (`project`, `architecture`, `purpose`, `scope`, `quality-gate`,
+     `conventions`, and adoption decision `ADR-001`), deferring non-critical
+     references as `[MISSING]`. Still write no repository file.
+   - **`full`** — after that empty scope is verified, transition internally
+     to `initialize`'s external branch with depth `full` already approved
+     (do **not** re-ask inventory depth or repeat C5–C6 disclosure inside
+     `initialize-mode.md`) and populate all discoverable identity and
+     reference concepts as plain UTF-8 Markdown. Still write no repository
+     file.
    Linking an existing empty project uses the same depth choice. Linking
    a verified brain does not.
 10. **Automatically run `jaiba-doctor`** in the same flow: resolve the
@@ -281,10 +303,27 @@ them. Closed options where the answer space is closed.
      selected. An existing context is used only when the human names it and
      an authoritative lookup plus single-writer handoff succeeds. Do not pick
      the latest plan, a branch name, or another checkout's context.
-4. **Inventory depth.** Minimal versus full bootstrap, as defined in
-   step 9 above. Ask it even when question 3 might link a verified brain;
-   if the lookup then shows a verified brain, report that depth was not
-   applied rather than asking again.
+4. **Inventory depth (with C5–C6 cost disclosure).** Before the user
+   decides, disclose the estimated storage and token cost for the selected
+   external adapter (projected call counts, roundtrip operations, payload
+   bytes across plain UTF-8 Markdown concept objects — zero Base64 overhead
+   and zero daily MCP calls under `local-traceless` executive storage) and
+   explicitly note the zero-cost built-in `filesystem` alternative. Offer
+   three distinct options matching step 9 above (and `initialize-mode.md`):
+   - **`bare` (`link-only`)** — registry project, empty context identity,
+     and binding `v2` only (no constitutive concepts yet; project not yet
+     instrumented).
+   - **`minimal`** — enters `initialize` and creates essential identity
+     concepts (`project`, `architecture`, `purpose`, `scope`,
+     `quality-gate`, `conventions`, `ADR-001`), deferring non-critical
+     references as `[MISSING]`.
+   - **`full`** — enters `initialize` and creates all discoverable identity
+     and reference concepts from the evidence sweep.
+   Ask it even when question 3 might link a verified brain; if the lookup
+   then shows a verified brain, report that depth was not applied rather
+   than asking again. When `minimal` or `full` is chosen here, pass that
+   approved depth into `initialize-mode.md` so it is **not** asked a second
+   time.
 
 If a lookup inside question 3 reveals multiple matches, a partial or
 template brain, or unknown ownership, stop. Do not finish create or full
@@ -526,10 +565,10 @@ End with a short, honest report:
    `jaiba-contract.md`, the workflow/meta skillset, and the subagent
    battery were found for *this agent*, and if not, an explicit "run
    `jaiba-configure`" recommendation naming what's missing.
-3. **Brain state** — linked verified brain, minimal association (not yet
-   instrumented), or what `initialize` created or filled. Every
-   `[MISSING]` / `[NEEDS CLARIFICATION]` that remains, per concept
-   (`AGENTS.md` §5.4). A binding alone is not instrumentation.
+3. **Brain state** — linked verified brain, `bare` (`link-only`)
+   association (not yet instrumented), or what `initialize` created or
+   filled. Every `[MISSING]` / `[NEEDS CLARIFICATION]` that remains, per
+   concept (`AGENTS.md` §5.4). A binding alone is not instrumentation.
 4. **`jaiba-doctor` checkup** — the result of the automatic `jaiba-doctor`
    execution and local `.atl/tool-layout.md` probe (or, if `jaiba-doctor`
    was unavailable for this agent, the explicit missing-prerequisite

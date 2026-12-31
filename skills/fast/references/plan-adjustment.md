@@ -8,15 +8,27 @@ tasks enters `fast` even if the message does not say `fast`. `continue` /
 Locally this plan is `plan.md` in the binding's Split-Horizon work-dir
 (`local-repo` → `.ai/work/`; `local-traceless` →
 `~/.jaiba/work/<repo-slug>-<sha12(R)>/contexts/<ctx>/`); for `executive.storage: external`, resolve standard binding `v2` (`~/.jaiba/memory/bindings/<sha256(canonical-work-root)>.yaml`; legacy host-keyed records only when `v2` is absent, `1.x` → `unsupported-version`), exact context, and use the complete
-owned executive catalogue and full logical reads (direct native UTF-8 Markdown, no codec) under `jaiba-memory-surface` contract version **2.0.0**. What
-happens next depends on the size the shared triage measured
+owned executive catalogue and full logical reads (direct native UTF-8 Markdown, no codec) under `jaiba-memory-surface` contract version **2.0.0**.
+
+**Handed-off gate — before classifying or presenting work.** Resolve
+the binding `v2` (without reading `plan.md` yet) and check
+`executive.handoff-state` before classifying this request as a plan
+adjustment, a big out-of-band change, or free-standing. If it is
+`handed-off`, the local files are only the stale snapshot taken at
+`push`: stop with `conflict`, do not present or act on them as the
+current plan, and never infer the context (or free-standing) from a
+missing or stale local `plan.md`. Offer `/conduct pull` first
+(available in any phase). Proceed only if the developer explicitly
+confirms unrelated free-standing work — with no executive record.
+What happens next (gate passed, `active`) depends on the size the shared triage measured
 (`conduct/references/triage.md`, consumed with default/floor
 `inline`):
 
 - **`inline` — a contained adjustment.** `fast` delegates the code
   change to a callable executor and, after the developer confirms,
   records it into the work artifacts. `fast` remains the only writer of
-  that amendment; the executor does not write executive memory. This is
+  that amendment on local storage; on `external`, `conduct` applies it.
+  The executor does not write executive memory. This is
   the bulk of this reference.
 - **`design` or deeper — a big out-of-band change.** `fast` does
   **not** execute. It surfaces the size and offers exactly two exits:
@@ -50,8 +62,7 @@ human stays in the loop on every scope change (`AGENTS.md` §2.4, §2.8).
   — legacy host-keyed records only when `v2` is absent, `1.x` → `unsupported-version` —
   exact context including `executive.{storage,context-id,handoff-state}`, complete executive catalogue (`external` only), and exact full reads of plan/tasks and relevant
   walkthrough objects under contract `jaiba-memory-surface` **2.0.0**).
-- `executive.handoff-state` is not `handed-off`; a handed-off local copy is stale
-  and blocks the adjustment until `conduct` runs `pull`.
+- The handed-off gate above passed (`handoff-state: active`).
 - The change triaged `inline` (shared triage).
 - The change falls inside or adjacent to the plan's scope. If it's
   unrelated to the plan, treat it as **free-standing** instead — don't
@@ -147,8 +158,7 @@ outcome; never claim an unverified update succeeded.
    proposed **direct surgical edits** plus the pre-read revision/fingerprint
    baseline; conduct (sole executive writer) applies them:
    - **Task changes:** insert the new checked task in place in the tasks
-     object — locally a surgical `.md` insertion after its anchor task line;
-     on an external `observation-store`, `mem_update(find, replace)` whose
+     object — on an external `observation-store`, `mem_update(find, replace)` whose
      `find` is the unique anchor line and whose `replace` re-emits it plus the
      new task block (fails closed unless `find` occurs exactly once). The block
      contains the checked task line with the next free `T-NNN` ID.
@@ -187,7 +197,8 @@ pollutes the brain.
 
 Mid-plan, the developer asks for something that triages past `inline`
 — a breaking dependency upgrade, a contract change, work that needs
-its own phases. `fast` must not execute it, and it must not quietly
+its own phases. (The handed-off gate above must have passed before
+either exit below is offered.) `fast` must not execute it, and it must not quietly
 spin up a parallel plan around it. Instead:
 
 1. **Don't touch the code.** Leave the worktree exactly as the
@@ -211,9 +222,15 @@ spin up a parallel plan around it. Instead:
      the plan's subject and can ride its checkpoints.
 
    - **Park-and-replan.** The active plan pauses at its last
-     reversible checkpoint: note the park (and why) in
+     reversible checkpoint. Gate first: if handed-off, the gate above
+     already stopped this — `pull` via `conduct` before any park note.
+     On local storage, note the park (and why) in
      `walkthrough.md` and as a dated bullet in `plan.md § Plan
-     amendments`, then enter the `conduct` chain to re-plan with
+     amendments`; on `executive.storage: external`, `fast` writes
+     nothing — it hands the confirmed park note and proposed surgical
+     edits (with baseline revision/fingerprint evidence) to `conduct`,
+     the sole executive writer, for its authorized edit. Then enter
+     the `conduct` chain to re-plan with
      both the parked remainder and the new work in view. The chain's
      `spec` phase already guards this boundary — it will never
      silently overwrite an active `plan.md`; superseding or absorbing

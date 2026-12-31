@@ -59,6 +59,15 @@ present means uninstrumented. Report detected Level 1 (flat) or Level 2
 (unbound OKF) state if observed without suppressing parent migration notices.
 External mode needs no `.ai/` directory.
 
+**Handed-off gate — before classifying or presenting work.** If the
+envelope assigns executive sources, check `executive.handoff-state`
+before classifying them as active work or presenting any local
+executive artifact as current. If it is `handed-off`, those local
+files are only the stale snapshot taken at `push`: report them
+labelled as that snapshot (never as the current plan/PRD/tasks, never
+"no active work"), and note `/conduct pull` (any phase) as the path
+back via conduct. The code survey itself is unaffected.
+
 ## What to survey
 
 Answer, for the area the requirement touches:
@@ -81,8 +90,8 @@ Read-only means read-only: use Bash solely for non-mutating inspection
 (searches, counts, `git log`/`git grep`). Never edit, create, or
 delete anything.
 Never write executive or constitutive JAIBA memory on any backend —
-including `~/.jaiba/work/` (`local-traceless`) and `.ai/work/`
-(`local-repo`); report findings to conduct, the single executive writer in
+including `~/.jaiba/work/` (`local-traceless`), `.ai/work/`
+(`local-repo`), and `~/.jaiba/memory/bindings/`; report findings to conduct, the single executive writer in
 every Split-Horizon mode. Backend permissions do
 not expand this authority.
 

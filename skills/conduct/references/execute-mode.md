@@ -18,7 +18,7 @@ continuation cues here. Activation conditions (Coordinator mode):
 
 **Pattern 2 Bounded Worker activation (`manual-handoff`, Rung 3):**
 `/conduct execute T-NNN`, or any session whose resolved binding declares
-`executive.role: worker` (`create-memory/references/resolution.md §3`),
+`executive.role: worker` (`create-memory/references/resolution.md` §5),
 enters **Bounded Worker Flow** below instead of Coordinator mode. A
 worker session resolves the Coordinator's context strictly **read-only**,
 executes only `T-NNN` within its declared footprint, and returns the
@@ -37,8 +37,9 @@ Run in order; stop and ask on any failure.
 1. **Resolve and exact-read the context's executive artifacts.** Check
    binding v2 (`contract.version: "2.0.0"`; `1.x` fails closed as
    `unsupported-version`), confirm `executive.handoff-state` is `active`
-   (if `handed-off`, stop with `conflict` until `pull` or explicit
-   reconciliation — never resume a stale local copy silently), catalogue
+   (if `handed-off`, stop with `conflict` until `/conduct pull` —
+   available in any phase, bypassing the `handed-off` stop — or explicit
+   reconciliation; never resume a stale local copy silently), catalogue
    the selected context completely, resolve `plan`, `tasks` and
    `walkthrough` by exact logical address, and read their full native
    UTF-8 Markdown content and revision. Read the entire artifacts, not
@@ -109,22 +110,17 @@ Never retry a blind upsert when a write outcome is unknown.
 
 ### On-demand `push` / `pull` handoff (Split-Horizon)
 
-Available only when the developer explicitly requests cross-machine
-handoff on an `executive-capable: true` surface (requesting `push`/`pull`
-on `filesystem` or `semantic-fact-store` fails closed with
-`missing-capability` and performs no writes; `push`/`pull` is a
-single-context handoff, not a migration manifest or binding switch):
-
-- **`push`:** read local `contexts/<ctx>/{prd,plan,tasks,walkthrough}`,
-  publish plain UTF-8 Markdown verbatim to `jaiba/work/<ctx>/*`
-  (`jaiba_managed: true` where required), verify approved `external`
-  artifacts by **mandatory full readback**, and update the v2 binding to
-  `executive.handoff-state: handed-off`. Local execution refuses to
-  resume (`conflict`) until `pull` or explicit reconciliation.
-- **`pull`:** read remote `jaiba/work/<ctx>/*` verbatim, verify exact
-  project/context ownership and non-truncated bodies, write local
-  `contexts/<ctx>/*`, and update the v2 binding to
-  `executive.handoff-state: active`.
+`push` and `pull` are top-level `conduct` operations (`/conduct push`,
+`/conduct pull`) defined in `SKILL.md § On-demand push / pull handoff` —
+they are **not** restricted to `execute` and do **not** require
+`status: approved`, `tasks`, or unchecked tasks. Follow that canonical
+procedure (parameterized over resolved work-dir `executive.work-dir` or
+`.ai/work/`, hash-checked via the adapter's handoff registry such as
+`jaiba/work/registry` with `conflict` on foreign changes, `title =
+topic_key` + exact-key verify before registry/`handoff-state` updates on
+Engram, adopting `context-id` into the `v2` binding on `pull`, and
+returning `missing-capability` with zero writes on `filesystem` or
+`semantic-fact-store`).
 
 ### Surface outage or uncertain progress
 
@@ -324,7 +320,7 @@ and `preflight` passes (`references/orchestrator-surface.md §1–2`):
 Single-task execution inside a secondary Git worktree (`manual-handoff`,
 Rung 3 on the 4-rung dispatch ladder), initiated by
 `/conduct execute T-NNN` or a resolved binding with `executive.role: worker`
-(`create-memory/references/resolution.md §3`).
+(`create-memory/references/resolution.md` §5).
 
 1. **Require a single target task `T-NNN`.** If `executive.role: worker` is
    resolved without a `T-NNN` argument, stop and ask which single unchecked
@@ -334,12 +330,16 @@ Rung 3 on the 4-rung dispatch ladder), initiated by
    `plan` and `tasks` (specifically `T-NNN` and `Gate Commands`) strictly
    **read-only** via the Worktree Worker Link (`executive.context-id` and
    `executive.context-locator` / `work-dir` — on `local-repo`, the
-   Coordinator's `.ai/work` path; on `local-traceless`, the Coordinator's
+   Coordinator's **absolute** `<R_coordinator>/.ai/work` locator, never
+   relative `.ai/work`, which resolves to the worker's empty `.ai/work/`;
+   on `local-traceless`, the Coordinator's
    `~/.jaiba/work/<repo-slug>-<sha12(R)>/contexts/<ctx>/`; on `external`,
    the Coordinator's `context-id` + `project-id`) using deterministic
-   exact-ID / exact-path UTF-8 Markdown reads. Do not fall back to or
-   create `.ai/work/` or `~/.jaiba/work/` in the worker worktree, do not
-   write `~/.jaiba/memory/bindings/`, and do not switch contexts.
+   exact-ID / exact-path UTF-8 Markdown reads (on Engram, compact
+   exact-key lookup + trailer-verified `mem_get_observation`). Do not fall
+   back to or create `.ai/work/` or `~/.jaiba/work/` in the worker
+   worktree, do not auto-generate or write `~/.jaiba/memory/bindings/`
+   (even under a Level 3 `AGENTS.md` pin), and do not switch contexts.
 3. **Verify approval, readiness, and `depends-on`.** Confirm `plan` has
    `status: approved` (or later), `T-NNN` exists in `tasks`, `T-NNN` is
    unchecked (`[ ]`), its phase's `depends on:` phases are fully checked,
@@ -363,7 +363,8 @@ Rung 3 on the 4-rung dispatch ladder), initiated by
 7. **Hard single-writer block (ADR-005, ADR-014).** A bounded worker
    (`executive.role: worker` or `/conduct execute T-NNN`) must **NEVER**
    write, create, edit, or delete files in `~/.jaiba/work/` or `.ai/work/`,
-   write `~/.jaiba/memory/bindings/`, invoke executive surface mutations
+   write `~/.jaiba/memory/bindings/` (including Level 3 `v2` binding
+   auto-generation), invoke executive surface mutations
    (`create`, `update`, partial edit, `append-log`, `archive`,
    `clear-work`, `push`, `pull`), write constitutive memory, or run
    `git commit` unasked.
@@ -477,7 +478,7 @@ tasks template's example. Developer: *"continue"*.
 - **Rewriting `tasks` or `walkthrough` to flip one box.** Use native
   file edits locally or `find`/`replace` on opt-in `external`
   `observation-store` (failing closed on `0` or `>1` match).
-- **Resuming a `handed-off` context locally without `pull`.** Stop with
+- **Resuming a `handed-off` context locally without `/conduct pull`.** Stop with
   `conflict` and reconcile before modifying local files.
 - **Stepping down from a failed or timed-out Rung 1 `orchestrator-adapter`
   without `abort/audit`, auto-activating an `❔ UNVERIFIED` adapter, or

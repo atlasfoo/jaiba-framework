@@ -12,7 +12,7 @@ Binds [jaiba-memory-surface 2.0.0](memory-surface-contract.md) to JAIBA's built-
 | Neither entry file | No resolved brain; never invent one or claim empty. |
 
 - **Scope:** owns `.ai/memory/` and, when `executive.storage: local-repo` (default), `.ai/work/` for this worktree `R`. Excludes `.atl/tool-layout.md`, `.ai/vendored/`, and other checkouts/worktrees. Local paths are locators, not portable IDs or clone sync.
-- **Split-Horizon:** `local-repo` uses `.ai/work/`; `local-traceless` (`~/.jaiba/work/<repo-slug>-<sha12(R)>/contexts/<ctx>/`) is also valid for zero-repo-file workdirs. Built-in `filesystem` has no external target (`push`/`pull` → `missing-capability`), so `handoff-state` stays `active`. Extra plans park in `contexts/<other-slug>/`; never merge multiple contexts into one `.ai/work/`.
+- **Split-Horizon:** `local-repo` uses `.ai/work/`; `local-traceless` (`~/.jaiba/work/<repo-slug>-<sha12(R)>/contexts/<ctx>/`) is also valid for zero-repo-file workdirs. Built-in `filesystem` has no external target (`push`/`pull` → `missing-capability`), so `handoff-state` stays `active`. Extra plans park in `~/.jaiba/work/<repo-slug>-<sha12(R)>/contexts/<other-slug>/` (outside `.ai/work/`, even when active storage is `local-repo`); never merge multiple contexts into one `.ai/work/`.
 
 ## 2. Constitutive and Legacy Objects
 

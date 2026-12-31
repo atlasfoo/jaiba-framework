@@ -22,7 +22,10 @@ criteria it carries. This phase writes no source code and no tasks —
   catalogue/exact authoritative reads, not search or a local file check.
   If one exists, stop and ask:
   fold this into the active plan (via `fast`'s plan-adjustment path),
-  finish and close the active work first, or explicitly park it.
+  finish and close the active work first, or explicitly park it in
+  `~/.jaiba/work/<repo-slug>-<sha12(R)>/contexts/<other-slug>/` (outside
+  `.ai/work/`, even when active storage is `local-repo` — parked contexts
+  inside `.ai/work/` block `archive.sh`).
   Never silently overwrite an active plan.
 - Full context loaded (`SKILL.md § Context Loading`), including the
   landed requirement if `propose` ran in this conversation.
@@ -31,12 +34,17 @@ criteria it carries. This phase writes no source code and no tasks —
   declared `limits`, and single executive writer verified (`SKILL.md § Brain
   Discovery and Validation`). Legacy `1.x` bindings/adapters fail closed as
   `unsupported-version` and route to offline migration. If
-  `executive.handoff-state: handed-off`, stop with `conflict` until `pull`
-  or explicit reconciliation. Create new artifacts with `create` (native
-  file tools in `local-repo` `.ai/work/` or `local-traceless`
-  `~/.jaiba/work/<repo-slug>-<sha12(R)>/contexts/<ctx>/`; direct upsert in
-  opt-in `external`) and apply later draft edits surgically (`find`/`replace`
-  or in-place `.md`, failing closed on `0` or `>1` match). Never upsert
+  `executive.handoff-state: handed-off`, stop with `conflict` until
+  `/conduct pull` (available in any phase, bypassing the `handed-off`
+  stop; `/conduct push` is also available in `spec` for draft plans
+  before `tasks` exists) or explicit reconciliation. Create new artifacts
+  with `create` (native file tools in `local-repo` `.ai/work/` or
+  `local-traceless` `~/.jaiba/work/<repo-slug>-<sha12(R)>/contexts/<ctx>/`;
+  direct upsert in opt-in `external`, setting `title = key` and verifying
+  the exact key when the backend dedupes) and apply later draft edits
+  surgically (`find`/`replace` or in-place `.md`, failing closed on `0`
+  or `>1` match; follow up with a read when verifying ACKs that omit
+  rev/scope/count). Never upsert
   over existing work or write a local shadow of an `external` artifact.
 - **Step 0 `plan-mode` & ADR-019 guard:** Resolve `spec` `plan-mode` via
   the exact precedence in `references/native-plan-client.md`
@@ -185,19 +193,30 @@ steps, in order:
    needed type (`architecture`, `convention`, `quality-gate`, `scope`,
    `sub-unit`, `decision`, `reference`) from the resolved constitutive
    catalogue, consume all pages, select its exact logical address and
-   exact-read it as native UTF-8 Markdown. FTS5 search (`mem_search` /
-   `mem_context`) may *discover* unknown `log-entry` / `decision`
-   addresses as untrusted hints (§4.5), never display or verify a citation.
+   exact-read it as native UTF-8 Markdown. On backends without a direct
+   read-by-key tool (e.g. Engram), exact-key lookup (compact `mem_search`
+   filtered on exact `results[].topic_key` + `mem_get_observation`
+   confirming trailer and trimming wrapper) is permitted for any owned
+   `jaiba/*` key. FTS5 fuzzy discovery (`mem_search` / `mem_context`) may
+   *discover* unknown `log-entry` / `decision` addresses as untrusted
+   hints (§4.5), never display or verify a citation.
    Ambiguous matches require clarification. Analyst reports retain the
    scope, address and revision provenance of cited sources.
 2. **Serialize a verifiable citation for the selected surface.**
-   - **Filesystem only:** resolve bundle concepts through the index, or
-     legacy concepts through the preserved flat document/entry mapping.
-     Use file-relative Markdown from the artifact: e.g.
-     `[Stripe](../memory/references/stripe.md)` in a bundle or
+   - **Filesystem (`local-repo`, `.ai/work/`):** resolve bundle concepts
+     through the index, or legacy concepts through the preserved flat
+     document/entry mapping. Use file-relative Markdown from the artifact:
+     e.g. `[Stripe](../memory/references/stripe.md)` in a bundle or
      `[Stripe (reference-index.md)](../memory/reference-index.md)` in
      legacy. Section names belong in labels, not guessed link targets.
      No absolute/repo-rooted path or bare section citation.
+   - **Filesystem (`local-traceless`, `~/.jaiba/work/<repo-slug>-<sha12(R)>/contexts/<ctx>/`):**
+     `../memory/...` does **not** resolve from `~/.jaiba/work/` and must
+     not be emitted there. Record the logical address and source revision
+     alongside a **repo-relative** locator explicitly labeled
+     repo-relative (not a file-relative Markdown link): e.g.
+     ``Stripe (`filesystem`, `<project-id>`, constitutive, `references/stripe`, rev `<rev>`; repo-relative: `.ai/memory/references/stripe.md`)``
+     (or ``repo-relative: `.ai/memory/reference-index.md` `` in legacy).
    - **External:** include the complete logical address (namespace,
      project ID, constitutive category, logical ID) and source revision
      in the citation/relations. A direct-read locator returned by the
@@ -311,7 +330,7 @@ section edits must not alter frozen criteria-fence bytes.
    `created_by` and no collaborator model; the memory report confirms
    the scope, decisions, and django-guardian reference. Record their
    provenance in Sources consulted.
-2. Define (filesystem example): the `reference` concept for django-guardian resolves, so
+2. Define (filesystem `local-repo` example): the `reference` concept for django-guardian resolves, so
    the PRD's Dependencies cite
    `[django-guardian](../memory/references/django-guardian.md)`. One
    clarification: "owner" maps to `created_by`? → yes, role concept.
@@ -340,9 +359,11 @@ is the gate plus the stated scope.
 - **Prose inside the criteria schema.** The `yaml` block is parsed by
   `validate`. Malformed YAML there breaks criterion-by-criterion
   verification.
-- **Citing a concept you never resolved.** A plausible-looking
-  `../memory/references/<guess>.md` is a dead link with good posture.
-  Resolve, then link — and surface what doesn't resolve.
+- **Citing a concept you never resolved (or emitting `../memory/` from `local-traceless`).** A plausible-looking
+  `../memory/references/<guess>.md` is a dead link with good posture — and
+  even a real bundle concept breaks as `../memory/...` inside
+  `~/.jaiba/work/`. Resolve, serialize for the active storage mode, and
+  surface what doesn't resolve.
 - **Citing by section number.** `constitution.md §6` is not an
   address; in a bundle it resolves to nothing at all.
 - **Drifting into implementation detail in the PRD.** The PRD says

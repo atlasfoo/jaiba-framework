@@ -112,7 +112,11 @@ cannot relax them.
   executive surface mutations (`create`, `update`, partial edit,
   `append-log`, `archive`, `clear-work`, `push`, `pull`), never
   write `.ai/memory/`, and never run `git commit` unasked. Only the
-  Coordinator applies `patch` with `expected-head` and exact readback
+  Coordinator applies executive updates (`jaiba-memory-surface` `2.0.0`
+  surgical Markdown edits / native `find`+`replace` with pre-read revision or
+  fingerprint checks, Git-only `expected-head` provenance, and proportional
+  verification: `ack` for routine toggles/walkthrough appends, mandatory
+  `full-readback` for approved `external` artifacts and closing `log-entry`)
   after a clean audit and a re-run Phase gate.
 - **Ephemeral workers.** `new-child` workers are session-only
   (`executive.role: worker`). They never write
@@ -300,8 +304,9 @@ three envelope parts:
 The preamble sets `executive.role: worker`, read-only provenance
 (`R_coordinator`, surface, `project-id`, `context-id`,
 `expected-head`), and the non-writer rules above, including the
-`~/.jaiba/work/` write ban, no executive-journal mutations for
-workers, and the resolved timeout. `expected-head` is preserved as
+`~/.jaiba/work/` write ban, no executive surface mutations (`create`,
+`update`, partial edit, `append-log`, `archive`, `clear-work`, `push`, `pull`)
+for workers, and the resolved timeout. `expected-head` is preserved as
 Git provenance only, not a memory-surface journal head. v1 specs end
 with local placement. Do not add remote
 flags to the spec file (`remote-environment-forbidden`).
@@ -469,8 +474,12 @@ false, and the worker outcome is `succeeded`:
 1. The Coordinator integrates the owned delta (merge when
    `merge_required` is true). Preserve concurrent workers' files.
 2. Re-run the Phase gate using the vetted Gate Commands.
-3. The Coordinator applies `patch` with `expected-head` and exact
-   readback. Workers do not emit `patch`.
+3. The Coordinator applies executive updates (`2.0.0` surgical Markdown
+   edits / native `find`+`replace` with pre-read revision or fingerprint
+   checks, Git-only `expected-head` provenance, and proportional verification:
+   `ack` for routine toggles/walkthrough appends, mandatory `full-readback`
+   for approved `external` artifacts and closing `log-entry`). Workers do not
+   mutate executive artifacts.
 4. Run `release` (below).
 
 A failed gate, a merge conflict, a footprint violation, or a
