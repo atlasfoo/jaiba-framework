@@ -97,9 +97,9 @@
     },
     "skills/ask/references/orientation.md": {
       "recorded_source_sha256": "a14d558ae6bc2c89a18fc4d814320068b447392e58cbebc9c9d16538626e8d60",
-      "current_source_sha256": "55096591b08da28a335a9813eb57725e5042c2a770e028bcee2ba04cb20bdc18",
+      "current_source_sha256": "e01cb6c7e7abf58f93deb595936029c990cb3fccc478a07eab095b9d9a089669",
       "classification": "known post-recording ADR-014 source change",
-      "reason": "ADR-014: enforces MSV-008 deterministic binding -> catalogue -> exact ID -> render path without mem_search; memory-surfaces-v2 updated orientation.md to 2.0.0 direct UTF-8 Markdown reads with FTS5 discovery limited to log/adr."
+      "reason": "ADR-014: enforces MSV-008 deterministic binding -> catalogue -> exact ID -> render path without mem_search; memory-surfaces-v2 updated orientation.md to 2.0.0 direct UTF-8 Markdown reads with FTS5 discovery limited to log/adr; PR #27 review fix points the Active PRD lookup at the Split-Horizon work-dir."
     },
     "skills/fast/SKILL.md": {
       "recorded_source_sha256": "3f869eed2d7d46cadf4d6583e276f7a1258098acd4f51009df053da32ee89501",
