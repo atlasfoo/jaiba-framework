@@ -33,7 +33,7 @@ Two things make `fast` safe rather than reckless:
    adjustment to an *active* plan, `fast` records it only after the
    developer confirms the change is correct. On local Split-Horizon storage
    it surgically edits the work-dir artifacts directly (`local-repo` or
-   `local-traceless`); on an external surface it hands the
+   `local-traceless`); with `executive.storage: external` it hands the
    confirmed amendment and read evidence to `conduct` for its authorized
    executive write, so the plan never drifts ahead of reality.
 
@@ -154,8 +154,7 @@ context and the change falls within its scope):
    exact full-read the plan, tasks, walkthrough and gate instructions that
    exist. On local storage this maps to the Split-Horizon work-dir's
    `plan.md` and companion files (`local-repo` → `.ai/work/`; `local-traceless`
-   → `~/.jaiba/work/<repo-slug>-<sha12(R)>/contexts/<ctx>/`); on external
-   surfaces, use logical objects read directly as Markdown, never local-path
+   → `~/.jaiba/work/<repo-slug>-<sha12(R)>/contexts/<ctx>/`); with `executive.storage: external`, use logical objects read directly as Markdown, never local-path
    assumptions. Confirm the plan is approved/executing and establish its
    scope from these reads.
 3. **Record the read baseline** — retain revision / full-object fingerprint
@@ -235,7 +234,7 @@ pollute an unrelated plan or silently expand its approved scope.
    the change, the files it may touch, and the gate commands, and tell
    it not to write executive memory. `fast` remains the only writer of
    the amendment (plan, tasks, walkthrough); the executor does not write
-   executive memory. On an external surface the existing handoff is
+   executive memory. With `executive.storage: external` the existing handoff is
    unchanged: `fast` prepares the amendment and `conduct` performs the
    authorized write. If no executor is callable, do the code change
    inline and do not block. Before that inline fallback, alert with the

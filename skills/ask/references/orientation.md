@@ -31,8 +31,8 @@ an external surface, resolve the standard binding `v2` (`~/.jaiba/memory/binding
 | Question is about… | Filesystem: concept bundle | Filesystem: legacy flat | External surface |
 |---|---|---|---|
 | A piece of code, a symbol, a behavior | Locate source. No brain read unless the *why* is historical. | Same. | Same; external memory is not a source-code substitute. |
-| "The plan" (tasks left, ordering, scope) | `.ai/work/` executive artifacts (`local-repo`; `local-traceless` → `~/.jaiba/work/<repo-slug>-<sha12(R)>/contexts/<ctx>/`). | Same; the work-dir is separate from constitutive layout. | Deterministic path via binding `v2`: enumerate owned executive catalogue, then exact-read logical IDs (`plan`, `tasks`, `walkthrough`) directly as Markdown. No search for these known artifacts. |
-| "The PRD" / "the spec" (coverage, criteria, scope) | `PRD.md` in the Split-Horizon work-dir when present. | Same. | Deterministic path via binding `v2`: executive catalogue → exact logical ID `prd` → direct Markdown read, when present; verify linked logical objects as needed. No search. |
+| "The plan" (tasks left, ordering, scope) | `.ai/work/` executive artifacts (`local-repo`; `local-traceless` → `~/.jaiba/work/<repo-slug>-<sha12(R)>/contexts/<ctx>/`). | Same; the work-dir is separate from constitutive layout. | Per `executive.storage`: local → the same work-dir files; `external` → enumerate the owned executive catalogue, then exact-read logical IDs (`plan`, `tasks`, `walkthrough`) as Markdown. No search for these known artifacts. |
+| "The PRD" / "the spec" (coverage, criteria, scope) | `PRD.md` in the Split-Horizon work-dir when present. | Same. | Per `executive.storage`: local → `PRD.md` in the work-dir; `external` → executive catalogue → exact logical ID `prd` → direct Markdown read, when present; verify linked objects as needed. No search. |
 | A past decision ("why did we…") | `decision` by type via `.ai/memory/index.md`. | `.ai/memory/adr-log.md`. | Deterministic path via binding `v2`: constitutive catalogue → exact logical IDs of decision objects → direct Markdown read. FTS5 (`mem_search`) may *discover* an unknown `adr` address, then exact-read it. |
 | Closed, past work ("what did we ship last week?") | `.ai/memory/log/` entries. | Same. | Deterministic path via binding `v2`: constitutive catalogue → exact logical IDs of relevant `log-entry` objects → direct Markdown read. FTS5 (`mem_search`/`mem_context`) may *discover* unknown `log` addresses, then exact-read them. |
 | The project in general (stack, conventions) | Relevant `project`, `architecture`, or `convention` concept via index. | `.ai/memory/constitution.md`. | Deterministic path via binding `v2`: constitutive catalogue → exact logical IDs of relevant concepts → direct Markdown read. No search. |
@@ -49,6 +49,8 @@ binding `v2` (`~/.jaiba/memory/bindings/<sha256(canonical-work-root)>.yaml`,
 legacy host-keyed records only when `v2` is absent; `1.x` → `unsupported-version`),
 its Split-Horizon `executive.{storage,context-id,work-dir?,handoff-state}`,
 project ID and executive context through the canonical references above under contract version **2.0.0**.
+The binding's `executive.storage` then decides where to read: local storage is
+the work-dir files; `external` is the surface's executive objects.
 Enumerate the complete owned executive catalogue for that context
 (consume all pages and confirm completion/consistency). Follow the strict deterministic path:
 `binding` → read context/project catalogue → exact logical addresses/IDs → **direct read as native UTF-8 Markdown**
@@ -72,7 +74,10 @@ or a source for JAIBA reads.
 
 ### Active plan
 
-On a local surface, active work lives in the binding's Split-Horizon work-dir
+Where active work lives depends on the binding's `executive.storage`, not on the
+memory surface: an external surface such as Engram still keeps the plan and PRD
+on disk under its default `local-traceless`. With local storage, active work
+lives in the Split-Horizon work-dir
 (`local-repo` → `.ai/work/`; `local-traceless` →
 `~/.jaiba/work/<repo-slug>-<sha12(R)>/contexts/<ctx>/`). Check, in order:
 
@@ -85,12 +90,12 @@ On a local surface, active work lives in the binding's Split-Horizon work-dir
    from git. If a `<slug>-summary.md` is present, the work was finished
    but not yet archived — mention that, it's the honest answer.
 
-> **Legacy layout.** If the project still has `.ai/session/` and/or
+> **Legacy layout (filesystem surface only).** If the project still has `.ai/session/` and/or
 > `.ai/specs/` instead of `.ai/work/`, it predates the unified layout.
 > Answer from the files that exist, note the drift, and suggest
 > `jaiba-doctor` — don't migrate anything from `ask`.
 
-On an external surface, follow the deterministic path (`binding` → catalogue → exact logical ID → direct Markdown read). The unique logical `plan` object in the selected
+With `executive.storage: external`, follow the deterministic path (`binding` → catalogue → exact logical ID → direct Markdown read). The unique logical `plan` object in the selected
 context is the active plan; read its related `tasks` and `walkthrough`
 objects as needed via this same deterministic route. Never use full-text search (`mem_search`) to locate or display the plan, PRD, or tasks. Report an absent plan only after complete authoritative
 enumeration (or exact not-found in that fully resolved readable scope),
@@ -102,7 +107,7 @@ relations block confident claims; surface them as such.
 
 ### Active PRD
 
-On a local surface, the PRD, when it exists, is an executive artifact next to
+With local executive storage, the PRD, when it exists, is an executive artifact next to
 the plan, in the same Split-Horizon work-dir (`local-repo` → `.ai/work/`;
 `local-traceless` → `~/.jaiba/work/<repo-slug>-<sha12(R)>/contexts/<ctx>/`):
 
@@ -113,10 +118,11 @@ the plan, in the same Split-Horizon work-dir (`local-repo` → `.ai/work/`;
    covered?".
 2. **No `PRD.md` but a plan exists?** The work is at `design` depth —
    deliberately no PRD. Say so; the plan's Objective carries the why.
-3. **Neither in the work-dir?** There is no active work in this context. For *past* work, the
-    `.ai/memory/log/` entries are the record.
+3. **Neither in the work-dir?** There is no active work in this context. For *past* work, use the closed-work row in Step 1: the memory surface's
+   `log-entry` objects (`.ai/memory/log/` on filesystem only; never read `.ai/`
+   when the surface is external).
 
-On an external surface, locate the PRD via the deterministic path (binding `v2` → catalogue → exact logical ID `prd` → direct Markdown read; never via `mem_search`). Report no PRD only when a complete catalogue/read
+With `executive.storage: external`, locate the PRD via the deterministic path (binding `v2` → catalogue → exact logical ID `prd` → direct Markdown read; never via `mem_search`). Report no PRD only when a complete catalogue/read
 of the exact context and the plan's full relation data establishes that no
 PRD is present. A partial catalogue or failed read is not a no-PRD result.
 

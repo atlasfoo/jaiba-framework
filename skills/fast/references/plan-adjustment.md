@@ -7,8 +7,7 @@ tasks enters `fast` even if the message does not say `fast`. `continue` /
 `next` / `go` do not enter `fast`; they stay on `conduct` execute.
 Locally this plan is `plan.md` in the binding's Split-Horizon work-dir
 (`local-repo` → `.ai/work/`; `local-traceless` →
-`~/.jaiba/work/<repo-slug>-<sha12(R)>/contexts/<ctx>/`); for
-an external surface, resolve standard binding `v2` (`~/.jaiba/memory/bindings/<sha256(canonical-work-root)>.yaml`; legacy host-keyed records only when `v2` is absent, `1.x` → `unsupported-version`), exact context, and use the complete
+`~/.jaiba/work/<repo-slug>-<sha12(R)>/contexts/<ctx>/`); for `executive.storage: external`, resolve standard binding `v2` (`~/.jaiba/memory/bindings/<sha256(canonical-work-root)>.yaml`; legacy host-keyed records only when `v2` is absent, `1.x` → `unsupported-version`), exact context, and use the complete
 owned executive catalogue and full logical reads (direct native UTF-8 Markdown, no codec) under `jaiba-memory-surface` contract version **2.0.0**. What
 happens next depends on the size the shared triage measured
 (`conduct/references/triage.md`, consumed with default/floor
@@ -83,8 +82,7 @@ outcome; never claim an unverified update succeeded.
    (see `SKILL.md` flow). Give it the change, the files it may touch,
    and the gate commands, and tell it not to write executive memory.
    `fast` remains the only writer of the amendment (plan, tasks,
-   walkthrough); the executor does not write executive memory. On an
-   external surface the existing handoff is unchanged: `fast` prepares
+   walkthrough); the executor does not write executive memory. With `executive.storage: external` the existing handoff is unchanged: `fast` prepares
    the amendment and `conduct` performs the authorized write. If no
    executor is callable, do the code change inline and do not block. Before that inline fallback, alert
    with the role and the concrete blocker (missing, not callable, or
