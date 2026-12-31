@@ -1,7 +1,8 @@
 # `jaiba-init:update-brain:initialize`
 
 Build the long-term brain for the first time on the selected surface as a
-contract **1.1.0** consumer of `jaiba-memory-surface`.
+contract **2.0.0** consumer of `jaiba-memory-surface` (accepts `2.x` where
+`minor <=` implemented).
 In filesystem mode the end state is unchanged: `.ai/memory/`
 holds a populated **concept bundle** — `index.md` plus one file per
 concept under `identity/`, `decisions/` and `references/` — every
@@ -22,19 +23,24 @@ template is the authority on its own fields. This file is the
 ## External initialization — no local skeleton
 
 First apply SKILL.md's canonical resolution, binding/identity, mutation and
-effective capability checks under `jaiba-memory-surface` **1.1.0**. On an
+effective capability checks under `jaiba-memory-surface` **2.0.0**. On an
 **external** surface use this branch, not the filesystem preconditions/directory
 creation below:
 
-1. Resolve the approved registry association and context; verify exact
-   namespace/project ownership, full catalogue completion and full direct
-   reads. Authoritative absence permits creation; errors, search misses or
-   truncated results do not. Existing real content routes to `update`;
-   partially populated content needs an explicit resume scope, never a
-   blanket overwrite. Populated-store transitions require the separate explicit
-   `migrate-surface` operation (`references/surface-migration.md`) and its
-   verified capabilities and approvals; this branch is not migration.
-   Draft Engram remains nonselectable until required operational conformance.
+1. Resolve the approved registry/project association (`backend.project` from
+   `mem_current_project(R)` on unified-project backends like Engram) and
+   context; verify exact namespace/project ownership, full catalogue
+   completion and full direct reads. Legacy `1.x` bindings/stores
+   (`1.0.x`/`1.1.x` or `jaiba-engram-storage/{3,4}`) fail closed with
+   `unsupported-version` and route to offline migration (`migrate-surface`,
+   `scripts/migrate_legacy_engram.py`). Authoritative absence permits
+   creation; errors, search misses or truncated results do not. Existing real
+   content routes to `update`; partially populated content needs an explicit
+   resume scope, never a blanket overwrite. Populated-store transitions
+   require the separate explicit `migrate-surface` operation
+   (`references/surface-migration.md`) and its verified capabilities and
+   approvals; this branch is not migration. Draft adapters remain
+   nonselectable until required operational conformance.
 2. Use **The evidence sweep**, concept mapping and filling rules below as
    content guidance. Treat their paths as filesystem examples only. Ask for
    unknowable facts; preserve and report all gaps by logical address. New
@@ -46,8 +52,10 @@ creation below:
    - **Cost disclosure and zero-cost alternative (`C5–C6`):** For an
      external adapter, present the estimated storage and token cost for the
      selected adapter (projected call counts, roundtrip operations, payload
-     bytes across concept objects) and explicitly remind the developer of
-     the zero-cost built-in `filesystem` alternative.
+     bytes across plain UTF-8 Markdown concept objects — noting zero Base64
+     overhead and zero daily MCP calls under `local-traceless` executive
+     storage) and explicitly remind the developer of the zero-cost built-in
+     `filesystem` alternative.
    - **Minimal inventory:** Creates essential identity concepts (`project`,
      `architecture`, `purpose`, `scope`, `quality-gate`, `conventions`,
      and adoption decision ADR-001). Non-critical external integrations
@@ -58,14 +66,19 @@ creation below:
    - **Full inventory:** Creates all discoverable identity and reference
      concepts identified during the evidence sweep.
    Obtain creation/resume approval for the chosen inventory depth. Create
-   logical constitutive objects from the same templates: `project`,
-   `architecture`, `purpose`, `scope`, `quality-gate`, `convention`, adoption
-   `decision` ADR-001 and applicable `sub-unit`/`reference` concepts. Do not
-   invent past decisions or optional placeholder concepts. Adapt the seed
-   decision's filesystem worked example to name the **actual selected
-   surface**, ownership and demonstrated versus unverified consumer capability,
-   not a fictitious local `.ai/` brain. A new log catalogue starts empty;
-   append nothing.
+   logical constitutive objects as plain **UTF-8 Markdown + YAML frontmatter**
+   (OKF v0.1 shape, `\n` EOL, outer-trimmed + single trailing LF;
+   `jaiba_managed: true` on managed Engram observations, semantic topic keys
+   such as `jaiba/identity/*`, `jaiba/adr/*`, `jaiba/ref/*` `<= 60` chars,
+   no Base64/opaque JSON envelopes, no `agent-relay`) from the same templates:
+   `project`, `architecture`, `purpose`, `scope`, `quality-gate`,
+   `convention`, adoption `decision` ADR-001 and applicable
+   `sub-unit`/`reference` concepts. Do not invent past decisions or optional
+   placeholder concepts. Adapt the seed decision's filesystem worked example
+   to name the **actual selected surface**, `executive.storage` choice,
+   ownership and demonstrated versus unverified consumer capability, not a
+   fictitious local `.ai/` brain. A new log catalogue starts empty; append
+   nothing.
 4. Allocate stable portable logical IDs in the owned scope; keep physical
    locators separate. Retain full content, metadata and relations; convert
    template-internal link targets to resolvable logical relations through
@@ -75,38 +88,47 @@ creation below:
 5. Batch creation of independent constitutive concepts (`purpose`, `scope`,
    `quality-gate`, `conventions`, `architecture`, ADR-001, and applicable
    `reference` concepts). Execute creations sequentially under single-writer
-   discipline: before each create verify exact absence; for authorized
-   template updates read and compare the complete revision, preserving
-   unknown fields; without CAS establish actual single-writer access; never
-   call this sequence atomic CAS.
-   
+   discipline: before each create verify exact absence (and `<= 40,000` B /
+   `<= 60`-char topic caps on Engram); for authorized template updates read
+   and compare the complete revision, preserving unknown fields; without CAS
+   establish actual single-writer access; never call this sequence atomic
+   CAS. Routine creates verify structured ACKs per proportional verification.
+
    **Grouped verification pass (`MSV-013`, `C0`):** After completing the
    creations in the batch, run a grouped verification pass over all created
-   objects (verifying exact readback and canonical receipts for every created
-   concept) before proceeding to index publication and catalogue updates in
-   step 6. This eliminates excessive roundtrip latency while guaranteeing
-   integrity and consistency before exposure. Conflicts, divergence, or
-   partial/unknown results stop dependent writes; report exact
-   completed/unknown effects and reconcile reads before retrying.
-6. Create the logical `index` **last**, with direct links and one description
-   per concept grouped by type; the log group is a convention, not a list
-   of every entry. Verify a fresh complete catalogue, index and full entry
+   objects (confirming exact readback and canonical receipts, including
+   `Project:`/`Scope: project`/`Topic: jaiba/...`/`jaiba_managed: true`
+   ownership on Engram, for every created concept) before proceeding to
+   index publication and catalogue updates in step 6. This eliminates excessive
+   roundtrip latency while guaranteeing integrity and consistency before
+   exposure. Conflicts, divergence, or partial/unknown results stop dependent
+   writes; report exact completed/unknown effects and reconcile reads before
+   retrying.
+6. Create the logical `index` (`jaiba/index` on unified-project backends)
+   **last**, with direct links/observation IDs and one description per
+   concept grouped by type; the log group is a convention, not a list of
+   every entry. Verify a fresh complete catalogue, index and full entry
    concepts before declaring instrumentation. A catalogue is broader than
    this curated index: include logs and unindexed/malformed objects too.
-7. Verify routing-only binding persistence/readback (or explicitly approved
-   session-only status). Create no `.ai/`, marker, mirror, executive artifact
-   or payload cache. Registry/context identities only are allowed here;
-   `conduct` owns executive contents. README role guidance below still applies
-   locally, but its context pointer must describe the actual surface.
-8. Close with types/counts, full-read/receipt evidence, every unresolved gap
-   by logical address and persistence status; when entered from a new
-   `bootstrap`, automatically run the host's effective `jaiba-doctor` for
-   the first checkup and local `.atl/tool-layout.md` probe (or report it
-   missing and route to `jaiba-configure`, never fabricating a checkup).
-   Subsequent consumers must independently
-   resolve their effective surface procedures and verify actual callable tools,
-   ownership, required capabilities and operation-specific human approval.
-   A clean external brain alone grants no consumer mutation authority.
+7. Verify routing-only `v2` binding persistence/readback (`contract.version:
+   "2.0.0"`, `backend.project`, `executive.{storage,context-id,handoff-state}`)
+   or explicitly approved session-only status. Create no `.ai/`, marker,
+   mirror, executive artifact or payload cache. Registry/context identities
+   only are allowed here; `conduct` owns executive contents (in
+   `~/.jaiba/work/<repo-slug>-<sha12(R)>/contexts/<ctx>/`, `.ai/work/`, or
+   opt-in `external`). README role guidance below still applies locally, but
+   its context pointer must describe the actual surface.
+8. Close with types/counts, receipt/full-read evidence (`ack` |
+   `full-readback`), `executive.storage` and `handoff-state`, every
+   unresolved gap by logical address and persistence status; when entered
+   from a new `bootstrap`, automatically run the host's effective
+   `jaiba-doctor` for the first checkup (including orphan `~/.jaiba/work/*`
+   reporting without deletion) and local `.atl/tool-layout.md` probe (or
+   report it missing and route to `jaiba-configure`, never fabricating a
+   checkup). Subsequent consumers must independently resolve their effective
+   surface procedures and verify actual callable tools, ownership, required
+   capabilities and operation-specific human approval. A clean external brain
+   alone grants no consumer mutation authority.
 
 ## Preconditions — filesystem
 
@@ -239,8 +261,10 @@ offer an explicit choice between:
 
 When operating on an external adapter, present the estimated storage and token
 cost for the selected adapter (projected call counts, roundtrip operations,
-payload bytes across concept objects) and explicitly remind the developer of
-the zero-cost built-in `filesystem` alternative (`C5–C6`).
+payload bytes across plain UTF-8 Markdown concept objects — noting zero
+Base64 bloat and zero daily MCP calls under `local-traceless` executive
+storage) and explicitly remind the developer of the zero-cost built-in
+`filesystem` alternative (`C5–C6`).
 
 ## Filling each concept
 

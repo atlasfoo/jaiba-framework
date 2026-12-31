@@ -31,6 +31,9 @@ from typing import Any
 CONTRACT_ID = "jaiba-orchestrator-surface"
 CONTRACT_MAJOR = 1
 DEFAULT_CONTRACT_VERSION = "1.0.0"
+# Memory-surface contract declared in build-spec worker preambles when an
+# envelope omits memory_surface.contract_version (jaiba-memory-surface 2.0.0).
+DEFAULT_MEMORY_SURFACE_CONTRACT_VERSION = "2.0.0"
 ADAPTER_ID = "jaiba-orca-orchestrator"
 DEFAULT_TIMEOUT = 300
 MAX_WAVE_CONCURRENCY = 3
@@ -1930,7 +1933,7 @@ def cmd_build_spec(args: argparse.Namespace) -> tuple[dict[str, Any], int]:
 
     mem = env.get("memory_surface") if isinstance(env.get("memory_surface"), dict) else {}
     surface_id = str(mem.get("surface") or env.get("surface") or "filesystem")
-    contract_ver = str(mem.get("contract_version") or "1.1.0")
+    contract_ver = str(mem.get("contract_version") or DEFAULT_MEMORY_SURFACE_CONTRACT_VERSION)
     project_id = str(mem.get("project_id") or env.get("project_id") or "")
     context_id = str(mem.get("context_id") or env.get("context_id") or "")
     if not project_id or not context_id:
@@ -2013,11 +2016,11 @@ def cmd_build_spec(args: argparse.Namespace) -> tuple[dict[str, Any], int]:
         f"  - `surface`: `{surface_id}` (`contract: jaiba-memory-surface {contract_ver}`)",
         f"  - `project-id`: `{project_id}`",
         f"  - `context-id`: `{context_id}`",
-        f"  - `expected-head`: `{expected_head}` *(provenance only)*",
+        f"  - `expected-head`: `{expected_head}` *(Git provenance only; not a memory-surface journal head)*",
         "- **Strict Non-Writer Prohibitions:**",
-        "  - **NEVER** write, create, or edit files in `~/.jaiba/memory/bindings/` (no v2 binding in `R_worker`).",
+        "  - **NEVER** write, create, or edit files in `~/.jaiba/memory/bindings/` (no v2 binding in `R_worker`) or in `~/.jaiba/work/` (Coordinator-owned executive storage).",
         "  - **NEVER** invoke `jaiba-init` or `conduct` inside this worker worktree.",
-        "  - **NEVER** read, create, edit, or search `.ai/work/` in `R_worker` or `R_coordinator`, and NEVER emit `patch`, `check`, `uncheck`, `append-entry`, `create`, `update`, or `compact`.",
+        "  - **NEVER** read, create, edit, or search `.ai/work/` in `R_worker` or `R_coordinator`, and NEVER invoke executive surface mutations (`create`, `update`, partial edit, `append-log`, `archive`, `clear-work`, `push`, `pull`).",
         "  - **NEVER** modify constitutive memory (`.ai/memory/`) or run `git commit` unasked.",
         f"  - **Time budget:** Enforced Coordinator deadline `{timeout_val}s`.",
         "",

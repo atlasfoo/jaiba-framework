@@ -26,12 +26,18 @@ criteria it carries. This phase writes no source code and no tasks —
   Never silently overwrite an active plan.
 - Full context loaded (`SKILL.md § Context Loading`), including the
   landed requirement if `propose` ran in this conversation.
-- Binding v2, required capabilities, declared `limits`, archetype, and
-  single executive writer verified (`SKILL.md § Brain Discovery and
-  Validation`). Apply `create` for a new base and `patch` for every later
-  splice when `executive-journal` is realized; the `1.0.x` path is a full
-  `update` with `efficiency-warning: full-update-without-patch`. Never
-  upsert over existing work or write a local shadow of an external artifact.
+- Binding v2, `contract.version: "2.0.0"`, archetype,
+  `executive-capable`, Split-Horizon `executive.storage` / `handoff-state`,
+  declared `limits`, and single executive writer verified (`SKILL.md § Brain
+  Discovery and Validation`). Legacy `1.x` bindings/adapters fail closed as
+  `unsupported-version` and route to offline migration. If
+  `executive.handoff-state: handed-off`, stop with `conflict` until `pull`
+  or explicit reconciliation. Create new artifacts with `create` (native
+  file tools in `local-repo` `.ai/work/` or `local-traceless`
+  `~/.jaiba/work/<repo-slug>-<sha12(R)>/contexts/<ctx>/`; direct upsert in
+  opt-in `external`) and apply later draft edits surgically (`find`/`replace`
+  or in-place `.md`, failing closed on `0` or `>1` match). Never upsert
+  over existing work or write a local shadow of an `external` artifact.
 - **Step 0 `plan-mode` & ADR-019 guard:** Resolve `spec` `plan-mode` via
   the exact precedence in `references/native-plan-client.md`
   (`~/.jaiba/conduct.yaml` `phases.spec.plan-mode` → `~/.jaiba/config.yaml`
@@ -87,7 +93,7 @@ depth:
    referenced from tasks and the final summary, so they must stay
    unambiguous.
 5. **Create the context's `prd`** from `assets/prd-template.md`. This
-   first write is `create` — the base, not a `patch`. Size it to the
+   first write is `create`, not a partial edit. Size it to the
    unchunked budget before that write (see **Limits and draft revisions**).
    One to two screens when the budget allows: problem, goals/non-goals,
    users, proposed solution,
@@ -149,8 +155,10 @@ approval gate.
    resolve, then write.
 3. **Create the context's `plan`** from `assets/plan-template.md`.
    Follow `references/ticket-link.md` when creating or amending. The
-   first write is `create` (the base). Size it to the same unchunked
-   budget. Later draft corrections are `patch`, not a second full write:
+   first write is `create`. Size it to the same unchunked budget. Later
+   draft corrections use surgical partial edits (`find`/`replace` or
+   in-place `.md`, failing closed on `0` or `>1` match), not a full
+   rewrite:
    - **Objective** — what and why, 2–4 sentences. At `design` depth
      this section carries the whole motivation (perf target,
      breaking-changes summary of the bump, refactor rationale).
@@ -177,9 +185,11 @@ steps, in order:
    needed type (`architecture`, `convention`, `quality-gate`, `scope`,
    `sub-unit`, `decision`, `reference`) from the resolved constitutive
    catalogue, consume all pages, select its exact logical address and
-   `render` it. Do not search to display or to verify a citation.
-   Ambiguous matches require clarification. Analyst reports
-   retain the scope, address and revision provenance of cited sources.
+   exact-read it as native UTF-8 Markdown. FTS5 search (`mem_search` /
+   `mem_context`) may *discover* unknown `log-entry` / `decision`
+   addresses as untrusted hints (§4.5), never display or verify a citation.
+   Ambiguous matches require clarification. Analyst reports retain the
+   scope, address and revision provenance of cited sources.
 2. **Serialize a verifiable citation for the selected surface.**
    - **Filesystem only:** resolve bundle concepts through the index, or
      legacy concepts through the preserved flat document/entry mapping.
@@ -229,70 +239,66 @@ gap, because the next reader trusts it.
 
 ## Limits and draft revisions
 
-`MSV-017`. Before the first `create` of `prd` or `plan`, apply the limits
-recorded at Brain Discovery. When lossless chunking is unsupported or
-unverified, or the direct payload limit is the budget that applies, the
-draft must fit that unchunked budget — documented maximum, or the
-operating cap the binding already declares, each named with its unit.
-Keep every required template section and, at spec depth, the fenced
+`jaiba-memory-surface` `2.0.0` §8. Before the first `create` of `prd` or
+`plan`, apply the limits recorded at Brain Discovery. When lossless
+chunking is unsupported or unverified, or the direct payload limit is the
+budget that applies, the draft must fit that unchunked budget — documented
+maximum, or the declared `<= 80%` operating cap, each named with its
+unit. Keep every required template section and, at spec depth, the fenced
 criteria schema. Shrink prose and examples; do not drop the schema to
 make the write fit. If the intended object would still exceed, stop with
 `limit-exceeded` and do not mutate. Never truncate, summarize away a
 field, or retry a smaller silent subset. Unknown limits are not a guessed
-cap and not permission to truncate. Chunking that the binding declares
-as lossless may carry an object above the direct unit; it does not waive
-`limit-exceeded` when reassembly is unverified.
+cap and not permission to truncate. Evidenced lossless chunking may carry
+an object above the direct unit; it does not waive `limit-exceeded` when
+reassembly is unverified.
 
-While materialized `status` is `draft`, iterative corrections are
-`patch` ops, not a rewrite of the base:
+While materialized `status` is `draft`, iterative corrections use
+**surgical direct Markdown edits** — native file edits in `local-repo`
+(`.ai/work/`) or `local-traceless`
+(`~/.jaiba/work/<repo-slug>-<sha12(R)>/contexts/<ctx>/`), or
+`find`/`replace` partial edits on opt-in `external` `observation-store`
+(confirming `find` matches **exactly once**; `0` or `>1` matches fail
+closed with `conflict` / `invalid-object`):
 
-| Change | Op |
-|---|---|
-| Prose section body | `replace-section` |
-| New sibling section | `append-section` |
-| Text added inside a section, including plan amendments | `append-to-section` |
-| One frontmatter key other than reopening `status` | `set-frontmatter` |
-| New criterion | `add-criterion` |
-| Criterion body while still `draft` | `update-criterion` |
-| Drop a criterion while still `draft` | `remove-criterion` |
-
-Pass the `expected-head` from the last verified `render`. One request
-is one delta on `record-store`, or one surgical document edit on
-`document-tree`. Do not `update` the whole `prd` or `plan` when the
-capability is realized. A refused op fails the whole patch; nothing is
-partially applied.
-
-On a `1.0.x` adapter, do not send `patch`. Apply those same ops locally,
-enforce the same refusals, then `update` the complete object and record
-`efficiency-warning: full-update-without-patch`. A 1.1 surface that
-should realize `patch` and does not is `missing-capability`, not this path.
+- Replace prose inside a section, add a new sibling section, append a
+  bullet (including plan amendments), update a frontmatter key other than
+  reopening `status`, or add/update/remove a criterion while `status` is
+  `draft`.
+- Pre-read the object's revision / full-object fingerprint before mutating;
+  do not perform a monolithic rewrite when a surgical edit expresses the
+  change.
+- Under proportional verification (`jaiba-memory-surface` `2.0.0` §7),
+  routine draft edits trust structured ACKs (status, ID, scope, revision).
 
 ## The approval gate
 
-Stop. Present the full design (and PRD, if produced) from a deterministic
-`render`, identify their context/addresses, revisions, and heads, and ask
-for explicit approval. Neither native plan input (ADR-015) nor a
-`jaiba-orchestrator-surface` adapter or `collect/callback` payload can
-grant, synthesize, or bypass this gate. They remain drafts until the
-developer says `"approved"` / `"go ahead"` / `"looks good"`. Re-read and
-compare those heads before `set-frontmatter` with `key: status` and
-`value: approved` on each object being approved. That op preserves every
-other frontmatter key and the body. Obtain the patch receipt and `render`
-each approved object back; the materialized `status` must be `approved`.
-Approval is persisted in the selected context, not merely a chat claim,
-local cache, or backend tag detached from the artifact. A changed head,
-partial write, or failed verification blocks handoff; reconcile and seek
-approval again if the design changed. Do not transition into `tasks` in
-this phase or write source code.
+Stop. Present the full design (and PRD, if produced) from exact direct
+Markdown reads, identify their context/addresses, storage mode, and
+revisions, and ask for explicit approval. Neither native plan input
+(ADR-015) nor a `jaiba-orchestrator-surface` adapter or
+`collect/callback` payload can grant, synthesize, or bypass this gate.
+They remain drafts until the developer says `"approved"` / `"go ahead"` /
+`"looks good"`. Re-read and compare those revisions before updating
+`status: draft` → `status: approved` surgically on each object being
+approved (preserving every other frontmatter key and the body). Retain
+the mutation receipt; when `executive.storage: external`, **mandatory
+full readback** is required to verify the approved artifact carries
+`status: approved` (local files verify via readback/ACK). Approval is
+persisted in the selected context, not merely a chat claim, local cache,
+or backend tag detached from the artifact. A changed revision, partial
+write, or failed verification blocks handoff; reconcile and seek approval
+again if the design changed. Do not transition into `tasks` in this phase
+or write source code.
 
-If the developer amends while `status` is still `draft`, apply the draft
-ops above and re-ask. Once `status` is not `draft`, `remove-criterion`
-and `update-criterion` are forbidden: a present ID fails `conflict`, and
-a missing ID or unspliceable criteria block fails `invalid-object`. Do
-not `set-frontmatter` `status` back to `draft` to reopen permanence —
-that attempt is `conflict`. A corrective criterion after approval is
-`add-criterion` with the next ID, not an edit of an existing one.
-`replace-section` must not change criteria-fence bytes once frozen.
+If the developer amends while `status` is still `draft`, apply the
+surgical draft edits above and re-ask. Once `status` is not `draft`,
+editing or removing existing criterion IDs is forbidden (`conflict` when
+present, `invalid-object` when missing or unspliceable). Do not flip
+`status` back to `draft` to reopen permanence — that attempt is
+`conflict`. A corrective criterion after approval is appended with the
+next ID and `corrective: true`, not an edit of an existing one, and
+section edits must not alter frozen criteria-fence bytes.
 
 ## Worked example (TripNest)
 
@@ -344,10 +350,10 @@ is the gate plus the stated scope.
   decomposition belongs to `tasks`.
 - **Skipping the approval pause.** `spec` ends at "approved", not at
   "files written".
-- **Rewriting `prd` or `plan` on every draft comment.** After the base
-  exists, `replace-section` / criterion ops. A full `update` is the
-  `1.0.x` warning path only.
+- **Monolithic rewrites for draft edits.** After creating `prd` or
+  `plan`, apply surgical edits (failing closed on `0` or `>1` match).
 - **Drafting past the declared limit, then truncating.** Size first.
   `limit-exceeded` stops the write.
-- **Removing a criterion after approval.** Permanence already latched.
-  `add-criterion` for a new ID, or stop and ask.
+- **Removing or rewriting a criterion after approval.** Permanence
+  already latched. Append a new `corrective: true` criterion with the
+  next ID, or stop and ask.

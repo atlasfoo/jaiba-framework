@@ -112,13 +112,20 @@ class HistoricalCapturedRehearsal(unittest.TestCase):
         text = canonical.decode()
         self.assertNotIn('`conduct`, `ask` and `fast` remain gated', text)
         self.assertNotIn('`jaiba-engram-memory` remains `memory-surface-draft`', text)
-        self.assertIn('The `jaiba-memory-surface` **1.1.0** contract', text)
+        self.assertIn('The `jaiba-memory-surface` **2.0.0** contract', text)
+        self.assertIn('unsupported-version', text)
+        self.assertIn('Split-Horizon', text)
+        self.assertIn('scripts/migrate_legacy_engram.py', text)
+        self.assertIn('local-traceless', text)
         self.assertIn('Only `category: memory-surface` is a conforming selectable mutable\nadapter. Draft categories are not.', text)
         self.assertIn("`~/.jaiba/` is the machine's sole Global Single Source of Truth (SSOT) installation root", text)
         self.assertIn('`~/.jaiba/memory/bindings/<sha256(R)>.yaml.tmp.<pid>` → `~/.jaiba/memory/bindings/<sha256(R)>.yaml`', text)
         for skill, last in [('conduct', 23), ('ask', 8), ('fast', 6)]:
             data = json.loads((ROOT / f'skills/{skill}/evals/evals.json').read_text())
             self.assertEqual(data['filesystem_scoped_eval_ids'], list(range(1, last + 1)))
+            self.assertEqual([e['id'] for e in data['evals']], list(range(1, len(data['evals']) + 1)))
+        for skill in ('create-memory', 'jaiba-init', 'jaiba-engram-memory'):
+            data = json.loads((ROOT / f'skills/{skill}/evals/evals.json').read_text())
             self.assertEqual([e['id'] for e in data['evals']], list(range(1, len(data['evals']) + 1)))
         for skill, eval_id in [('create-memory', 7), ('jaiba-init', 22),
                                ('jaiba-engram-memory', 4), ('conduct', 27)]:
@@ -135,14 +142,22 @@ class HistoricalCapturedRehearsal(unittest.TestCase):
         for required in ('complete target enumeration', 'full readback', 'single cutover gate (`msv-011`)',
                          'activation decision', 'retirement decision',
                          'source remains authoritative', 'source and staging', 'same transaction',
-                         'registry', 'stale-snapshot recovery'):
+                         'registry', 'stale-snapshot recovery',
+                         'jaiba-memory-surface` `2.0.0`', 'migrate_legacy_engram.py',
+                         'msv2-007', 'msv2-008', 'msv2-010', 'jaiba-engram/2',
+                         'jaiba-legacy-migration-manifest/1', 'unsupported-version',
+                         'split-horizon', 'jaiba1', 'jaiba2'):
             self.assertIn(required, migration)
         self.assertNotIn('not implemented until phase5', migration)
         init = (ROOT / 'skills/jaiba-init/SKILL.md').read_text().lower()
-        self.assertIn('migrate-surface', init)
+        for required in ('migrate-surface', '2.0.0', 'migrate_legacy_engram.py'):
+            self.assertIn(required, init)
         engram = (ROOT / 'skills/jaiba-engram-memory/SKILL.md').read_text().lower()
-        self.assertIn('never automatic', engram)
-        self.assertIn('filesystem by default', engram)
+        for required in ('installing never activates', 'no automatic migration and no dual-write',
+                         'default-executive-storage: local-traceless', 'contract-version: "2.0.0"',
+                         'archetype: observation-store', 'executive-capable: true',
+                         'unsupported-version', 'migrate_legacy_engram.py'):
+            self.assertIn(required, engram)
         self.assertNotIn('memory-surface-draft', engram)
         self.assertRegex(migration, r'adapter files,\s*test fixtures and host memory\s+bookkeeping are not backend evidence')
 

@@ -37,15 +37,19 @@ Before deciding, do a few **surgical** reads/searches — enough to size
 the change, not to do it. Tools serve discovery here, not bulk content
 delivery.
 
-Resolve the current memory surface/project/context through conduct's
-discovery (or the calling consumer's canonical resolution) before using
-brain facts or deciding whether work is active. Concepts come from the
-complete owned constitutive catalogue and exact full reads; a search miss
-never proves absence. An active plan belongs to the resolved executive
-context, not the latest search result, branch or another checkout. Names
-such as `plan.md`/`PRD.md` below denote full executive artifacts, not
-mandatory filesystem paths. Local `.ai/` checks apply only when filesystem
-is selected; external triage creates no local cache or mirror.
+Resolve the current memory surface/project/storage mode/context through
+conduct's discovery (or the calling consumer's canonical resolution)
+before using brain facts or deciding whether work is active. Concepts
+come from the complete owned constitutive catalogue and exact UTF-8
+Markdown reads (FTS5 search discovers unknown `log-entry` / `decision`
+candidates only; a search miss never proves absence). An active plan
+belongs to the resolved executive context, not the latest search result,
+branch or another checkout. Names such as `plan.md`/`PRD.md` below denote
+full executive artifacts mapped by `executive.storage`: `.ai/work/`
+(`local-repo`), `~/.jaiba/work/<repo-slug>-<sha12(R)>/contexts/<ctx>/`
+(`local-traceless`), or opt-in `external` executive objects. Local `.ai/`
+checks apply only when filesystem is selected; external triage creates no
+local constitutive cache or mirror.
 
 1. **Find the change site(s).** Grep for the symbol, file, dependency,
    or config you'd modify.

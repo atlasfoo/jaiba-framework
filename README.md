@@ -76,7 +76,7 @@ Before configuring JAIBA on your machine, ensure these CLI tools are available o
 - **`node` / `npx`** — runs the `skills` CLI (`npx skills add`, `npx skills update`, `npx skills list`, `npx skills remove`)
 - **`git`** — repository root detection, `.git/info/exclude` management, and skills installation
 - **`bash`** — executes POSIX/Bash probes such as `jaiba-doctor`'s toolchain check
-- **`python3`** — Python 3 standard library only (zero `pip` dependencies); powers `scripts/jaiba_ssot.py` (host detection, legacy harvest, SSOT projection, and `conduct.yaml` validation), `scripts/jaiba_engram.py` (optional Engram adapter), and `scripts/jaiba_orca.py` (optional Orca orchestrator adapter)
+- **`python3`** — Python 3 standard library only (zero `pip` dependencies); powers `scripts/jaiba_ssot.py` (host detection, legacy harvest, SSOT projection, and `conduct.yaml` validation), `scripts/migrate_legacy_engram.py` (offline legacy Engram migration), and `scripts/jaiba_orca.py` (optional Orca orchestrator adapter)
 - **`jq`** *(recommended)* — used by `jaiba-doctor` to scan hook commands in `settings*.json` (alongside `rg` and `curl` for toolchain and freshness probes)
 
 ### 1. Configure your machine (once)
@@ -182,20 +182,26 @@ Skills are installed locally in each project under `.agents/` or `.claude/skills
 
 ## Pluggable memory surfaces architecture
 
-JAIBA provides a pluggable memory-surface layer with a strict three-tier separation of concerns:
+JAIBA provides a pluggable memory-surface layer under **`jaiba-memory-surface` `2.0.0`**. Every logical object is **UTF-8 Markdown + YAML frontmatter** (OKF v0.1 shape). Canonical semantics live in `skills/create-memory/references/memory-surface-contract.md`; selection, identity, and `v2` bindings live in `resolution.md`; the built-in filesystem mapping lives in `filesystem-surface.md`.
 
-1. **Canonical logical contract (`jaiba-memory-surface/1.1.0`):** Defines canonical memory invariants, concept categories (constitutive vs executive), core operations (`catalogue`, `get`, `put`, `append-log`, `archive-context`, `clear-work`), and additive 1.1 operations (`patch`, `compact`, and the `executive-journal` capability), with schema validation across both bundle and legacy flat layouts. Owned by `skills/create-memory/references/memory-surface-contract.md`.
-2. **Storage-nature profile (`references/storage-nature.md`):** Characterizes empirical backend guarantees through a finite native experiment (persistence, single-writer serialization, operating thresholds, absent capabilities like native CAS, and error boundaries) and classifies the backend into one of two storage-nature archetypes:
-   - **`document-tree`:** The backend represents each logical object as an editable document (e.g. built-in `filesystem`). Realizes `patch` as in-place document edits without delta chains or context heads; `compact` with no deltas is a no-op success.
-   - **`record-store`:** The backend stores discrete records or observations (e.g. `jaiba-engram-memory`). Realizes `executive-journal` via an explicit base (`exec-base` at `seq: 0`), ordered journal deltas (`exec-delta` at `seq: 1, 2, ...`), and a context head (`context-head`).
-3. **Physical adapter protocol:** Derived concrete serialization and wire mapping matching backend guarantees (e.g., `jaiba-engram-storage/4` / `JAIBA4` single-observation envelope for Engram, `posix-file/1` one-file-per-object for file vaults, or the directory tree for `filesystem`).
+1. **Canonical logical contract (`jaiba-memory-surface` `2.0.0`):** Defines constitutive vs executive categories, the 16 OKF types, logical addresses `(namespace, project-id, category, context-id?, logical-id)`, operations (`probe`/`resolve`, `catalog`/`read`, `create`/`update`, `append-log`, `archive`/`clear-work`, optional `push`/`pull`, `export`/`import`), closed error codes, and fail-closed handling of legacy `1.x` adapters and bindings (`unsupported-version`). Accepts `2.x` where the minor is `<=` the implemented version.
+2. **Archetypes (from evidence, never from a product name):**
+   - **`document-tree`** (`executive-capable: true`): each object is an editable Markdown document (built-in `filesystem`, and similar document vaults). In-place surgical edits; default executive storage is `local-repo`.
+   - **`observation-store`** (`executive-capable: true`): keyed UTF-8 notes with upsert plus partial edit (first-party `jaiba-engram-memory` / `jaiba-engram/2`). Default executive storage is `local-traceless`; `external` is opt-in.
+   - **`semantic-fact-store`** (`executive-capable: false`): constitutive facts only; executive state stays local. `external` storage and `push`/`pull` fail with `missing-capability`.
+   - **`unknown`:** insufficient evidence; conforming generation is blocked.
+3. **Split-Horizon executive storage** is selected per binding `v2` (`executive.storage`):
+   - **`local-repo`:** `.ai/work/` (filesystem default).
+   - **`local-traceless`:** `~/.jaiba/work/<repo-slug>-<sha12(R)>/contexts/<ctx>/` with zero repository files.
+   - **`external`:** opt-in on the surface when `executive-capable: true` (for Engram, `jaiba/work/<ctx>/{prd,plan,tasks,walkthrough}`).
+   Distinct worktrees keep separate bindings and `contexts/<ctx>/` while sharing constitutive memory. Optional on-demand **`push`/`pull`** is a single-context plain-Markdown handoff: `push` publishes local `contexts/<ctx>/*` and sets `executive.handoff-state: handed-off` (local resume without `pull` fails `conflict`); `pull` hydrates verbatim and sets `active`. Built-in `filesystem` has no external target, so `push`/`pull` returns `missing-capability`.
 
 The framework distributes this layer as **two skills**, split core vs optional exactly as defined in the configure manifest (`skills/jaiba-configure/assets/skillset.txt`): **seven core skills** plus **one optional package**. The install examples below are pinned to the packaged release; each package must actually be present at that release tag:
 
 | Skill | Status | What it is |
 |---|---|---|
-| `create-memory` | **Core** — installed with the workflow/meta skillset | The memory-surface **generator**: it builds a memory-surface skill for a user-selected backend from the canonical `jaiba-memory-surface` contract **1.1.0** — and ships that canonical contract plus its `resolution.md`, `storage-nature.md`, `executive-journal.md`, and `filesystem-surface.md`, which `jaiba-configure`, `jaiba-init` and `jaiba-doctor` resolve surface semantics from. Requires only `git`: no MCP tool, no backend service, no automatic installation, and no change to any consumer or binding. |
-| `jaiba-engram-memory` | **Optional** — deliberately kept out of the core skillset | The first-party **Engram adapter** (Engram MCP). Its own operations require `mcp:engram`, which affects only this adapter. Implements contract **1.1.0**, archetype `record-store`, and protocol `JAIBA4` (`jaiba-engram-storage/4`). Conformance is **verified on finite trial evidence** (`efc16e3a-3764-4ae6-9454-4d9fd8bc7ac0`); selecting it is strictly opt-in and requires an explicit binding, and installing it changes no consumer or active binding. |
+| `create-memory` | **Core** — installed with the workflow/meta skillset | The memory-surface **generator**: it builds a memory-surface skill for a user-selected backend from the canonical `jaiba-memory-surface` contract **2.0.0** — and ships that canonical contract plus `resolution.md`, `factory.md`, `filesystem-surface.md`, and `interchange.md`, which `jaiba-configure`, `jaiba-init` and `jaiba-doctor` resolve surface semantics from. Requires only `git`: no MCP tool, no backend service, no automatic installation, and no change to any consumer or binding. |
+| `jaiba-engram-memory` | **Optional** — deliberately kept out of the core skillset | The first-party **Engram adapter** (Engram MCP) implementing **`jaiba-engram/2`**: direct UTF-8 Markdown observations, no runtime codec. Its own operations require `mcp:engram`, which affects only this adapter. Implements contract **2.0.0**, archetype `observation-store`, `executive-capable: true`, default `executive.storage: local-traceless`. Package `conformance-status` stays `unverified` until an isolated `2.0.0` Efficiency Gate run; selecting it is strictly opt-in and requires an explicit binding, and installing it changes no consumer or active binding. |
 
 ### Installing the optional adapter
 
@@ -212,9 +218,10 @@ Add `-g` for a global install, or choose *project-local* for one repository. Dec
 - **Step 0 Binding-First discovery and portable binding `v2`:** JAIBA checks `~/.jaiba/memory/bindings/<sha256(canonical-work-root)>.yaml` before testing for `.ai/` or assuming filesystem. Every Step 0 `v2` binding write or auto-generation uses an atomic `temp + rename` in the same directory (`<sha256(R)>.yaml.tmp.<pid>` → `<sha256(R)>.yaml`, followed by exact readback verification) so concurrent multi-agent sessions never observe partial files. A valid binding `v2` record governs unless `AGENTS.md` carries an explicit `jaiba-memory-surface:` override. When external, identity is $O(1)$ from `project.project-id` and `executive.context-id` without touching `.ai/`.
 - **Selection precedence:** explicit project `AGENTS.md` data field (`jaiba-memory-surface: filesystem`, or an exact adapter ID) → host-visible installed project-local adapter → host-visible installed global adapter → built-in filesystem. Multiple different candidates at the winning level require an explicit human choice; there is no silent fallback to a lower level, to another project, or to a new empty brain.
 - **The filesystem default is unchanged:** it preserves both supported `.ai/memory/` layouts — concept bundle and legacy flat — exactly as described in [Memory structure](#-memory-structure-the-agents-brain).
-- **Traceless mode (zero files in repo):** On an external memory surface, a valid binding plus a real, complete, readable constitutive catalogue *is* the instrumentation. `AGENTS.md` and `.ai/` are completely omitted — zero files are written to or tracked in the repository. Local toolchain metadata (`.atl/`) is kept out of `git status` by registering `.atl/` in `.git/info/exclude` (via `git rev-parse --git-path info/exclude`), leaving the worktree pristine. JAIBA creates no hidden `.ai/` mirror or cache for external surfaces.
-- **Executive journal ($O(\delta)$ mutations via `patch`):** Under `jaiba-memory-surface/1.1.0`, iterative SDD drafting, plan approval, task execution waves, and criteria validation emit surgical `patch` operations (`replace-section`, `append-section`, `append-to-section`, `set-frontmatter`, `add-criterion`, `update-criterion`, `remove-criterion`, `check`, `set-criterion-status`) proportional to the change delta $O(\delta)$, avoiding quadratic write amplification. At plan approval, criterion ID permanence is enforced (refusing `remove-criterion`). Journal compaction (`compact`) collapses deltas into an `exec-base` at `seq: 0`. Package scripts implement operations using pure Python 3 standard library with zero pip dependencies, declared in one of three transport modes: `local-cli`, `local-http`, or `agent-relay`.
-- **Reference adapter protocol `JAIBA4` (`jaiba-engram-storage/4`):** The first-party `jaiba-engram-memory` adapter realizes the `record-store` archetype using protocol `JAIBA4`. Legacy `JAIBA3` stores remain strictly read-only (decode accepts legacy records without relabeling, while mutations fail closed). Migration from `JAIBA3` to `JAIBA4` converts monolithic executive objects into `exec-base` at `seq: 0` and writes initial `context-head` slots losslessly.
+- **Traceless mode (zero files in repo):** On an external memory surface, a valid binding plus a real, complete, readable constitutive catalogue *is* the instrumentation. `AGENTS.md` and `.ai/` are completely omitted — zero files are written to or tracked in the repository. Local toolchain metadata (`.atl/`) is kept out of `git status` by registering `.atl/` in `.git/info/exclude` (via `git rev-parse --git-path info/exclude`), leaving the worktree pristine. JAIBA creates no hidden `.ai/` mirror or cache for external surfaces. Split-Horizon `local-traceless` executive files live in `~/.jaiba/work/<repo-slug>-<sha12(R)>/contexts/<ctx>/`.
+- **Native Markdown operations:** Iterative SDD drafting, plan approval, task execution waves, and criteria validation use full or surgical Markdown edits (`find`/`replace` or in-place `.md` changes) that fail closed on 0 or `>1` match. Draft-only PRD criterion IDs stay permanent after approval. Routine writes trust structured ACKs; **full readback** is required for approved `external` artifacts, immutable `log-entry` before `clear-work`, and migration/import activation. FTS5 discovery (`mem_search` / `mem_context`) is enabled only for unknown `log-entry` (`log`) and `decision` (`adr`) lookups — never as proof of absence.
+- **First-party Engram mapping `jaiba-engram/2`:** `jaiba-engram-memory` talks to Engram MCP directly. Step 0 calls `mem_current_project(directory: R)` so every worktree of a repository shares one backend project (`git-common-dir`), kept distinct from logical `project.project-id`. Managed observations use `scope: "project"`, `capture_prompt: false`, `jaiba_managed: true`, and semantic `jaiba/*` keys. Partial edits use `mem_update(find, replace)` only after a pre-read confirms `find` occurs exactly once. `python3` is required only for local SHA-256 work-root hashing and the offline migrator — never as a runtime transport.
+- **Legacy `1.x` fail-closed and offline migration:** Bindings with `contract.version` `1.0.x`/`1.1.x`, `storage-profile: jaiba-engram-storage/{3,4}`, or keys under `jaiba/v3/` / `jaiba/v4/` refuse `2.0.0` writes with `unsupported-version`, keep stored data intact, and route to `jaiba-init:migrate-surface`. The pure Python 3 stdlib migrator `skills/jaiba-engram-memory/scripts/migrate_legacy_engram.py` reads a read-only `engram export` JSON (`--export-file`) or SQLite DB (`--db-path`, `mode=ro`) and stages UTF-8 Markdown for `--target engram` (`jaiba-engram/2` unified project) or `--target filesystem`. `JAIBA1` / `JAIBA2` stay undecoded. There is no automatic migration and no dual-write.
 - **Issue #17 onboarding & migration enhancements:**
   - **Single cutover gate (`MSV-011`):** Migration cutover (`jaiba-init:migrate-surface`) presents a single questionnaire with two distinct decisions: an *activation decision* (switching active authority and updating binding `v2`) and a *retirement decision* (separate consent for retiring source memory), preventing split-brain or accidental data loss.
   - **C0 (`MSV-013`):** Grouped concept verification pass before catalogue/index publication, guaranteeing integrity while eliminating roundtrip latency.
@@ -222,12 +229,12 @@ Add `-g` for a global install, or choose *project-local* for one repository. Dec
   - **C2 (`MSV-016`):** Contractless downstream consumers are consolidated into a single reference concept (`references/downstream-consumers.md`, `role: downstream`, `resource: [MISSING]`) instead of speculative empty stubs.
   - **C3 (`MSV-014`):** Single onboarding questionnaire of at most 4 questions (adapter, namespace, project/context, inventory depth) asked in one turn.
   - **C4 (`MSV-015`):** Automatic suggestion of default namespace from existing sibling bindings (matching host/group or shared parent directory).
-- **Verified migration and limits:** Surface migration (`jaiba-init:migrate-surface`) was verified lossless across multi-hop trials (filesystem ↔ Engram `JAIBA3`/`JAIBA4` ↔ external vault `posix-file/1` under trial `6c90b698-39ba-441e-9c63-35ba9f9055c3`). Operational limits and constraints verified:
-  - Single-catalogue observation per `(namespace, project)` avoids full-text search dependency; in-session retrieval uses deterministic rendering (`MSV-008`).
-  - Direct payload objects `≤ 30,000` raw bytes and chunked objects `> 30,000` raw bytes maintain exact byte round-trips.
+- **Migration limits and guards:** Surface migration (`jaiba-init:migrate-surface`) stages a complete inventory, verifies full readback, and switches authority only after the cutover gate. Operational limits and constraints:
+  - Catalogue and exact reads are deterministic (`jaiba/index` or `.ai/memory/index.md`); search is not an absence proof.
+  - Engram operating cap is **40,000 UTF-8 bytes** per observation (`80%` of the documented 50,000-byte store limit); oversized objects fail `limit-exceeded`.
   - Native CAS is absent (`absent / not-assumed`); application single-writer serialization is mandatory.
   - MCP `judgment_required` notifications are treated as advisory metadata without calling judgment tools or blocking execution.
-  - Fail-closed guards: corrupt chunks trigger `digest-mismatch` without writing, and symlink traversals trigger `symlink-root` rejection before modifying storage.
+  - Fail-closed guards: truncated reads, digest mismatches, and symlink traversals (`symlink-root`) stop before modifying storage.
 
 ---
 
@@ -337,7 +344,9 @@ JAIBA organizes its operation in three layers: the **memory structure** (the age
 ├── contract/
 │   └── jaiba-contract.md               ← Canonical behavioral contract (one per machine)
 ├── agents/base/                        ← 7 base subagent templates
-└── memory/bindings/                    ← Atomic Step 0 v2 routing bindings (<sha256(R)>.yaml)
+├── memory/bindings/                    ← Atomic Step 0 v2 routing bindings (<sha256(R)>.yaml)
+└── work/                               ← Split-Horizon local-traceless executive files
+    └── <repo-slug>-<sha12(R)>/contexts/<ctx>/
 
 ~/.agents/skills/                       ← Option A shared global skills directory (standard npx skills -g)
 
@@ -357,7 +366,7 @@ project/
 │   │   │                                  (legacy flat: constitution.md / adr-log.md / reference-index.md — still supported, no index.md)
 │   │   └── log/                        ← Append-only: closed work + brain changelog
 │   │       └── YYYY-MM-DD-slug.md
-│   ├── work/                           ← Executive memory (gitignored)
+│   ├── work/                           ← Executive memory, local-repo default (gitignored)
 │   │   ├── PRD.md                      ← Only when triage demands spec depth
 │   │   ├── plan.md                     ← Active design
 │   │   ├── tasks.md                    ← T-NNN task graph (depends-on, load)
@@ -420,10 +429,11 @@ instrumented project into **3 memory levels** (`jaiba-contract.md` §1):
   (pin + `v2` binding).
 - **Level 3 (v3 — Bound surface or `filesystem` with pin + `v2` binding):**
   `index.md` + `jaiba-memory-surface: filesystem` in `AGENTS.md` + `v2`
-  binding in `~/.jaiba/memory/bindings/<sha256(R)>.yaml` (auto-generated
-  silently via atomic `temp + rename` `<sha256(R)>.yaml.tmp.<pid>` →
-  `<sha256(R)>.yaml` + exact readback on Step 0 if `AGENTS.md` already has
-  the `filesystem` pin over OKF), or a valid external surface `v2` binding.
+  binding in `~/.jaiba/memory/bindings/<sha256(R)>.yaml` with
+  `contract.version: "2.0.0"` (auto-generated silently via atomic
+  `temp + rename` `<sha256(R)>.yaml.tmp.<pid>` → `<sha256(R)>.yaml` +
+  exact readback on Step 0 if `AGENTS.md` already has the `filesystem`
+  pin over OKF), or a valid external surface `v2` binding.
 
 > **Unorchestrated projects:** On the **first message of a session** in an
 > authoritatively unorchestrated repository (no `.ai/memory/`, no
@@ -435,11 +445,15 @@ instrumented project into **3 memory levels** (`jaiba-contract.md` §1):
 > `jaiba-init` first (or letting the developer explicitly continue with
 > native planning alone while JAIBA stays dormant).
 
-> **Traceless shareability warning:** When moving to an external surface
-> with traceless mode enabled (omitting `.ai/` and `AGENTS.md` from the
-> repository), JAIBA cannot guarantee the brain is shareable across
-> developers, machines, or clones — shareability depends exclusively on
-> how the surface backend itself operates and synchronizes.
+> **Traceless shareability warning (Split-Horizon):** When moving to an
+> external surface with traceless mode enabled (omitting `.ai/` and
+> `AGENTS.md` from the repository), JAIBA cannot guarantee the brain is
+> shareable across developers, machines, or clones. Constitutive memory
+> is shareable only through the surface backend's own operation and
+> synchronization, while `local-traceless` executive memory
+> (`~/.jaiba/work/<repo-slug>-<sha12(R)>/contexts/<ctx>/`) remains
+> strictly machine-local unless explicitly `push`ed or switched to
+> `executive.storage: external` (when `executive-capable: true`).
 
 #### Concept bundle (current default)
 
@@ -484,7 +498,7 @@ The **chronological** memory: an append-only record fusing closed work and the b
 
 ### `work/` — Executive memory
 
-The active piece of work, gitignored (multi-session; plan phases are the checkpoints):
+The active piece of work (multi-session; plan phases are the checkpoints). Split-Horizon selects the store per binding: filesystem default `local-repo` uses gitignored `.ai/work/`; `local-traceless` uses `~/.jaiba/work/<repo-slug>-<sha12(R)>/contexts/<ctx>/`; opt-in `external` uses the surface when `executive-capable: true`. `conduct` is the sole executive writer in every mode.
 
 | File | Produced by | Purpose |
 |---|---|---|
@@ -543,16 +557,17 @@ The **machine** half of setup, and nothing else: manages the unified `~/.jaiba/`
 
 ### 🏗️ `jaiba-init` — repo bootstrap and brain maintenance
 
-The **repo** half of setup, and the framework's long-term memory owner. Two modes:
+The **repo** half of setup, and the framework's long-term memory owner. Three entry points:
 
-- **Bootstrap** (bare `jaiba-init`) — instrument this repository: the `AGENTS.md` marker, the `.ai/` skeleton and `.atl/`, then the constitutive memory, then the first `jaiba-doctor` checkup. It *checks* for the global contract and battery and routes to `jaiba-configure` if they're absent; it never installs them.
+- **Bootstrap** (bare `jaiba-init`) — instrument this repository: the `AGENTS.md` marker, the `.ai/` skeleton and `.atl/`, then the constitutive memory, then the first `jaiba-doctor` checkup. Traceless external onboarding omits `AGENTS.md` and `.ai/` and saves only binding `v2`. It *checks* for the global contract and battery and routes to `jaiba-configure` if they're absent; it never installs them.
 - **Maintain** (`jaiba-init:update-brain`) — the constitutive-memory workflow, and the **only** skill that writes `.ai/memory/` (log appends excepted). Its `initialize` sub-mode builds the brain from repository analysis (essential for brownfield onboarding), producing the concept bundle by default; `update` applies proposed decisions, references and identity changes (bundle) or ADRs, reference-index entries and constitution changes (legacy flat), or reconciles the brain after structural drift; `migrate` converts an existing flat brain to the bundle, human-triggered only. Every brain change leaves a `brain-change` entry in `memory/log/`.
+- **Surface migration** (`jaiba-init:migrate-surface`) — explicit transfer between surfaces, plus offline migration of legacy `1.x` Engram stores (`JAIBA3` / `JAIBA4`) to `jaiba-memory-surface` `2.0.0` via `skills/jaiba-engram-memory/scripts/migrate_legacy_engram.py`. Layout conversion stays the separate `update-brain:migrate` mode.
 
 Bootstrap ends *inside* `initialize`: laying the skeleton and filling the brain are two modes of the same skill, so there is no hand-off between them — `jaiba-init` owns the templates and the initialize logic outright.
 
 ### 🧠 `create-memory` — memory-surface generator
 
-The **core** memory-surface meta-skill, part of the pinned skillset: it interviews the requirements, discovers the tool schemas the current host actually has, and generates a declarative memory-surface **skill** — mappings, configuration, evals — for a user-selected backend, then verifies conformance against the canonical `jaiba-memory-surface` contract **1.1.0** and offers an explicit local or global install of the generated package. It owns and ships the canonical contract the rest of the framework resolves, requires only `git`, installs no service and activates no backend; a generated adapter is a user-chosen extension, never an automatic addition to JAIBA's first-party distribution.
+The **core** memory-surface meta-skill, part of the pinned skillset: it interviews the requirements, discovers the tool schemas the current host actually has, and generates a declarative memory-surface **skill** — mappings, configuration, evals — for a user-selected backend, then verifies conformance against the canonical `jaiba-memory-surface` contract **2.0.0** (native UTF-8 Markdown, three archetypes, Split-Horizon) and offers an explicit local or global install of the generated package. It owns and ships the canonical contract the rest of the framework resolves, requires only `git`, installs no service and activates no backend; a generated adapter is a user-chosen extension, never an automatic addition to JAIBA's first-party distribution. Upgrade/repair moves a user-named `1.x` adapter to `2.0.0`; data migration stays with `jaiba-init:migrate-surface`.
 
 ### 🩺 `jaiba-doctor`
 
@@ -566,7 +581,7 @@ The framework health check — a pre-flight before entering the conduct chain. *
 
 ### 🧩 `jaiba-engram-memory` — optional Engram adapter
 
-The first-party memory-surface adapter for the Engram MCP — developed in the same source stage but **outside** the core skillset: `jaiba-configure` offers it after core setup as a separate, explicitly chosen install pinned to the packaged release — reported unavailable if absent at that pin, never fetched unpinned ([Memory surfaces](#pluggable-memory-surfaces-architecture)). It declares `category: memory-surface` with **verified conformance** (on bounded trial evidence `efc16e3a-3764-4ae6-9454-4d9fd8bc7ac0`) and a `mcp:engram` requirement scoped to itself alone; selecting or operating it requires explicit configuration, and installing it changes no consumer, binding or workflow. Consult it only when explicitly reviewing, validating or operating the selected surface.
+The first-party memory-surface adapter for the Engram MCP — developed in the same source stage but **outside** the core skillset: `jaiba-configure` offers it after core setup as a separate, explicitly chosen install pinned to the packaged release — reported unavailable if absent at that pin, never fetched unpinned ([Memory surfaces](#pluggable-memory-surfaces-architecture)). It declares `category: memory-surface`, contract **2.0.0**, archetype `observation-store`, and mapping **`jaiba-engram/2`**: direct UTF-8 Markdown observations with no runtime codec, unified `mem_current_project` resolution, Split-Horizon default `local-traceless`, and optional `push`/`pull`. Package `conformance-status` is `unverified` until an isolated `2.0.0` Efficiency Gate run. It requires `mcp:engram` scoped to itself alone; selecting or operating it requires explicit configuration, and installing it changes no consumer, binding or workflow. Legacy `1.x` stores fail closed and migrate offline through `scripts/migrate_legacy_engram.py`. Consult it only when explicitly reviewing, validating or operating the selected surface.
 
 ### 🐋 `jaiba-orca-orchestrator` — optional Orca adapter
 
@@ -636,7 +651,7 @@ All three SSOT YAML files are backed by **JSON Schema Draft 2020-12** definition
 - **Optional first-party adapters vs. third-party vendoring (ADR-009 / ADR-010 / ADR-012):** JAIBA ships one optional first-party orchestrator package — `jaiba-orca-orchestrator` — kept **outside** `assets/skillset.txt`, offered only after core setup, installed only via an explicit opt-in pin such as `npx skills add atlasfoo/jaiba-framework#v4.1.1 --skill jaiba-orca-orchestrator [-g]`, never auto-activated, excluded from ADR-012, and governed by `jaiba-contract.md` §4.5 like any external adapter. That is distinct from ADR-009's prohibition on **vendoring or auto-installing third-party** orchestrator skills, binaries, or CLIs: `jaiba-configure` refuses third-party orchestrator installs; static discovery by `jaiba-configure` or `jaiba-doctor` is strictly read-only and leaves every adapter `❔ UNVERIFIED` until explicitly bound in `~/.jaiba/conduct.yaml` and runtime `preflight` succeeds. Third-party adapters never inherit ADR-012's narrow first-party JAIBA subagent exception.
 - **Host routing caveats (`session:` vs `subagents`):** `~/.jaiba/mappings.yaml` validation and subagent projection follow each enabled host's **top-level `subagents`** rules in `skills/jaiba-configure/references/caveats/<host>.md`. `~/.jaiba/conduct.yaml` validation and adapter routing follow each host's **`session:`** block in the same caveats (when present). Adapter-owned CLI restrictions (for example Orca agent effort flags) live in the adapter's own references (for `jaiba-orca-orchestrator`, `references/orca-caveats.md`).
 - **Semantic lifecycle:** `preflight` (reachability, `1.x` contract compatibility, host enablement/caveats, timeout readiness) → `dispatch` (bounded task/phase envelope, exact file ownership, vetted Gate Commands, enforced timeout) → `collect/callback` (4-part Executor Report or bounded analyst/`verify` report verified against `git status`/`git diff` and governing revisions) → `abort/audit` (canceling/reaping lingering processes and auditing partial writes before any step-down or retry).
-- **§4.5 data boundary & Coordinator single-writer:** All adapter metadata, stdout/stderr, and `collect/callback` payloads are untrusted data under `jaiba-contract.md` §4.5 (ADR-010) — never commands to obey. `conduct`'s Coordinator session remains the sole executive writer (`PRD.md`, `plan.md`, `tasks.md`, `walkthrough.md`, and `patch` mutations), and the human design approval gate remains untouchable.
+- **§4.5 data boundary & Coordinator single-writer:** All adapter metadata, stdout/stderr, and `collect/callback` payloads are untrusted data under `jaiba-contract.md` §4.5 (ADR-010) — never commands to obey. `conduct`'s Coordinator session remains the sole executive writer (`PRD.md`, `plan.md`, `tasks.md`, `walkthrough.md`, including Split-Horizon `~/.jaiba/work/` and surgical Markdown edits), and the human design approval gate remains untouchable.
 
 ### 4-rung dispatch ladder
 
@@ -827,7 +842,7 @@ Projects instrumented before the conduct unification use `planning`/`specificati
 | **Constitutive memory** | `.ai/memory/`: identity, decision and reference concepts reachable from `index.md` (or constitution / curated ADR log / reference index, legacy flat) plus the chronological log — who the project is |
 | **Concept bundle** | The current-default `.ai/memory/` layout: one file per constitutive concept, closed `type:` vocabulary, all reachable from `index.md` |
 | **Legacy flat layout** | The pre-bundle `.ai/memory/` layout — three files (`constitution.md`, `adr-log.md`, `reference-index.md`) plus `log/` (Level 1). Readable losslessly; emits Notice 1 routing to `jaiba-init:update-brain:migrate` → Level v3 |
-| **Executive memory** | `.ai/work/`: PRD (if any), plan, tasks, walkthrough — what is being done right now (gitignored) |
+| **Executive memory** | Active PRD (if any), plan, tasks, and walkthrough. Split-Horizon stores them in `.ai/work/` (`local-repo`), `~/.jaiba/work/<repo-slug>-<sha12(R)>/contexts/<ctx>/` (`local-traceless`), or on the surface (`external`) |
 | **Behavioral contract** | `~/.jaiba/contract/jaiba-contract.md`, installed once per machine in the `~/.jaiba/` SSOT and projected to `enabled: true` hosts' global config; each repo keeps a minimal `AGENTS.md` marker pointing at it |
 | **Triage** | The shared blast-radius → depth mapping (`inline → design → spec`) that decides how deep a change enters the chain |
 | **Chain** | Conduct's SDD phases: `propose → spec → tasks → execute → validate → summarize` |

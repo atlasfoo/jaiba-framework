@@ -1,23 +1,29 @@
 # `jaiba-init` — bootstrap mode
 
 Adopt **this project** into JAIBA on its resolved surface. This skill is a
-**1.1.0** consumer of `jaiba-memory-surface`. In filesystem mode the end
-state is unchanged: the repo carries the `AGENTS.md` marker, the `.ai/`
-brain skeleton and the `.atl/` machine-state directory exist, the
-constitutive memory is populated, and `jaiba-doctor` has run the first
-checkup.
+**2.0.0** consumer of `jaiba-memory-surface` (accepts `2.x` where `minor <=`
+implemented). In filesystem mode the end state is unchanged: the repo carries
+the `AGENTS.md` marker, the `.ai/` brain skeleton and the `.atl/`
+machine-state directory exist, the constitutive memory is populated, and
+`jaiba-doctor` has run the first checkup.
 
 External selection is **traceless**. JAIBA instruments the external brain
 without writing any file into the repository. `AGENTS.md` and `.ai/` are
-omitted. The only JAIBA record saved is machine binding `v2`. Zero
-repository files are committed or dirtied.
+omitted. The only JAIBA machine record saved at bootstrap is binding `v2`;
+Split-Horizon `local-traceless` executive memory lives outside the repo at
+`~/.jaiba/work/<repo-slug>-<sha12(R)>/contexts/<ctx>/`. Zero repository
+files are committed or dirtied.
 
-> **Traceless shareability warning:** Whenever offering or proceeding with
-> traceless mode on an external surface (omitting `.ai/` and `AGENTS.md`
-> from the repository), explicitly warn the developer that JAIBA cannot
-> guarantee the brain is shareable across developers, machines, or clones,
-> as shareability depends exclusively on how the surface backend itself
-> operates and synchronizes.
+> **Traceless shareability warning (Split-Horizon):** Whenever offering or
+> proceeding with traceless mode on an external surface (omitting `.ai/` and
+> `AGENTS.md` from the repository), explicitly warn the developer that JAIBA
+> cannot guarantee the brain is shareable across developers, machines, or
+> clones: **constitutive memory** is shareable only through the surface
+> backend's own operation and synchronization, while **`local-traceless`
+> executive memory** (`~/.jaiba/work/<repo-slug>-<sha12(R)>/contexts/<ctx>/`)
+> remains **strictly machine-local** unless explicitly published via `push`
+> or switched to `executive.storage: external` (when
+> `executive-capable: true`).
 
 This is the mode `jaiba-init` runs when invoked bare, with no sub-mode.
 It is a *first-run* action, scoped entirely to one repository — it
@@ -32,16 +38,21 @@ mutation discipline and effective capability checks **before** the filesystem
 sequence. **Binding-First (Step 0)** is that procedure's first act: canonical
 work root `R`, then
 `~/.jaiba/memory/bindings/<sha256(R)>.yaml`, before any `.ai/` test and
-before assuming filesystem. A valid v2 record governs unless `AGENTS.md`
+before assuming filesystem. A valid `2.0.0` v2 record governs unless `AGENTS.md`
 has an explicit `jaiba-memory-surface:` override. No such field, or no
-`AGENTS.md`, and the binding wins; identity is O(1) from
-`project.project-id` and `executive.context-id`. When that surface is
-external, do not test, list, or read `.ai/` paths.
-Resolve canonical definitions from the host-effective `create-memory`
+`AGENTS.md`, and the binding wins; identity is O(1) from `backend.project`
+(external adapters), `project.project-id`, and
+`executive.{storage,context-id,work-dir?,context-locator?,handoff-state,role?}`.
+A `1.x` binding (`1.0.x`/`1.1.x`, major `!= 2`, or
+`jaiba-engram-storage/{3,4}`) refuses writes with `unsupported-version`,
+keeps data intact, and routes to offline migration (`migrate-surface`,
+`scripts/migrate_legacy_engram.py`). When that surface is external, do not
+test, list, or read `.ai/` paths.
+Resolve canonical definitions from the host-effective `create-memory` (`2.x`)
 installation, not a checkout or assumed sibling directory. Binding path,
-digest, and consolidation rules are `references/resolution.md` §2 and §4.
-Step 0 is the same reference. Do not re-derive them. These are declarative
-operations using already available tools, not service setup.
+digest, schema, and consolidation rules are `references/resolution.md` §2, §3,
+and §6. Step 0 is the same reference. Do not re-derive them. These are
+declarative operations using already available tools, not service setup.
 
 For an **external** selection, run this branch instead of filesystem
 steps 1–3 below. Do not use the filesystem "When NOT to bootstrap" table
@@ -89,112 +100,138 @@ filesystem-mode mechanism only. It is not used here.
 
 ### Link a verified brain, or create a project
 
-1. Validate real callable tools, contract/version, all required guarantees
-   and exact owned namespace/registry. A draft or unverified mutable adapter
-   cannot be used to bootstrap. Failure is not an empty brain. This skill
-   consumes contract **1.1.0**; a selected package whose contract major is
-   not 1, or whose required capabilities are missing, blocks. Do not fall
-   back to filesystem.
-2. Resolve identity before touching `.ai/`. A valid binding `v2` already
-   names the project and context: do not search, and do not inspect `.ai/`
-   to confirm it. With no local binding, derive
-   `{kind: git-remote, host, path}` from `origin` (absolute-root + host
-   fallback only without origin) and look that candidate up in the owned
-   registry before any fallback or create. An exact hit is step 5's link,
-   not a reason to open `.ai/`. Inspect existing local memory/work only
-   after an authoritative miss, or when the human has requested a
-   populated-store transition. A populated-store transition is not fresh
-   initialization: route an explicit migration request to `migrate-surface`
-   (`references/surface-migration.md`), or offer the explicit filesystem
-   exception. Require verified endpoint capabilities and separate
-   staging/activation approvals; do not transfer, ignore, merge or
-   dual-write existing stores under bootstrap. Do not delete local `.ai/`
+1. Validate real callable canonical tools (`mcp:<server>` published names;
+   host aliases map at preflight only), contract/version, backend archetype,
+   `executive-capable`, all required guarantees and exact owned namespace or
+   unified project. A draft or unverified mutable adapter cannot be used to
+   bootstrap. Failure is not an empty brain. This skill consumes contract
+   **2.0.0** (accepts `2.x` where `minor <=` implemented); a `1.0.x`/`1.1.x`
+   package or `jaiba-engram-storage/{3,4}` store fails closed as
+   `unsupported-version` (route to offline migration via `migrate-surface`
+   and `scripts/migrate_legacy_engram.py`). Missing required capabilities,
+   Base64/`agent-relay` adapters, or `executive.storage: external` when
+   `executive-capable: false` block (`missing-capability`). Do not fall back
+   to filesystem.
+2. Resolve identity before touching `.ai/`. A valid `2.0.0` binding `v2`
+   already names `backend.project`, `project.project-id`, and
+   `executive.{storage,context-id}`: do not search, and do not inspect `.ai/`
+   to confirm it. With no local binding, query **only the surface-resolved
+   project** — for unified-project backends such as Engram, call
+   `mem_current_project(directory: R)` and read exact `jaiba/index`; for
+   git-remote registries, derive `{kind: git-remote, host, path, port?}`
+   locally from `origin` (absolute-root + host fallback only without origin)
+   and look it up directly. **Never iterate or block on unrelated projects.**
+   An exact hit is step 5's link, not a reason to open `.ai/`. Inspect
+   existing local memory/work only after an authoritative miss, or when the
+   human has requested a populated-store transition. A populated-store
+   transition is not fresh initialization: route an explicit migration
+   request to `migrate-surface` (`references/surface-migration.md`), or offer
+   the explicit filesystem exception. Require verified endpoint capabilities
+   and separate staging/activation approvals; do not transfer, ignore, merge
+   or dual-write existing stores under bootstrap. Do not delete local `.ai/`
    or `AGENTS.md` to make the checkout look traceless.
 3. Apply the traceless file rule and Git exclusion above before any later
    step that could cause `jaiba-doctor` to write `.atl/`.
-4. Look up the exact identity in the owned registry only when Step 0 has
-   no valid v2 record. A valid binding `v2` for this canonical root is
-   reused without asking, including when `last-verified-by` names another
-   agent. Identity is O(1) from `project.project-id` and
-   `executive.context-id`. Re-read only an explicit `AGENTS.md` override;
-   do not recompute installed-skill precedence over a binding that governs.
-   Still verify registry ownership before writes. A malformed v2 record for
-   this root stops. Do not repair it from legacy or from a sibling binding.
-   If v2 is absent, consolidate agreeing legacy records for **this** root
-   per `resolution.md` §4 before treating the project as unknown.
+4. Perform the exact scoped lookup only when Step 0 has no valid v2 record.
+   A valid `2.0.0` binding `v2` for this canonical root is reused without
+   asking, including when `last-verified-by` names another agent. Identity is
+   O(1) from `backend.project`, `project.project-id`, and
+   `executive.{storage,context-id}`. Re-read only an explicit `AGENTS.md`
+   override; do not recompute installed-skill precedence over a binding that
+   governs. Still verify registry/project ownership before writes. A malformed
+   v2 record for this root stops. Do not repair it from legacy or from a
+   sibling binding. If v2 is absent, consolidate agreeing `2.x` legacy records
+   for **this** root per `resolution.md` §2/§6 before treating the project as
+   unknown (`1.x` legacy records fail closed as `unsupported-version`).
    Disagreeing legacy blocking fields need an explicit human choice, not a
-   new project. With no v2 and no matching legacy, derive the sanitized
-   `git-remote` candidate from `origin` and look it up by exact identity.
-   Do not use search.
-5. **Link.** If the `git-remote` candidate, or a valid binding, already
-   resolves one real external brain, verify the complete catalogue, full
-   index and entry concepts, then link. Do not seed or overwrite. Do not
-   run the questionnaire below. Do not prompt. A registry hit with no local
-   binding writes v2 at step 8 with the registry `project-id` and a fresh
-   per-root `context-id` — no context question, and no other checkout's
-   context. Obtain explicit approval only for a new alias or a changed
-   origin, and check collisions first. Ordinary backend notes, titles, and
-   search hits are never a brain to adopt. A verified existing brain is not
-   initialized again. Inventory depth does not apply: full must not
-   overwrite it. Reuse the binding's `context-id` when v2 is valid.
-6. **Not in the registry.** Skip this step, step 7, and step 9 when step 5
-   linked a verified brain; persist at step 8 if needed, then hand off.
-   The questionnaire runs only when the `git-remote` lookup is an
-   authoritative miss — not a permission error, partial page, or search
-   miss — and no reusable v2 or agreeing legacy record names a project.
-   Run the single questionnaire in the next section. Multiple matches,
+   new project. With no v2 and no matching legacy, query only the
+   surface-resolved project (`mem_current_project(R)` + exact `jaiba/index`,
+   or exact sanitized `git-remote` candidate). Do not use fuzzy search or
+   scan unrelated projects.
+5. **Link.** If the direct lookup, or a valid binding, already resolves one
+   real external brain, verify the complete catalogue, full index
+   (`jaiba/index` on unified-project backends) and entry concepts, then link.
+   Do not seed or overwrite. Do not run the questionnaire below. Do not
+   prompt. A lookup hit with no local binding writes v2 at step 8 with the
+   resolved `backend.project` (if external), registry/logical `project-id`, a
+   fresh per-root `context-id`, and default `executive.storage`
+   (`local-traceless` for `observation-store`/traceless mode; opt-in
+   `external` only when `executive-capable: true` and explicitly chosen) — no
+   context question, and no other checkout's context. Obtain explicit
+   approval only for a new alias or a changed origin, and check collisions
+   first. Ordinary backend notes, titles, and search hits are never a brain
+   to adopt. A verified existing brain is not initialized again. Inventory
+   depth does not apply: full must not overwrite it. Reuse the binding's
+   `context-id` and `executive.storage` when v2 is valid.
+6. **Not in the registry / authoritative miss.** Skip this step, step 7, and
+   step 9 when step 5 linked a verified brain; persist at step 8 if needed,
+   then hand off. The questionnaire runs only when the scoped lookup is an
+   authoritative miss — not a permission error, partial page, or search miss
+   — and no reusable v2 or agreeing `2.x` legacy record names a project. Run
+   the single questionnaire in the next section. Multiple matches,
    partial/template state, or unknown ownership stop for reconciliation.
-   Do not create a second brain to get past a collision.
-7. After the questionnaire, use the project-id and context choice already
-   given in its third question. Do not ask either again. Only authorized
-   registry identities may be created here. Initial executive content
-   stays empty: no PRD, plan, tasks, or walkthrough. Verify each registry
-   write with a pre-read revision, full readback, and receipt before the
-   next write.
+   Do not create a second brain or duplicate backend project to get past a
+   collision.
+7. After the questionnaire, use the `project-id`, `context-id`, and
+   `executive.storage` choice already given in its third question. Do not ask
+   any of them again. Only authorized registry identities may be created here
+   (on unified-project backends, keep `backend.project` equal to
+   `mem_current_project(R)` — never create a second backend project). Initial
+   executive content stays empty: no PRD, plan, tasks, or walkthrough. Verify
+   each registry write with a pre-read revision, proportional verification
+   (full readback where contract §7 requires), and receipt before the next
+   write.
 8. Persist binding `v2` atomically via same-directory temp-file write +
    rename (`~/.jaiba/memory/bindings/<sha256(R)>.yaml.tmp.<pid>` →
    `~/.jaiba/memory/bindings/<sha256(R)>.yaml` via `mv -f` / `os.replace`,
-   `binding-format-version: "2"`) per `resolution.md` §4, and perform exact
-   readback verification of the routing fields before claiming it saved.
-   Do not create the file merely to test the path. Do not hash a URI, a
-   trailing slash, or a relative path. Do not write
+   `binding-format-version: "2"`, `contract.version: "2.0.0"`) per
+   `resolution.md` §6, and perform exact readback verification of the routing
+   fields (`contract.version`, `backend.project` on external adapters,
+   `surface`, `project.project-id`, `executive.{storage,context-id,handoff-state}`)
+   before claiming it saved. Do not create the file merely to test the path.
+   Do not hash a URI, a trailing slash, or a relative path. Do not write
    `~/.jaiba/memory/<host-agent-id>/`. `host-agent-id` is provenance
-   (`last-verified-by`), not a key. Never overwrite a malformed or
-   mismatched pre-existing binding silently. If write, rename, or readback
-   fails (or persistence is unavailable), remove any leftover temporary
-   file and obtain explicit session-only consent or stop. A session-only
-   selection is not the v2 file. Never mint a new context silently on every
-   session.
+   (`last-verified-by`), not a key. Never store `storage-profile`,
+   `conformance-status`, `active-procedure-reference`,
+   `procedure-provenance`, payloads, secrets, or install paths. Never
+   overwrite a malformed or mismatched pre-existing binding silently. If
+   write, rename, or readback fails (or persistence is unavailable), remove
+   any leftover temporary file and obtain explicit session-only consent or
+   stop. A session-only selection is not the v2 file. Never mint a new
+   context silently on every session.
 9. **Create, then depth.** A new project needs an authoritatively empty
    scope. Empty catalogue alone is not instrumentation.
    - **minimal** — registry project, empty context identity, and binding
      `v2` only. Do not create constitutive concepts. Say plainly that the
      project is not yet instrumented.
    - **full** — after that empty scope is verified, transition internally
-     to `initialize`'s external branch and populate the concept bundle.
-     Still write no repository file.
+     to `initialize`'s external branch and populate the plain UTF-8 Markdown
+     concept bundle. Still write no repository file.
    Linking an existing empty project uses the same depth choice. Linking
    a verified brain does not.
 10. **Automatically run `jaiba-doctor`** in the same flow: resolve the
     host's effective `jaiba-doctor` skill and execute the initial checkup
-    (memory coherence, local `.atl/tool-layout.md` probe, and reference
-    health) rather than stopping at a passive hand-off. If `jaiba-doctor`
-    is not installed or available for this agent, explicitly report the
-    missing skill and route to `jaiba-configure`; never fabricate a
-    checkup result or a synthetic `.atl/tool-layout.md`.
+    (memory coherence, orphaned `~/.jaiba/work/*` report without deletion,
+    local `.atl/tool-layout.md` probe, and reference health) rather than
+    stopping at a passive hand-off. If `jaiba-doctor` is not installed or
+    available for this agent, explicitly report the missing skill and route
+    to `jaiba-configure`; never fabricate a checkup result or a synthetic
+    `.atl/tool-layout.md`.
     Report verified versus unverified consumer capabilities. Later
     `conduct` / `ask` / `fast` or battery use needs its own effective
     surface procedure, callable tools, exact ownership, and approval.
     A green checkup alone grants no consumer mutation or activation
     authority. A binding or probe is not completed instrumentation.
 
-Report selected adapter/version, namespace/project/context IDs, sanitized
-identity, whether this run linked or created, inventory depth when it
-applied, verified catalogue/entry reads, binding path or session-only
-status, the exclude path or why exclusion was unavailable, mutation
-receipts/partial effects, gaps, and pending capability. State that no
-repository file was written, or name the one explicit override if the
-human left traceless for `AGENTS.md`.
+Report selected adapter/version, archetype, `executive-capable`,
+`contract.version: "2.0.0"`, `backend.project` (if external),
+`namespace`/`project-id`/`context-id`, `executive.storage` and
+`handoff-state`, sanitized identity, whether this run linked or created,
+inventory depth when it applied, verified catalogue/entry reads, binding path
+or session-only status, the exclude path or why exclusion was unavailable,
+mutation receipts (`ack` | `full-readback`) / partial effects, gaps, and
+pending capability. State that no repository file was written, or name the
+one explicit override if the human left traceless for `AGENTS.md`.
 
 ### Issue #17 C3 — one questionnaire, at most four questions
 
@@ -208,32 +245,42 @@ One topic per question. Unanswered questions block the action that needs
 them. Closed options where the answer space is closed.
 
 1. **Adapter / backend.** Confirm the already-selected external surface:
-   adapter id, version, and contract **1.1.0** consumer. Options: confirm
-   this surface, or stop. This is not a menu of every installed adapter
-   and not a silent switch. A different backend is a selection change:
-   stop and re-resolve. Ambiguous winning-level IDs are resolved by
-   SKILL.md's selection rule before this questionnaire, not inside it.
-   Declining does not fall back to filesystem.
-2. **Namespace.** Confirm or customize the JAIBA-owned namespace. The
-   default, when C4 below yields exactly one, is that sibling namespace.
-   No sibling suggestion means there is no default: the human supplies
-   the exact namespace or stops. Do not adopt the backend's default
-   project, a title, or a search hit. Do not mint `jaiba/v4/<ns16>/` or
-   any other namespace string.
-3. **Stable project-id.** This one question is the link-versus-create
-   decision, and it carries the per-root context choice so the
-   questionnaire stays at four.
+   adapter id, version, archetype, `executive-capable`, and contract
+   **2.0.0** consumer. Options: confirm this surface, or stop. This is not a
+   menu of every installed adapter and not a silent switch. A different
+   backend is a selection change: stop and re-resolve. Ambiguous
+   winning-level IDs are resolved by SKILL.md's selection rule before this
+   questionnaire, not inside it. Declining does not fall back to filesystem.
+2. **Namespace.** Confirm or customize the JAIBA-owned namespace (for
+   unified-project backends such as `jaiba-engram-memory` `2.0.0`, the
+   semantic prefix is `jaiba`, inside the project returned by
+   `mem_current_project(R)`). The default, when C4 below yields exactly
+   one compatible `2.x` sibling namespace, is that sibling namespace. No
+   sibling suggestion means there is no default: the human supplies the
+   exact namespace or stops (never adopt the backend's default project as
+   the namespace, a title, or a search hit, and never mint legacy
+   `jaiba/v3/` or `jaiba/v4/<ns16>/` strings).
+3. **Stable `project-id`, context, and `executive.storage`.** This one
+   question is the link-versus-create decision, and it carries the per-root
+   context and Split-Horizon storage choice so the questionnaire stays at
+   four.
    - **Link** — the human confirms an exact existing `project-id`. Exact
-     registry lookup and a collision check come first. A search hit is
+     registry/index lookup and a collision check come first. A search hit is
      not a match. If that id is a verified brain, link and do not seed;
      question 4 does not authorize an overwrite.
-   - **Create** — the human approves a new stable `project-id`. Do not
-     derive it from the directory basename, branch, or session.
-   - **Context**, in the same answer: default is a fresh context-id for
-     this canonical work root. An existing context is used only when the
-     human names it and an authoritative lookup plus single-writer
-     handoff succeeds. Do not pick the latest plan, a branch name, or
-     another checkout's context.
+   - **Create** — the human approves a new stable `project-id` (kept
+     distinct from `backend.project`). Do not derive it from the directory
+     basename, branch, or session.
+   - **Context & `executive.storage`**, in the same answer: default context
+     is a fresh `context-id` for this canonical work root; default storage is
+     `local-traceless` (`~/.jaiba/work/<repo-slug>-<sha12(R)>/contexts/<ctx>/`)
+     for `observation-store`/traceless mode, or `local-repo` (`.ai/work/`)
+     for `filesystem`. Opt-in `external` is offered **only** when
+     `executive-capable: true` (`semantic-fact-store` allows local only).
+     Note the Split-Horizon shareability warning when `local-traceless` is
+     selected. An existing context is used only when the human names it and
+     an authoritative lookup plus single-writer handoff succeeds. Do not pick
+     the latest plan, a branch name, or another checkout's context.
 4. **Inventory depth.** Minimal versus full bootstrap, as defined in
    step 9 above. Ask it even when question 3 might link a verified brain;
    if the lookup then shows a verified brain, report that depth was not
@@ -270,13 +317,15 @@ This root's own binding is not a sibling. Sibling means either:
   parent is `/` or the user home directory, that match is too broad —
   do not suggest from it.
 
-If one or more siblings have a configured namespace and those namespaces
-agree, suggest that existing string as question 2's default. Show the
-sibling's sanitized identity and adapter id beside it so confirmation is
-not blind. The example shape of an existing Engram namespace is
-`jaiba/v4/<sibling-ns16>/`; suggest the sibling's actual string, whatever
-it is. Do not synthesize a new `ns16`, and do not copy the sibling's
-`project-id` or `context-id`.
+If one or more `2.x` siblings have a configured namespace and those
+namespaces agree, suggest that existing string as question 2's default. Show
+the sibling's sanitized identity and adapter id beside it so confirmation is
+not blind. For unified-project `jaiba-engram-memory` `2.0.0`, the semantic
+namespace is `jaiba`; suggest the sibling's actual `2.x` namespace string,
+whatever it is. Skip legacy `1.x` namespaces (`jaiba/v3/` or
+`jaiba/v4/<ns16>/`) — never suggest them as a `2.0.0` default (route legacy
+siblings to offline migration if asked). Do not synthesize a new `ns16`, and
+do not copy the sibling's `backend.project`, `project-id`, or `context-id`.
 
 If sibling namespaces disagree, list the distinct strings as options
 inside question 2. Do not pick by recency, host order, or basename.
@@ -386,15 +435,17 @@ Also persist the `filesystem` `v2` binding atomically via same-directory
 temp-file write + rename (`~/.jaiba/memory/bindings/<sha256(R)>.yaml.tmp.<pid>`
 → `~/.jaiba/memory/bindings/<sha256(R)>.yaml` via `mv -f` / `os.replace`,
 followed by exact readback verification) (`binding-format-version: "2"`,
-`surface.adapter-id: "filesystem"`, `surface.namespace: "filesystem"`,
+`contract.version: "2.0.0"`, `surface.adapter-id: "filesystem"`,
+`surface.adapter-version: "built-in"`, `surface.namespace: "filesystem"`,
 `surface.registry-locator: ".ai/memory/index.md"`, deterministic
-`project.project-id` and `executive.context-id`,
-`executive.context-locator: ".ai/work"`) per `create-memory/references/resolution.md`
-so the project reaches **Level 3 (v3)** directly from bootstrap. Never
-overwrite a malformed or mismatched existing binding silently. If write,
-rename, or readback fails (or machine persistence is unavailable), remove
-any leftover temporary file and obtain explicit session-only consent or
-stop.
+`project.project-id`, `executive.storage: "local-repo"`,
+`executive.context-id: "ctx-<sha16(R)>"`,
+`executive.context-locator: ".ai/work"`, `executive.handoff-state: "active"`,
+omitting `backend`) per `create-memory/references/resolution.md` §6 so the
+project reaches **Level 3 (v3)** directly from bootstrap. Never overwrite a
+malformed or mismatched existing binding silently. If write, rename, or
+readback fails (or machine persistence is unavailable), remove any leftover
+temporary file and obtain explicit session-only consent or stop.
 
 **Edge case — the repo already has an `AGENTS.md`.** Do not overwrite it;
 that's likely the developer's own contract. Stop and ask, offering two
@@ -499,10 +550,10 @@ End with a short, honest report:
 - **Dripping bootstrap decisions.** Asking adapter, namespace, project-id,
   and inventory depth as separate turns, or adding a fifth question, when
   the project is not in the registry. One questionnaire, at most four.
-- **Inventing a namespace.** Minting `jaiba/v4/<ns16>/`, copying a
-  sibling `project-id`, or treating a sibling suggestion as already
-  approved. Suggest the existing sibling namespace as the default; the
-  human confirms it.
+- **Inventing a namespace.** Minting `jaiba/v4/<ns16>/`, copying a legacy
+  `1.x` namespace or sibling `backend.project`/`project-id`, or treating a
+  sibling suggestion as already approved. Suggest the existing `2.x` sibling
+  namespace as the default; the human confirms it.
 - **Using full depth to overwrite a linked brain.** Inventory depth
   applies to a new or still-empty project. A verified brain is linked,
   not re-initialized.

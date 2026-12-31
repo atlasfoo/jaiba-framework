@@ -809,6 +809,25 @@ class CheckToolsSsotAndAdapterTests(unittest.TestCase):
                 self.assertNotIn(payload, report)
                 self.assertNotIn(payload, res.stdout)
 
+    def test_packaged_contract_declares_memory_surface_2_0_0(self) -> None:
+        """The packaged contract check-tools syncs against is a 2.0.0 consumer.
+
+        Doctor and jaiba-configure ship identical contract copies; both
+        must declare `jaiba-memory-surface` 2.0.0 (legacy 1.x is not a
+        current consumer reference). The orchestrator-surface contract
+        stays at 1.x and is intentionally not pinned here.
+        """
+        text = PACKAGED_CONTRACT.read_text(encoding="utf-8")
+        self.assertIn("jaiba-memory-surface", text)
+        self.assertIn("2.0.0", text)
+        self.assertNotIn("jaiba-memory-surface 1.1.0", text)
+        self.assertNotIn("jaiba-memory-surface` **1.1.0**", text)
+
+        configure_copy = (
+            REPO_ROOT / "skills" / "jaiba-configure" / "assets" / "jaiba-contract.md"
+        )
+        self.assertEqual(text, configure_copy.read_text(encoding="utf-8"))
+
     def test_real_jaiba_orca_orchestrator_package_indexed_cleanly(self) -> None:
         """The real jaiba-orca-orchestrator skill validates and indexes without rejection."""
         with tempfile.TemporaryDirectory() as tmp:

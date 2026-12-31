@@ -31,8 +31,9 @@ Two things make `fast` safe rather than reckless:
    off early than to half-apply a change that needed a design.
 2. **It keeps the brain honest.** When the change is an unplanned
    adjustment to an *active* plan, `fast` records it only after the
-   developer confirms the change is correct. On filesystem it updates
-   local executive artifacts; on an external surface it hands the
+   developer confirms the change is correct. On local Split-Horizon storage
+   it surgically edits the work-dir artifacts directly (`local-repo` or
+   `local-traceless`); on an external surface it hands the
    confirmed amendment and read evidence to `conduct` for its authorized
    executive write, so the plan never drifts ahead of reality.
 
@@ -86,10 +87,10 @@ ask the developer; don't silently over- or under-scope
 > **globally** (e.g. `~/.claude/skills/`), shared across every
 > repository. Resolve memory via the effective `create-memory`
 > installation's `references/resolution.md` and
-> `references/memory-surface-contract.md` (`jaiba-memory-surface` contract version **1.1.0**), never
+> `references/memory-surface-contract.md` (`jaiba-memory-surface` contract version **2.0.0**), never
 > relative to this skill's installation. The built-in filesystem surface
 > maps to the selected checkout; an external surface uses its exact
-> standard binding `v2` (`~/.jaiba/memory/bindings/<sha256(canonical-work-root)>.yaml`, with legacy fallback to `~/.jaiba/memory/<host>/...` when present) and owned catalogue and may omit local `.ai/` and `AGENTS.md`.
+> standard binding `v2` (`~/.jaiba/memory/bindings/<sha256(canonical-work-root)>.yaml`, legacy host-keyed `~/.jaiba/memory/<hostAgentId>/*.yaml` records only when `v2` is absent, with `1.x`/`jaiba-engram-storage/{3,4}` bindings failing closed as `unsupported-version` — retain data intact, route to offline migration) and owned catalogue and may omit local `.ai/` and `AGENTS.md`. Executive artifacts resolve through the binding's Split-Horizon `executive.storage`: `local-repo` → `.ai/work/`, `local-traceless` → `~/.jaiba/work/<repo-slug>-<sha12(R)>/contexts/<ctx>/`, `external` → the surface's executive objects (opt-in, `executive-capable: true`); `handed-off` blocks local executive writes until `pull`/reconcile.
 >
 > A missing/unavailable binding, catalogue, page, or required read is a
 > failure, not proof of missing instrumentation or an empty plan. Stop any
@@ -140,9 +141,9 @@ Context loaded depends on execution context — detect which applies (see
    Skip entirely if the change touches no indexed integrations.
    
    Resolve the effective `create-memory` installation's
-   `references/resolution.md` and `references/memory-surface-contract.md` (contract version `1.1.0`);
-   use exact binding `v2` (`~/.jaiba/memory/bindings/<sha256(canonical-work-root)>.yaml`, falling back to legacy `~/.jaiba/memory/<host>/...` when present), project/context, and complete authoritative catalogues,
-   never previews or guessed paths.
+   `references/resolution.md` and `references/memory-surface-contract.md` (contract version `2.0.0`);
+   use exact binding `v2` (`~/.jaiba/memory/bindings/<sha256(canonical-work-root)>.yaml`; legacy host-keyed records only when `v2` is absent, `1.x` → `unsupported-version`), project/context, `executive.{storage,context-id,work-dir?,handoff-state}`, and complete authoritative catalogues,
+   never previews or guessed paths. Objects are read directly as native UTF-8 Markdown — no codec, Base64, or package-script step.
 
 **Plan adjustment** (an approved plan exists in the selected executive
 context and the change falls within its scope):
@@ -151,23 +152,29 @@ context and the change falls within its scope):
 2. **Resolve and catalogue** — revalidate the selected binding `v2` and exact
    project/context, completely enumerate its executive catalogue, then
    exact full-read the plan, tasks, walkthrough and gate instructions that
-   exist. On filesystem, this maps to `.ai/work/plan.md` and companion
-   files; on external surfaces, use logical objects, never local-path
+   exist. On local storage this maps to the Split-Horizon work-dir's
+   `plan.md` and companion files (`local-repo` → `.ai/work/`; `local-traceless`
+   → `~/.jaiba/work/<repo-slug>-<sha12(R)>/contexts/<ctx>/`); on external
+   surfaces, use logical objects read directly as Markdown, never local-path
    assumptions. Confirm the plan is approved/executing and establish its
    scope from these reads.
-3. **Record the read baseline** — retain revision/head evidence (`expected-head`) for every
-   executive object that may be amended. Before any authorized write,
-   re-read and compare those revisions/heads; after the write, exact-read and
-   verify complete intended content and relations. On external memory,
-   `conduct` owns executive writes and the single-writer handoff; fast
-   reports the confirmed adjustment and baseline evidence to conduct instead of
-   writing the backend or its executive objects itself. For surfaces with
-   the `executive-journal` capability (`MSV-005`), emit surgical `patch` operations
-   rather than requesting a monolithic full rewrite (tasks: `add-task{after, block}`,
-   `amend-task{id, block}`; plan: `append-to-section{heading: "Plan amendments", content: "..."}`
-   or `append-section{after, heading, content}`). If the surface lacks `patch` (legacy 1.0.x),
-   hand off the full updated object to conduct's single-writer update path with
-   `efficiency-warning: full-update-without-patch`.
+3. **Record the read baseline** — retain revision / full-object fingerprint
+   evidence for every executive object that may be amended. Before any
+   authorized write, re-read and compare those revisions/fingerprints; after
+   the write, verify per contract §7 (structured ACK for routine edits; full
+   readback for approved `external` artifacts). Amendments are **direct
+   surgical Markdown edits**, never a monolithic rewrite and never a journal
+   or codec step: on local storage, insert/retitle the task in the tasks
+   artifact, append the dated bullet to `plan.md`'s Plan amendments section,
+   and append the out-of-band block to `walkthrough.md` in place, failing
+   closed on 0 or >1 anchor matches without touching unrelated content; on an
+   external `observation-store`, the writer applies a native partial edit
+   (`mem_update(find, replace)` after confirming `find` occurs exactly once).
+   On external memory, `conduct` remains the sole executive writer; fast
+   reports the confirmed adjustment, the proposed surgical edits, and the
+   baseline evidence to conduct instead of writing the backend itself.
+   A `1.x` surface/binding refuses writes as `unsupported-version` and routes
+   to offline migration — it is never edited in place.
 
 > For plan adjustments, the selected executive context is re-resolved and
 > fully read; gate commands and TDD posture come from the exact tasks
@@ -206,9 +213,10 @@ pollute an unrelated plan or silently expand its approved scope.
    change** procedure in `references/plan-adjustment.md`. Stop here.
 2. **Determine context.** Free-standing vs. plan adjustment, using
    authoritative complete catalogue/full reads in the selected context;
-   for filesystem this is `.ai/work/plan.md`.
+   locally this is `plan.md` in the Split-Horizon work-dir (`local-repo` →
+   `.ai/work/`; `local-traceless` → `~/.jaiba/work/.../contexts/<ctx>/`).
 3. **Read preconditions** per context (see "Universal preconditions"
-   above). Gate commands come from `tasks.md § Gate Commands` for plan
+   above). Gate commands come from the tasks artifact's `§ Gate Commands` for plan
    adjustments, and from the selected surface's full-read gate concept (or
    filesystem `quality-gate` / legacy `constitution.md §6`) for
    free-standing changes.
@@ -246,7 +254,7 @@ pollute an unrelated plan or silently expand its approved scope.
      signal it wasn't `fast` work — reconsider triage.
 6. **Run the Phase Gate.** An executor's gate run does not replace this.
    For plan adjustments use the commands from
-   `tasks.md § Gate Commands`; for free-standing changes use the Phase
+   the tasks artifact's `§ Gate Commands`; for free-standing changes use the Phase
    Gate commands from the brain (`quality-gate` concept or `constitution.md §6`
    per layout). If it fails and the fix isn't itself atomic, stop and surface it.
  7. **Record, per context:**
@@ -257,20 +265,18 @@ pollute an unrelated plan or silently expand its approved scope.
       up by nothing.)
     - **Plan adjustment:** after the delegated code change (inline only
       if no executor is callable), **ask the developer to confirm the
-      change is correct**. For filesystem, only then update
-      local work artifacts per `references/plan-adjustment.md`. For an
-      external context, after confirmation hand off the evidence and
-      approved amendment to `conduct`, which alone performs serialized,
-      revision-checked, fully verified executive writes. On surfaces with
-      the `executive-journal` capability (`MSV-005`), emit surgical `patch`
-      operations (`add-task{after, block}`, `amend-task{id, block}`,
-      `append-to-section{heading, content}`, `append-section{after, heading, content}`,
-      `append-entry{content}`) rather than requesting a monolithic full rewrite.
-      If the surface lacks `patch` (legacy 1.0.x), hand off the full updated
-      object to conduct's single-writer update path with
-      `efficiency-warning: full-update-without-patch`. On any backend
-      access or verification failure, make no JAIBA-owned memory changes
-      and report the failure.
+      change is correct**. On local Split-Horizon storage, only then apply
+      the direct surgical Markdown edits per `references/plan-adjustment.md`
+      (pre-read revision/fingerprint rechecked; 0 or >1 anchor matches fail
+      closed). For an external context, after confirmation hand off the
+      evidence and approved amendment — expressed as proposed surgical
+      `find`/`replace` edits (or the full intended object content where a
+      partial edit cannot express it) — to `conduct`, which alone performs
+      serialized, revision-checked executive writes (native
+      `mem_update(find, replace)` for partial edits) with proportional
+      verification. There is no legacy journal/`patch`-op layer and no
+      codec. On any backend access or verification failure, make no
+      JAIBA-owned memory changes and report the failure.
 8. **Suggest a commit, don't run it.** Propose a conventional-commit
    message (`fix`, `chore`, `refactor`, `perf`, `docs`, …) inferred
    from the change. Run git only if the developer asks (`AGENTS.md`

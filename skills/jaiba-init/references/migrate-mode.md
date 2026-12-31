@@ -2,23 +2,24 @@
 
 ## Scope gate — existing filesystem layout conversion only
 
-Resolve the selected surface and canonical definitions using SKILL.md's
-Universal Preconditions before this mode. This is the existing optional
-**filesystem legacy → concept-bundle layout conversion**, not a
-surface-to-surface migration or external registry bootstrap. For an explicit
-surface transfer request, use `jaiba-init:migrate-surface` and
-`references/surface-migration.md` instead; on external selection without such
-a request, stop and clarify intent. Selection or binding approval is not
+Resolve the selected surface and canonical definitions (`jaiba-memory-surface`
+**2.0.0**) using SKILL.md's Universal Preconditions before this mode. This is
+the existing optional **filesystem legacy → concept-bundle layout conversion**,
+not a surface-to-surface migration, legacy `JAIBA3`/`JAIBA4` offline migration,
+or external registry bootstrap. For an explicit surface transfer or offline
+`1.x` (`JAIBA3`/`JAIBA4`) migration request, use `jaiba-init:migrate-surface`
+and `references/surface-migration.md` instead; on external selection without
+such a request, stop and clarify intent. Selection or binding approval is not
 import/activation authority. Do not combine layout conversion with surface
 transfer: a legacy source can migrate losslessly as legacy without conversion.
 
 For a selected filesystem brain the procedure below remains supported,
 including backup, literal gap carry-over, log-frontmatter backfill and the
 temporary dual-layout ambiguity until separately confirmed removal. Apply
-full-source revision comparisons, serialized writes and verified full
-readback/receipts after each write; changed/unknown outcomes stop
-dependent work, never claim atomic CAS. Keep original/unknown source
-material and approved identity mappings intact.
+full-source revision comparisons, serialized writes and verified receipts
+(`full-readback` mandatory for `log-entry` / activation) after each write;
+changed/unknown outcomes stop dependent work, never claim atomic CAS. Keep
+original/unknown source material and approved identity mappings intact.
 
 Convert a populated **flat** brain into the **concept bundle**. End
 state: `.ai/memory/` holds `index.md` plus one file per concept, every
@@ -406,22 +407,29 @@ v2 arrives from **Notice 2**), offer in the same conversation to complete
 **Level 3 (v3)**:
 
 1. **Migrate to a conforming installed memory surface (traceless mode):**
-   only if at least one conforming `category: memory-surface` adapter is
-   visible to this host (never offer `memory-surface-draft` adapters).
-   Always display the **traceless shareability warning** first: moving to a
-   surface with traceless mode enabled (omitting `.ai/` and `AGENTS.md`
-   from the repository) means JAIBA cannot guarantee the brain is shareable
-   across developers, machines, or clones, as that depends exclusively on
-   the surface backend itself. If chosen, chain into
+   only if at least one conforming `category: memory-surface` (`2.0.0`)
+   adapter is visible to this host (never offer `memory-surface-draft` or
+   `1.x` adapters). Always display the **Split-Horizon traceless shareability
+   warning** first: moving to a surface with traceless mode enabled (omitting
+   `.ai/` and `AGENTS.md` from the repository) means JAIBA cannot guarantee
+   the brain is shareable across developers, machines, or clones —
+   **constitutive memory** is shareable only through the surface backend's
+   own operation and synchronization, while **`local-traceless` executive
+   memory** (`~/.jaiba/work/<repo-slug>-<sha12(R)>/contexts/<ctx>/`) remains
+   **strictly machine-local** unless explicitly published via `push` or
+   switched to `executive.storage: external` (when
+   `executive-capable: true`). If chosen, chain into
    `jaiba-init:migrate-surface`. **Ambiguity guard:** if the developer
    deferred deleting `constitution.md`, `adr-log.md`, and
    `reference-index.md` above, **block** `migrate-surface` until the flat
    trio is deleted and the ambiguous dual-layout state is gone.
 2. **Stay on `filesystem` (Level v3):** add `jaiba-memory-surface:
    filesystem` to `AGENTS.md` frontmatter and persist + readback-verify
-   the `filesystem` `v2` binding at
+   the `filesystem` `v2` binding (`contract.version: "2.0.0"`,
+   `executive.storage: "local-repo"`, `executive.context-locator: ".ai/work"`,
+   `executive.handoff-state: "active"`, omitting `backend`) at
    `~/.jaiba/memory/bindings/<sha256(canonical-work-root)>.yaml` per
-   `create-memory/references/resolution.md`.
+   `create-memory/references/resolution.md` §6.
 
 ## Common failure modes
 

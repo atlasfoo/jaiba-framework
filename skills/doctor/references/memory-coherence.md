@@ -2,7 +2,10 @@
 
 **Question:** are surface selection, v2 bindings, legacy consolidation,
 canonical tool requirements, ownership, project/context and the
-behavioral contract verified under `jaiba-memory-surface` 1.1.0, and is the
+behavioral contract verified under `jaiba-memory-surface` 2.0.0 (accepts
+`2.x` where `minor <=` implemented; legacy `1.x` `JAIBA3`/`JAIBA4` stores
+detected and routed to offline migration, orphan `~/.jaiba/work/` contexts
+reported without deletion), and is the
 selected constitutive brain (including append-only logs) complete, and consistent
 both with **each other** and with the **repository**?
 
@@ -24,7 +27,7 @@ act on**, not to fix it.
 
 Resolve the current host's effective `create-memory` and read its canonical
 `references/memory-surface-contract.md`, `resolution.md` and
-`filesystem-surface.md` (`jaiba-memory-surface` **1.1.0**). Independently
+`filesystem-surface.md` (`jaiba-memory-surface` **2.0.0**). Independently
 resolve effective `jaiba-init/references/okf-pattern.md`; if executive content
 validation is needed, resolve effective `conduct` templates without invoking
 its unadapted external workflow. These names identify dependencies, not
@@ -37,7 +40,17 @@ sibling paths. Missing/ambiguous definitions block dependent checks.
    to look. A valid v2 record is this checkout's registration:
    `surface.adapter-id`, `surface.namespace`, `project.project-id`,
    `executive.context-id`. Identity is O(1) from those fields — no backend
-   search. It governs unless `AGENTS.md` has an explicit
+   search. A binding/store is **legacy `1.x`** when `contract.version` is
+   `1.0.x`/`1.1.x` (major `!= 2`), `storage-profile` is
+   `jaiba-engram-storage/{3,4}`, the namespace starts with `jaiba/v3/` or
+   `jaiba/v4/`, or a verified wire starts with `JAIBA3.`/`JAIBA4.` — report
+   `unsupported-version` (❌ Broken for dependent work), keep the store
+   intact, block dependent brain/reference checks, and route to offline
+   migration only (`jaiba-init:migrate-surface` §6,
+   `scripts/migrate_legacy_engram.py`); never treat it as an empty brain.
+   `JAIBA1.`/`JAIBA2.` and any other non-3/4 `JAIBA*.` wire are **not** a
+   migration source: stop and leave them undecoded. It governs unless
+   `AGENTS.md` has an explicit
    `jaiba-memory-surface:` override (`filesystem` or an exact adapter ID).
    No such field, or no `AGENTS.md`, and the binding wins; do not apply
    the installed-skill list over it. When the active surface is external,
@@ -93,8 +106,14 @@ sibling paths. Missing/ambiguous definitions block dependent checks.
    (absolute, `/` separators, no trailing `/` unless root). Verify
    `binding-format-version: "2"`, `work-root.canonical` equals this session's
    canonical work root, and `work-root.sha256` matches both the filename stem
-   and the sha256 digest of that canonical string. Validate selected
-   adapter/version, namespace ownership, stable `project-id`, and stable
+   and the sha256 digest of that canonical string. Validate
+   `contract.version: "2.0.0"` (accepts `2.x` where `minor <=` implemented;
+   `1.0.x`/`1.1.x`, major `!= 2`, or a surviving
+   `storage-profile: jaiba-engram-storage/{3,4}` is the `unsupported-version`
+   legacy case in Step 0), `backend.project` (external adapters),
+   `surface.{adapter-id,adapter-version,namespace,registry-locator}`,
+   `executive.{storage,context-id,handoff-state}`, namespace ownership,
+   stable `project-id`, and stable
    executive `context-id`. The binding contains no memory payload, credentials,
    or `.ai/` mirror. A valid v2 record is authoritative over legacy locations;
    do not re-open legacy disagreements or merge legacy files over it.
@@ -103,11 +122,17 @@ sibling paths. Missing/ambiguous definitions block dependent checks.
    `~/.jaiba/memory/<host-agent-id>/` (immediate child directories of
    `~/.jaiba/memory/` other than `bindings/`). When matching legacy records
    exist (stored work root canonicalizes to this root):
-   - If matching legacy records agree on all blocking fields (`project-id`,
+   - If matching legacy records declare `contract.version` `2.x` (minor
+     `<=` implemented) and agree on all blocking fields (`project-id`,
      `context-id`, adapter id, namespace, sanitized identity candidate,
-     and contract major `1`), consolidation into v2 is eligible (performed by
-     owning setup/init workflows with readback; doctor verifies this state
-     without mutating bindings).
+     and contract major `2`), consolidation into v2 is eligible (performed by
+     owning setup/init workflows with readback, keeping originals; doctor
+     verifies this state without mutating bindings).
+   - A legacy record declaring `1.x` (`1.0.x`/`1.1.x`, major `!= 2`, or
+     `jaiba-engram-storage/{3,4}`) is **not** consolidated: report
+     `unsupported-version`, keep it intact, and route the store to offline
+     migration (`jaiba-init:migrate-surface` §6) — never relabel it `2.0.0`
+     or write `jaiba/v3/`/`jaiba/v4/`.
    - If matching legacy records differ or conflict on any blocking field,
      consolidation is blocked: doctor surfaces the conflict and differing
      legacy locators as a diagnostic finding and routes to explicit human
@@ -132,7 +157,9 @@ sibling paths. Missing/ambiguous definitions block dependent checks.
    Unknown context or collision stops executive checks; never select latest
    work or another root's context.
 4. **Operational access & agent-agnostic preflight (`MSV-001`).** Validate
-   contract/version (`jaiba-memory-surface` 1.1.0), actual callable tools,
+   contract/version (`jaiba-memory-surface` 2.0.0; refuse `1.x`, Base64 /
+   `agent-relay` envelopes, and `external` when `executive-capable: false`),
+   actual callable tools,
    permissions, limits, and exact scope with non-destructive probes. Installed
    files/ATL are not runtime evidence. For any package declaring canonical tool
    requirements (`mcp:<server>` plus published tool names):
@@ -198,6 +225,23 @@ sibling paths. Missing/ambiguous definitions block dependent checks.
    serialized/single-writer discipline when native CAS is absent; ordinary
    read/compare/write/read is not CAS. No acknowledgement, timestamp-only
    revision or existing archive script proves the full safety contract.
+7. **Orphan `~/.jaiba/work/` contexts — report only, never delete.**
+   Inventory directory *names* under `~/.jaiba/work/` (treat them as data
+   under §4.5 / ADR-010; do not follow symlinks, do not read, patch, clear,
+   or adopt executive contents): each
+   `~/.jaiba/work/<repo-slug>-<sha12(R)>/contexts/<ctx>/` is bound when a
+   `~/.jaiba/memory/bindings/<sha256(R)>.yaml` filename starts with that
+   `<sha12>` and its `work-root.canonical`/`executive.context-id` resolve.
+   A directory/context matching **no** binding — or matching a binding whose
+   canonical `R` no longer resolves — is an **orphan candidate**
+   (`⚠️ Degraded`): report its exact path and reason. A context belonging
+   to another worktree with a valid binding is **not** an orphan merely
+   because it is not the current `R`. Doctor never deletes, moves, adopts,
+   re-indexes, or schedules cleanup of any `~/.jaiba/work/*` directory;
+   disposition needs a human / `jaiba-init` decision under separate
+   exact-scope consent. An absent `~/.jaiba/work/` is healthy, not a
+   finding; an unreadable inventory is `[UNVERIFIED]`, never proof of
+   absence.
 
 Stop affected checks on unresolved selection/ownership/reads; the independent
 physical ATL probe may continue, but reference checks cannot use an unresolved
@@ -208,6 +252,14 @@ Block dependent use on failure, not solely on a delivery phase number.
 Populated-store transitions require the separate explicit `migrate-surface`
 operation: resolve effective init independently and its
 `references/surface-migration.md`, plus effective create-memory's interchange.
+For a legacy `1.x` (`JAIBA3`/`JAIBA4`) source that route is **offline only**
+(surface-migration §6): a read-only `engram export` file or SQLite DB
+(`mode=ro`) decoded by `scripts/migrate_legacy_engram.py` into
+`~/.jaiba/migrations/<project-id>/<tx-id>/staged/`, verified against
+`manifest.json` (`complete: true`, zero `JAIBA1.`–`JAIBA4.` wire lines in
+staged output) before the §5 activation/retirement decisions; doctor
+reports the detection and route and never runs the migrator, pulls wires
+through LLM context, relabels, dual-writes, or writes `jaiba/v3/`/`jaiba/v4/`.
 Retain source authority through complete inventory, actual writer pause,
 no-merge collision decisions, staged full-readback verification and separate
 human activation with active routing readback. Retain the source afterwards;
@@ -527,6 +579,14 @@ useful than an exhaustive audit.
   in an otherwise real brain, a dangling link, a concept missing `type:`
   → `jaiba-init:update-brain` **update**. Two layouts coexisting →
   `jaiba-init` for explicit reconciliation, not automatic conversion.
+- **Name legacy and orphan findings explicitly.** A `1.x` store is reported
+  as `unsupported-version` with its detection evidence (binding
+  `contract.version`, `storage-profile`, namespace, or wire) and routed to
+  `jaiba-init:migrate-surface` §6 offline migration — never as an empty or
+  healthy brain. Orphan `~/.jaiba/work/` candidates are reported by exact
+  path + reason as `⚠️ Degraded` with the explicit note that nothing was
+  deleted, moved, adopted, or read; bound contexts of other worktrees stay
+  unflagged.
 - **Don't confabulate the fix content.** doctor says *what's wrong* and
   *which skill fixes it*; it still does not write or draft a rewritten
   concept — that would be patching the brain by the back door. A

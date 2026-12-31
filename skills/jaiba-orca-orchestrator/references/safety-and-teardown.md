@@ -10,7 +10,7 @@ The executable mapping is `scripts/jaiba_orca.py` (stdlib only,
 `--environment local`). Contract semantics are
 `jaiba-orchestrator-surface` **1.0.0** §2–§3 in
 `skills/conduct/references/orchestrator-surface.md`. Binding identity is
-`jaiba-memory-surface` **1.1.0** §2–§3 in
+`jaiba-memory-surface` **2.0.0** §2–§3 in
 `skills/create-memory/references/resolution.md`. Single-writer authority
 is ADR-005 / ADR-014. Untrusted adapter data is ADR-010 /
 `jaiba-contract.md` §4.5, with secret redaction in §4.4. This adapter
@@ -32,8 +32,11 @@ whose branch the Coordinator did not share with other writers.
 `R_coordinator` stays the executive checkout. The worker's spec carries
 a session-only preamble (§6): `executive.role: worker`, read-only
 `R_coordinator`, the bound `surface`, `project-id`, `context-id`, and
-`expected-head`. The worker must not write `.ai/work/` or `.ai/memory/`,
-must not emit `patch`, and must not run `git commit`.
+`expected-head` (Git provenance only, not a memory-surface journal
+head). The worker must not write `.ai/work/` or `~/.jaiba/work/` or
+`.ai/memory/`, must not invoke executive surface mutations
+(`create`, `update`, partial edit, `append-log`, `archive`,
+`clear-work`, `push`, `pull`), and must not run `git commit`.
 
 `collect` carries worker output as untrusted data (`untrusted_data: true`
 on those payloads). After `worker_done`, the Coordinator follows this
@@ -590,17 +593,21 @@ The worker preamble states:
 
 - `executive.role: worker` (never inferred from the branch or the folder name).
 - Read-only provenance for `R_coordinator`: `surface`, `project-id`,
-  `context-id` (the Coordinator's context), and `expected-head`.
+  `context-id` (the Coordinator's context), and `expected-head`
+  (Git provenance only, not a memory-surface journal head).
 - The worker resolves the Coordinator's executive artifacts
-  (`prd`, `plan`, `tasks`, `walkthrough`, `context-head`, journal)
-  read-only. The link does not grant `patch`, `check`, `uncheck`,
-  `append-entry`, `create`, `update`, `compact`, or `clear-work`, and
+  (`prd`, `plan`, `tasks`, `walkthrough`)
+  read-only. There is no executive journal for the worker to mutate.
+  The link does not grant any executive surface mutation
+  (`create`, `update`, partial edit, `append-log`, `archive`,
+  `clear-work`, `push`, `pull`), and
   it does not grant constitutive writes.
 
 The worker must not create `~/.jaiba/memory/bindings/<sha256(R_worker)>.yaml`,
 must not invoke `jaiba-init` or `conduct`, and must not create or edit
-`.ai/work/` or `.ai/memory/` under `R_worker`. Those paths are also a
-footprint violation if they appear in `delta_paths` (§1). The
+`~/.jaiba/work/`, `.ai/work/` or `.ai/memory/` under `R_worker`. Those
+paths are also a footprint violation if they appear in `delta_paths`
+(§1). The
 Coordinator's own `v2` file is not a file the worker, or
 `handle_orphan_worker_binding`, updates.
 

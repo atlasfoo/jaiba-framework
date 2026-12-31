@@ -112,6 +112,10 @@ Its full read/write footprint:
 `settings*.json` (or any other hook/permission config), or anything else in
 host config folders beyond the paths listed above. `~/.jaiba/memory/bindings/`
 is owned by Step 0 / `jaiba-init` and is never written by `jaiba-configure`.
+Likewise `~/.jaiba/work/` is documented here **outside `jaiba_ssot.py`**:
+`jaiba_ssot.py project` neither creates, projects, migrates nor deletes it —
+it is `conduct`'s Split-Horizon executive storage (step 4), never this
+skill's footprint.
 Even though it has filesystem access to `~/.jaiba/` and host config roots, its
 read/write surface is exactly what's enumerated here — nothing broader.
 
@@ -792,7 +796,12 @@ Read [Memory surface setup](references/memory-surfaces.md) before this step.
 Resolve the host's effective `create-memory` installation and its canonical
 `references/memory-surface-contract.md`, `resolution.md` and
 `filesystem-surface.md` independently through host resolution, never through
-sibling paths or this checkout. Missing, ambiguous or incompatible definitions
+sibling paths or this checkout, under `jaiba-memory-surface` **2.0.0**
+(native UTF-8 Markdown objects; legacy `1.x` bindings/adapters fail closed
+as `unsupported-version` and route to offline migration; FTS5 search
+(`mem_search`/`mem_context`) is enabled only for unknown `log-entry`
+(`log`) / `decision` (`adr`) discovery and never proves absence).
+Missing, ambiguous or incompatible definitions
 block dependent discovery/selection claims; finish reporting independent core
 setup without improvising the contract. Update mode does not run this step.
 
@@ -822,6 +831,20 @@ confirm it matches `<ref>` stripped of its leading `v` (e.g.,
 `v4.1.0` -> `4.1.0`); a missing/mismatched version is an integrity
 failure, not a clean install.
 Installation is not activation, instrumentation, migration or MCP verification.
+
+**Split-Horizon executive storage (documented outside `jaiba_ssot.py`).**
+Executive artifacts live per binding `executive.storage`: `local-repo` →
+`.ai/work/` (filesystem default); `local-traceless` →
+`~/.jaiba/work/<repo-slug>-<sha12(R)>/contexts/<ctx>/` (zero repo files,
+strictly machine-local unless `push`ed or switched to opt-in `external`
+when `executive-capable: true`). Configure only *documents* this layout:
+no `jaiba_ssot.py` subcommand creates, projects, migrates, reports-as-orphan
+or deletes `~/.jaiba/work/` (orphan reporting is `jaiba-doctor`'s), and
+`conduct` remains its sole writer — workers never write there or to
+`.ai/work/`. The projected base agents in `assets/agents/*.md` carry the
+same `2.0.0` consumer reference, the `~/.jaiba/work/` write ban, and (for
+`researcher`, `business-analyst`, `code-analyst`, `verify`) FTS5
+`log-entry`/`decision` discovery.
 
 Do not change a binding during inspection, create/register a project, choose
 an executive context, or invoke consumers to test setup. Subsequent external

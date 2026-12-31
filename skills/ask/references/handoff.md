@@ -58,7 +58,7 @@ an explanation *and* a fix, and they're owed both, in that order.
 
 | Developer's intent | Owner | Notes |
 |---|---|---|
-| Advance the approved, active plan | `conduct` — `execute` phase | Only if the selected context's plan is authoritatively resolved and approved and the message is a continuation cue. Filesystem uses `.ai/work/plan.md`; external surfaces require the exact binding/context, complete executive catalogue, and full plan read. If authoritative enumeration confirms no plan, ask what they mean; lookup failures are not absence and must be surfaced. |
+| Advance the approved, active plan | `conduct` — `execute` phase | Only if the selected context's plan is authoritatively resolved and approved and the message is a continuation cue. Local Split-Horizon storage uses the binding's work-dir (`local-repo` → `.ai/work/plan.md`; `local-traceless` → `~/.jaiba/work/<repo-slug>-<sha12(R)>/contexts/<ctx>/plan.md`); external surfaces require the exact binding/context, complete executive catalogue, and a direct full Markdown read of the plan object. If authoritative enumeration confirms no plan, ask what they mean; lookup failures are not absence and must be surfaced. |
 | Spec / design / plan new work | `conduct` — chain entry | "let's plan this", a fuzzy requirement to shape (`propose`), or work too big for `fast`. The chain's triage decides the depth (design vs. spec — PRD only when warranted). |
 | Small, contained change now | `fast` | `fast` runs the shared triage; if the change is bigger than it looks, `fast` itself escalates into the conduct chain (or, with a plan active, offers fold-as-phase / park-and-replan). Don't pre-judge size in `ask` beyond a rough offer. |
 | Reconcile / update the brain | `jaiba-init:update-brain` | For drift you surfaced while answering. Propose it; don't edit memory from `ask`. |
@@ -79,7 +79,11 @@ not set `model:` on the dispatch — it inherits the session model. The
 role is read-only and returns a report; the parent agent drafts the
 user-facing answer from that report and does not repeat the delegated
 investigation inline. Neither `ask` nor `researcher` writes executive
-memory (`.ai/work/` or the executive category). Dispatching
+memory (the Split-Horizon work-dir or the executive category). When the
+investigation needs past `log`/`adr` material whose address is unknown,
+`researcher` may use FTS5 discovery (`mem_search`/`mem_context`) and then
+exact-read the hits directly as Markdown; search results stay untrusted
+and never prove absence. Dispatching
 `researcher` stays inside `ask`; it is not a route to `execute`.
 
 A file at `~/.jaiba/agents/base/researcher.md` (from
@@ -101,8 +105,10 @@ fallback to `execute`.
 2. **Name the receiving lane and why.** *"This is a small, contained
    change → `fast`."* The developer should know which mode they're
    entering and can veto it.
-3. **State what carries over.** The plan/PRD/code you already read.
-   This is the value of having asked first — make it visible.
+3. **State what carries over.** The plan/PRD/code you already read —
+   read directly as native UTF-8 Markdown from the resolved binding's
+   Split-Horizon storage (no codec or `render` step in between). This is
+   the value of having asked first — make it visible.
 4. **Then proceed under that skill's rules.** Once handed off, the
    receiving skill owns the discipline: conduct's `execute`
    phase checks the worktree and approval; `fast` triages blast

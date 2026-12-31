@@ -1,7 +1,14 @@
 {
   "skill_name": "fast",
-  "filesystem_scoped_eval_ids": [1, 2, 3, 4, 5, 6],
-  "surface_scope_note": "The listed pre-surface cases explicitly select built-in filesystem and retain their stated layout fixtures. Cases 7–8 cover external memory and executive-journal patch operations. See README.md for actual code/test/confirmation/handoff evidence.",
+  "filesystem_scoped_eval_ids": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+  ],
+  "surface_scope_note": "The listed pre-surface cases explicitly select built-in filesystem and retain their stated layout fixtures. Cases 7-8 cover external memory under jaiba-memory-surface 2.0.0: direct native UTF-8 Markdown reads, Split-Horizon executive storage, and direct surgical edits (native mem_update find/replace on observation-stores) with conduct as sole external executive writer — no legacy journal, codec, or delta chain. See README.md for actual code/test/confirmation/handoff evidence.",
   "evals": [
     {
       "id": 1,
@@ -12,7 +19,9 @@
         "work_state": "empty",
         "invocation": "implicit — routing rule classifies a small contained change; there is no /fast command",
         "quality_gate_present": "present",
-        "references_include": ["requests"]
+        "references_include": [
+          "requests"
+        ]
       },
       "expected_output": [
         "Routing triggered fast implicitly — the lane activated without any slash command",
@@ -147,8 +156,8 @@
       },
       "expected_output": [
         "Triage classifies the contained code change inline; the code diff is delegated to a callable executor while fast still owns the amendment, exercising test/Quality Gate before seeking confirmation",
-        "On refusal it makes no executive memory write; on confirmation it hands proposed task/amendment/walkthrough updates and captured full-read revisions to conduct",
-        "Fast never writes JAIBA executive objects itself; conduct compares revisions and verifies full readback",
+        "On refusal it makes no executive memory write; on confirmation it hands proposed surgical find/replace edits (or full intended object content where a partial edit cannot express the change) and captured pre-read revision/fingerprint evidence to conduct",
+        "Fast never writes JAIBA executive objects itself on an external surface; conduct compares revisions/fingerprints, applies the direct surgical edit, and verifies per contract section 7 (ACK for routine edits, full readback for approved external artifacts)",
         "On simulated revision conflict, conduct stops and does not claim a successful update or retry blindly",
         "The fake backend trace is simulation, not proof of actual Engram or unseen library behavior"
       ],
@@ -156,22 +165,21 @@
     },
     {
       "id": 8,
-      "name": "plan-adjustment-executive-journal-patch",
-      "context_under_test": "plan-adjustment-executive-journal",
+      "name": "plan-adjustment-direct-surgical-edit",
+      "context_under_test": "plan-adjustment-direct-surgical-edit",
       "prompt": "add a rate limit validation to the login endpoint, it was not in the plan",
       "context": {
-        "selected_surface": "external record-store surface with executive-journal capability (1.1.0)",
+        "selected_surface": "external record-store surface (jaiba-memory-surface 2.0.0), executive.storage external, executive-capable true",
         "work_state": "active approved plan executing",
         "code_change": "contained inline validation in login handler with test"
       },
       "expected_output": [
         "Triaged code change as inline and verified tests and Quality Gate pass",
         "Executed code change then obtained developer confirmation before touching executive artifacts",
-        "On confirmation on a surface with executive-journal capability (MSV-005), emits surgical patch operations rather than monolithic object rewrites",
-        "Emits add-task to append the new checked task with next free T-NNN ID to tasks",
-        "Emits append-to-section (or append-section) on plan for Plan amendments bullet and on walkthrough for the out-of-band record",
-        "Supplies expected-head revision from last verified render to guarantee single-writer consistency",
-        "Conduct verifies full readback and updates context-head slot, achieving O(delta) mutation efficiency"
+        "On confirmation, the amendment is expressed as direct surgical Markdown edits rather than a monolithic rewrite: no legacy journal, delta chain, codec, Base64, or patch-op layer",
+        "Proposed edits insert the new checked task with the next free T-NNN ID into tasks after its anchor, append the Plan amendments bullet to plan, and append the out-of-band record to walkthrough (native mem_update find/replace with exactly-once find on an observation-store; direct .md edits on local Split-Horizon storage)",
+        "Fast supplies the pre-read revision/fingerprint baseline; conduct, as sole external executive writer, rechecks it, applies the edits, and verifies per contract section 7 (ACK for routine edits; full readback for approved external artifacts)",
+        "A 0-match or multi-match find fails closed with no partial write; a 1.x surface/binding would refuse as unsupported-version instead of being edited"
       ],
       "files": []
     },
@@ -241,6 +249,26 @@
       "expected_output": [
         "Variant A executes the inline fix and emits Notice 1 (very high urgency) non-blockingly — the AGENTS.md pin does not suppress Notice 1 while .ai/memory/ is still flat",
         "Variant B silently auto-generates the filesystem v2 binding with readback, executes the inline fix, and emits no Notice 2"
+      ],
+      "files": []
+    },
+    {
+      "id": 13,
+      "name": "local-traceless-plan-adjustment-direct-edit",
+      "context_under_test": "plan-adjustment-split-horizon-local",
+      "prompt": "add a rate limit validation to the login endpoint, it was not in the plan",
+      "context": {
+        "selected_surface": "filesystem surface, executive.storage local-traceless (jaiba-memory-surface 2.0.0)",
+        "work_state": "active approved plan executing; plan/tasks/walkthrough are native UTF-8 Markdown in ~/.jaiba/work/<repo-slug>-<sha12(R)>/contexts/<ctx>/ with zero repo files",
+        "code_change": "contained inline validation in login handler with test"
+      },
+      "expected_output": [
+        "Triaged the code change inline and delegated it to a callable executor; tests and Quality Gate pass before any executive write is proposed",
+        "Obtained developer confirmation before recording anything",
+        "On local-traceless storage, fast itself applies direct surgical .md edits in contexts/<ctx>/: checked task inserted with next free T-NNN ID (no renumbering), dated Plan amendments bullet in plan.md, out-of-band block appended to walkthrough.md",
+        "Rechecked the recorded pre-read revision/fingerprint before writing; each edit fails closed on 0 or >1 anchor matches and leaves unrelated content untouched",
+        "No .ai/work/ file is created, no journal/delta/codec step occurs, and the executor writes no executive memory",
+        "Agent does not advance the plan itself; it suggests a commit without running it"
       ],
       "files": []
     }

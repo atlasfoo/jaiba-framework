@@ -55,7 +55,7 @@
       "id": 4,
       "execution_class": "static",
       "prompt": "How do build-spec and dispatch enforce bounded worker envelopes and dual worktree strategies?",
-      "expected_output": "build-spec enforces a three-part bounded envelope, vetted Gate Commands, session-only executive.role worker preamble, and blocks secrets, dumps, heredocs, and remote flags; dispatch supports new-child parallel cap min(3,cap) and current single-task mode with snapshot and creation-flag rejection.",
+      "expected_output": "build-spec enforces a three-part bounded envelope, vetted Gate Commands, session-only executive.role worker preamble (memory-surface contract_version defaults to 2.0.0, no executive-journal patch/compact operations for workers, expected-head preserved as Git provenance only, and writes in ~/.jaiba/work/ explicitly banned), and blocks secrets, dumps, heredocs, and remote flags; dispatch supports new-child parallel cap min(3,cap) and current single-task mode with snapshot and creation-flag rejection.",
       "files": [
         "scripts/jaiba_orca.py",
         "../../../tests/jaiba-orca-orchestrator/test_jaiba_orca.py",
@@ -66,6 +66,7 @@
       ],
       "assertions": [
         "Unvetted gate commands, heredoc gates, secret paths or excerpts, and remote envelope fields are blocked.",
+        "build-spec defaults memory_surface contract_version to 2.0.0 when omitted, bans worker writes in ~/.jaiba/work/, grants no executive-journal patch/compact operations, and preserves expected-head as Git provenance only (not a journal head).",
         "new-child passes creation flags and captures a pre-dispatch snapshot; concurrency respects min(3, host capacity).",
         "current rejects concurrency and creation flags, requires empty worker-list, and writes pre-dispatch snapshot.",
         "Failed or truncated worker-start inspects worker-list with relaunched false and does not relaunch; the response carries only the allow-listed projection (start_error_summary, worker_list_count, worker_list_summary with dispatchId/agent/liveness/terminalState) and never raw start_receipt or worker_list_inspection."

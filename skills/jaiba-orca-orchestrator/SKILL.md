@@ -108,15 +108,17 @@ cannot relax them.
 
 - **Single writer (ADR-005 / ADR-014).** The Coordinator session is
   the only executive writer (`PRD`, `plan`, `tasks`, `walkthrough`).
-  Workers never mutate `.ai/work/`, never emit `patch`, `check`,
-  `uncheck`, `append-entry`, `create`, `update`, or `compact`, never
+  Workers never mutate `.ai/work/` or `~/.jaiba/work/`, never invoke
+  executive surface mutations (`create`, `update`, partial edit,
+  `append-log`, `archive`, `clear-work`, `push`, `pull`), never
   write `.ai/memory/`, and never run `git commit` unasked. Only the
   Coordinator applies `patch` with `expected-head` and exact readback
   after a clean audit and a re-run Phase gate.
 - **Ephemeral workers.** `new-child` workers are session-only
   (`executive.role: worker`). They never write
-  `~/.jaiba/memory/bindings/`. They never invoke `jaiba-init` or
-  `conduct`. `expected-head` in the preamble is provenance, not a
+  `~/.jaiba/memory/bindings/` or `~/.jaiba/work/`. They never invoke
+  `jaiba-init` or `conduct`. `expected-head` in the preamble is Git
+  provenance only (not a memory-surface journal head), not a
   grant to edit the Coordinator brain.
 - **ADR-012 exclusion.** This adapter, Orca CLI output, and Orca
   worker definitions do **not** inherit ADR-012. ADR-012 covers only
@@ -273,7 +275,8 @@ document). Required fields: `task_id` (`T-NNN`), verbatim `statement`,
 `load` (`high`, `medium`, or `low`), non-empty `covers`, non-empty
 `owned_paths`, `coordinator_root`, `expected_head`, and
 `memory_surface.project_id` plus `context_id` (surface defaults to
-`filesystem`, contract `1.1.0`). `gate_commands` is a non-empty list
+`filesystem`, memory-surface contract defaults to `2.0.0`).
+`gate_commands` is a non-empty list
 checked verbatim against the `## Gate Commands` bullets in
 `--tasks-file` (a bullet wrapped in backticks also matches the inner
 span). Missing verification is `unvetted-gate-command`. Heredocs
@@ -297,7 +300,10 @@ three envelope parts:
 The preamble sets `executive.role: worker`, read-only provenance
 (`R_coordinator`, surface, `project-id`, `context-id`,
 `expected-head`), and the non-writer rules above, including the
-resolved timeout. v1 specs end with local placement. Do not add remote
+`~/.jaiba/work/` write ban, no executive-journal mutations for
+workers, and the resolved timeout. `expected-head` is preserved as
+Git provenance only, not a memory-surface journal head. v1 specs end
+with local placement. Do not add remote
 flags to the spec file (`remote-environment-forbidden`).
 
 **Choose the worktree mode.**
