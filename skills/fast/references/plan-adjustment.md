@@ -48,9 +48,10 @@ human stays in the loop on every scope change (`AGENTS.md` §2.4, §2.8).
   by authoritative reads (local: `plan.md` in the Split-Horizon work-dir; external:
   resolved standard binding `v2` at `~/.jaiba/memory/bindings/<sha256(canonical-work-root)>.yaml`
   — legacy host-keyed records only when `v2` is absent, `1.x` → `unsupported-version` —
-  exact context including `executive.{storage,context-id,handoff-state}`,
-  complete executive catalogue, and exact full reads of plan/tasks and relevant
+  exact context including `executive.{storage,context-id,handoff-state}`, complete executive catalogue (`external` only), and exact full reads of plan/tasks and relevant
   walkthrough objects under contract `jaiba-memory-surface` **2.0.0**).
+- `executive.handoff-state` is not `handed-off`; a handed-off local copy is stale
+  and blocks the adjustment until `conduct` runs `pull`.
 - The change triaged `inline` (shared triage).
 - The change falls inside or adjacent to the plan's scope. If it's
   unrelated to the plan, treat it as **free-standing** instead — don't

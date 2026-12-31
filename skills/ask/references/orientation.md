@@ -49,20 +49,24 @@ binding `v2` (`~/.jaiba/memory/bindings/<sha256(canonical-work-root)>.yaml`,
 legacy host-keyed records only when `v2` is absent; `1.x` → `unsupported-version`),
 its Split-Horizon `executive.{storage,context-id,work-dir?,handoff-state}`,
 project ID and executive context through the canonical references above under contract version **2.0.0**.
-The binding's `executive.storage` then decides where to read: local storage is
-the work-dir files; `external` is the surface's executive objects.
-Enumerate the complete owned executive catalogue for that context
-(consume all pages and confirm completion/consistency). Follow the strict deterministic path:
-`binding` → read context/project catalogue → exact logical addresses/IDs → **direct read as native UTF-8 Markdown**
-(exact `.md` file in the selected work-dir, or exact-ID read on the external
-surface). No codec, package-script `render` step, Base64, or opaque envelope.
+Then decide where to read from two binding fields, `executive.storage` and
+`executive.handoff-state`, whatever the memory surface is:
+
+| Binding | Where the plan, tasks, walkthrough and PRD are read | What can block the read |
+|---|---|---|
+| `local-repo` or `local-traceless`, `active` | The work-dir `.md` files. **No backend catalogue** is needed: an empty or unreachable executive catalogue says nothing about local work. | The work-dir or a file in it being unreadable. A missing file in a readable work-dir is real absence. |
+| `local-repo` or `local-traceless`, `handed-off` | The work-dir holds only the snapshot taken at `push`. **Do not present it as the current plan or PRD.** Say the context was handed off and may have advanced on the surface until `pull` (a `conduct` operation); quote local files only if asked, labelled as that snapshot. | Never report "no active work" from this state. |
+| `external` | The surface's executive objects: `binding` → complete executive catalogue (all pages) → exact logical IDs → direct read. | A missing, partial or failed catalogue or read. |
+
+Direct reads are native UTF-8 Markdown, with no codec, package-script `render`
+step, Base64 or opaque envelope.
 Never use full-text `search` (`mem_search`) to locate or display known project
 artifacts or a decision whose address is known; FTS5 (`mem_search`/`mem_context`)
 is enabled **only** for `log-entry`/`decision` discovery when the concept
 address is completely unknown.
 Preserve relation targets and revision/receipt evidence for citations. A search result or preview may
 help discover `log`/`adr` candidates but cannot prove completeness or absence and must never substitute for the exact full read. If
-binding, catalogue, page, exact read, or required relation is unavailable,
+binding, exact read, required relation, or (for `external` storage and constitutive memory) catalogue page is unavailable,
 ambiguous, partial, truncated, or permission-denied, report the failure and
 stop; none is evidence that the context or artifact is empty. `ask` must
 not persist external bindings, alter JAIBA namespace/ownership, or perform

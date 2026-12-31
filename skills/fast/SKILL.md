@@ -149,9 +149,7 @@ Context loaded depends on execution context — detect which applies (see
 context and the change falls within its scope):
 1. **Project instructions** — read `AGENTS.md` when present; external
    surfaces need not have one.
-2. **Resolve and catalogue** — revalidate the selected binding `v2` and exact
-   project/context, completely enumerate its executive catalogue, then
-   exact full-read the plan, tasks, walkthrough and gate instructions that
+2. **Resolve and catalogue** — revalidate the selected binding `v2` and exact project/context. If `handoff-state` is `handed-off`, stop: local files are a stale snapshot until `conduct` runs `pull`. With `executive.storage: external` completely enumerate its executive catalogue (local storage needs none), then exact full-read the plan, tasks, walkthrough and gate instructions that
    exist. On local storage this maps to the Split-Horizon work-dir's
    `plan.md` and companion files (`local-repo` → `.ai/work/`; `local-traceless`
    → `~/.jaiba/work/<repo-slug>-<sha12(R)>/contexts/<ctx>/`); with `executive.storage: external`, use logical objects read directly as Markdown, never local-path

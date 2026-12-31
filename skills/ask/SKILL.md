@@ -206,8 +206,7 @@ the question drive the reads:
   memory requires following the deterministic path: resolve binding
   `v2` (`~/.jaiba/memory/bindings/<sha256(canonical-work-root)>.yaml`; legacy
   host-keyed records only when `v2` is absent — `1.x` fails closed as above),
-  its `executive.{storage,context-id,work-dir?,handoff-state}`, complete
-  enumeration of the exact owned catalogue scope, exact logical addresses/IDs,
+  its `executive.{storage,context-id,work-dir?,handoff-state}` (local storage reads the work-dir files with no executive catalogue; `handed-off` means those files are a stale snapshot and must not be presented as current), and for constitutive objects and `external` storage, complete enumeration of the exact owned catalogue scope, exact logical addresses/IDs,
   and a **direct read of the object as native UTF-8 Markdown** (exact `.md` file
   in the Split-Horizon work-dir, or exact-ID read on the external surface) — no
   codec or package-script `render` step. Never use full-text search
