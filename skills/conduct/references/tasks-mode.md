@@ -13,7 +13,9 @@ or opt-in `external` executive objects (e.g., `jaiba/work/<ctx>/*`).
 
 - Resolve the v2 binding (`contract.version: "2.0.0"`; `1.x` fails closed
   as `unsupported-version`), confirm `executive.handoff-state` is not
-  `handed-off` (which stops with `conflict` until `pull`), and complete
+  `handed-off` (which stops with `conflict` until `/conduct pull` —
+  available in any phase, bypassing the `handed-off` stop; `/conduct push`
+  is also available before `tasks.md` exists), and complete
   the executive catalogue, then exact-read the selected `plan` with
   persisted `status: approved` (and full `prd` at spec depth, with its
   original criteria YAML) as native UTF-8 Markdown. No approved plan ⇒

@@ -35,6 +35,15 @@ task's boundaries.
 
 ## Memory access boundary
 
+**Handed-off gate — before classifying or presenting work.** Check
+`executive.handoff-state` in the envelope/binding before treating
+supplied excerpts or any local executive file as the current plan,
+tasks, or PRD. If it is `handed-off`, those files are only the stale
+snapshot taken at `push`: stop and report the blocker to conduct —
+never present, classify, or implement from the snapshot as if
+current; the path back is `/conduct pull` (any phase), run by
+conduct. This worker never pulls or writes bindings itself.
+
 The envelope is sufficient task context, not proof of a full object read.
 No backend access is required when supplied excerpts suffice; report it as
 not required, not verified. Ask conduct for a scoped follow-up if context

@@ -27,8 +27,11 @@ shortcut. Amendments require re-presentation and renewed confirmation.
   from an already verified log with partially cleared work. Recover the
   original frozen inventory and close ID, not a new summary or close ID.
 - If `executive.handoff-state: handed-off` on a Split-Horizon context,
-  reconcile via `pull` (or confirm exact remote inventory when closing
-  remotely) before deleting local files.
+  reconcile via `/conduct pull` (available in any phase, bypassing the
+  `handed-off` stop) — or confirm exact remote inventory (including the
+  adapter's handoff registry, e.g. `jaiba/work/registry`) when closing
+  remotely — before deleting local files. Verified remote closure resets
+  `executive.handoff-state` back to `active` in the `v2` binding (step 6).
 
 Filesystem keeps both supported layouts: resolve the concept bundle
 through `index.md`, or the legacy flat brain when only `constitution.md`
@@ -80,12 +83,16 @@ constitutive editing is authorized beyond append-log.
    bind the prepared payload to the exact project/context and inventory.
 5. **Present and confirm.** Show the summary and its recoverable proposed
    log address, close ID, scope and exact cleanup inventory (local work
-   files and any remote `jaiba/work/<ctx>/*` keys). Ask:
+   files, any remote `jaiba/work/<ctx>/*` keys, any handoff-registry
+   entry removal in `jaiba/work/registry`, and resetting
+   `executive.handoff-state: active` when closing a `handed-off` context).
+   Ask:
    *"Append this closing entry to <resolved log address>, verify its full
-   readback, then clear only this unchanged work inventory in <context>?
-   Proceed?"* One yes authorizes that payload and inventory only. After
-   changes, freeze again and re-present; never reuse a previously appended
-   close ID for a changed payload.
+   readback, then clear only this unchanged work inventory in <context>
+   [and update the registry / reset handoff-state to active]? Proceed?"*
+   One yes authorizes that payload and inventory only. After changes,
+   freeze again and re-present; never reuse a previously appended close ID
+   for a changed payload.
 6. **Append, verify by mandatory full readback, then clear-work**, in
    that exact order:
    - `append-log` uses the stable close ID as idempotency key (e.g.,
@@ -118,11 +125,23 @@ constitutive editing is authorized beyond append-log.
      `jaiba/log/<YYYY-MM-DD>-<slug>`). Do not erase the verified
      constitutive log, other contexts, or ordinary notes. Verify absence
      (or archived-pointer readback) with exact reads and complete
-     enumeration, not search. No project/category-wide purge.
+     enumeration, not search. No project/category-wide purge. Only after
+     all frozen local and remote objects are verified cleared (or
+     archived-pointer readback verified), drop `<ctx>` from the adapter's
+     handoff registry (`jaiba/work/registry`, or delete the registry if
+     empty) with readback verification, and atomically update the `v2`
+     binding (`.tmp.<pid>` + rename + exact readback per `resolution.md`
+     §6) to `executive.handoff-state: active` (including when closing a
+     `handed-off` context remotely). If cleanup is `partial` or fails
+     verification, leave `executive.handoff-state` unchanged and report
+     the pending residuals.
 7. **Report and hand off.** Give the verified log's recoverable address,
-   close ID/revision and exact cleanup outcome. Work is ready for the next
-   task only after verified clearing; preserved control files are fine.
-   If brain changes were proposed, hand off to `jaiba-init:update-brain`.
+   close ID/revision, exact cleanup outcome, and (when applicable) the
+   handoff-registry update and `executive.handoff-state` reset (`handed-off`
+   → `active`). Work is ready for the next task only after verified
+   clearing (and `handoff-state: active`); preserved control files are
+   fine. If brain changes were proposed, hand off to
+   `jaiba-init:update-brain`.
 
 ## Filesystem helper (`local-repo` `.ai/work/` only)
 
@@ -133,11 +152,12 @@ backend. Never run it for external memory, `local-traceless`
 (`~/.jaiba/work/...`), another context, mounted/symlinked scopes or
 another selected root. Do not create local `.ai/work/` just to run it.
 Split-Horizon external closure writes `jaiba/log/<date>-<slug>` directly,
-verifies mandatory full readback, and cleans unchanged local
+verifies mandatory full readback, cleans unchanged local
 `~/.jaiba/work/.../contexts/<ctx>/` plus any remote `jaiba/work/<ctx>/*`
-keys (step 6 above); `filesystem` with `local-traceless` writes
-`.ai/memory/log/<close-id>.md` with full readback and cleans unchanged
-files in `executive.work-dir`. Unsupported identifiers or a request to
+keys, drops `<ctx>` from `jaiba/work/registry`, and resets
+`executive.handoff-state: active` (step 6 above); `filesystem` with
+`local-traceless` writes `.ai/memory/log/<close-id>.md` with full
+readback and cleans unchanged files in `executive.work-dir`. Unsupported identifiers or a request to
 keep executive objects require an explicitly reviewed surface operation
 (or a stop), not an improvised recursive removal.
 
@@ -216,7 +236,9 @@ full catalogue/confirmation obligations.
   keys. Verify the same
   log in full and re-enumerate before clearing only unchanged residuals under
   the existing confirmation. Unknown outcomes remain pending; neither an ACK nor
-  a prior partial enumeration establishes clearance. Report each set, retaining
+  a prior partial enumeration establishes clearance. Remove `<ctx>` from
+  `jaiba/work/registry` and reset `executive.handoff-state: active` only
+  after all residuals are verified cleared. Report each set, retaining
   pending executive data and evidence until exact resolution. Never repeat append
   or delete to discover whether it previously succeeded.
 - **Confirmed fallback during closure:** only init's same migration/recovery

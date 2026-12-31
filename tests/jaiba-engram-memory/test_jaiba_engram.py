@@ -472,6 +472,25 @@ class MigratorTestBase(unittest.TestCase):
         self.root = Path(self._tmp.name)
         self.fake_home = self.root / "home"
         self.fake_home.mkdir()
+        self._empty_dest = self.root / "_empty_dest.json"
+        self._empty_dest.write_text('{"observations": []}', encoding="utf-8")
+
+    def empty_dest(self) -> Path:
+        return self._empty_dest
+
+    def _with_default_dest(self, argv: list[str]) -> list[str]:
+        target = "engram"
+        if "--target" in argv:
+            idx = argv.index("--target")
+            if idx + 1 < len(argv):
+                target = argv[idx + 1]
+        if (
+            target == "engram"
+            and "--dest-export-file" not in argv
+            and "--dest-db-path" not in argv
+        ):
+            return [*argv, "--dest-export-file", str(self._empty_dest)]
+        return argv
 
     def write_export(
         self,
@@ -489,15 +508,20 @@ class MigratorTestBase(unittest.TestCase):
         return path
 
     def run_cli(
-        self, argv: list[str], *, env_overrides: dict[str, str] | None = None
+        self,
+        argv: list[str],
+        *,
+        env_overrides: dict[str, str] | None = None,
+        auto_dest: bool = True,
     ) -> subprocess.CompletedProcess[str]:
         env = dict(os.environ)
         env["PYTHONDONTWRITEBYTECODE"] = "1"
         env["HOME"] = str(self.fake_home)
         if env_overrides:
             env.update(env_overrides)
+        final_argv = self._with_default_dest(argv) if auto_dest else argv
         return subprocess.run(
-            [sys.executable, str(SCRIPT), *argv],
+            [sys.executable, str(SCRIPT), *final_argv],
             capture_output=True,
             text=True,
             env=env,
@@ -506,9 +530,13 @@ class MigratorTestBase(unittest.TestCase):
         )
 
     def assert_cli_ok(
-        self, argv: list[str], *, env_overrides: dict[str, str] | None = None
+        self,
+        argv: list[str],
+        *,
+        env_overrides: dict[str, str] | None = None,
+        auto_dest: bool = True,
     ) -> dict:
-        proc = self.run_cli(argv, env_overrides=env_overrides)
+        proc = self.run_cli(argv, env_overrides=env_overrides, auto_dest=auto_dest)
         self.assertEqual(proc.returncode, 0, f"stderr={proc.stderr}\nstdout={proc.stdout}")
         body = json.loads(proc.stdout)
         self.assertTrue(body.get("ok"), body)
@@ -520,8 +548,9 @@ class MigratorTestBase(unittest.TestCase):
         expected_code: str,
         *,
         env_overrides: dict[str, str] | None = None,
+        auto_dest: bool = True,
     ) -> tuple[subprocess.CompletedProcess[str], dict]:
-        proc = self.run_cli(argv, env_overrides=env_overrides)
+        proc = self.run_cli(argv, env_overrides=env_overrides, auto_dest=auto_dest)
         self.assertNotEqual(proc.returncode, 0, f"expected error {expected_code}, stdout={proc.stdout}")
         body = json.loads(proc.stderr)
         self.assertFalse(body.get("ok"), body)
@@ -1392,6 +1421,10 @@ class TestTargetFormatsAndOkfMapping(MigratorTestBase):
                 "engram",
                 "--target-project",
                 TARGET_PROJECT,
+                "--identity-host",
+                "code.example",
+                "--identity-path",
+                "Group/App",
                 "--project-id",
                 PROJECT_ID,
                 "--tx-id",
@@ -1445,6 +1478,7 @@ class TestTargetFormatsAndOkfMapping(MigratorTestBase):
             self.assertEqual(row["session_id"], sess["id"])
             self.assertEqual(row["scope"], "project")
             self.assertEqual(row["project"], TARGET_PROJECT)
+            self.assertEqual(row["title"], row["topic_key"])
             self.assertRegex(row["sync_id"], r"^obs-[0-9a-f]{16}$")
             self.assertIs(row["pinned"], False)
             self.assertEqual(row["revision_count"], 1)
@@ -1466,9 +1500,13 @@ class TestTargetFormatsAndOkfMapping(MigratorTestBase):
         self.assertEqual(manifest["engram_import"]["observation_count"], 17)
         self.assertEqual(manifest["engram_import"]["index_topic_key"], "jaiba/index")
         self.assertIs(manifest["engram_import"]["index_synthesized"], False)
-        self.assertIs(manifest["engram_import"]["ids_resolved_post_import"], True)
-        self.assertIn("index-ids-unresolved", {f["code"] for f in manifest["findings"]})
+        self.assertEqual(manifest["engram_import"]["index_format"], "topic_key")
+        self.assertIs(manifest["engram_import"]["index_identity_present"], True)
+        self.assertNotIn("ids_resolved_post_import", manifest["engram_import"])
+        self.assertNotIn("index-ids-unresolved", {f["code"] for f in manifest["findings"]})
         self.assertNotIn("index-synthesized", {f["code"] for f in manifest["findings"]})
+        self.assertIn("host: code.example", obs_by_topic["jaiba/index"]["content"])
+        self.assertIn("path: Group/App", obs_by_topic["jaiba/index"]["content"])
         self.assertEqual(
             sha256_hex((staging / "engram-import.json").read_bytes()),
             manifest["engram_import"]["sha256"],
@@ -1499,8 +1537,17 @@ class TestTargetFormatsAndOkfMapping(MigratorTestBase):
             self.assertEqual(row["type"], "manual")
             self.assertEqual(m_row["staged_path"], f"objects/executive/ctx-one/{fname}")
         self.assertEqual(m_by_type["vendor-note"]["target_locator"], "jaiba/misc/custom-note")
-        self.assertEqual(obs_by_topic["jaiba/misc/custom-note"]["title"], "Custom Title")
+        self.assertEqual(obs_by_topic["jaiba/misc/custom-note"]["title"], "jaiba/misc/custom-note")
         self.assertEqual(m_by_type["purpose"]["relations_count"], 1)
+        self.assertEqual(
+            m_by_type["purpose"]["relations"],
+            [{"kind": "references", "target": "identity/project"}],
+        )
+        self.assertIn(
+            'relations: [{"kind":"references","target":"identity/project"}]',
+            obs_by_topic["jaiba/identity/purpose"]["content"],
+        )
+        self.assertIn("relations-preserved", {f["code"] for f in manifest["findings"]})
 
     def test_filesystem_multi_context_and_no_jaiba_managed_injection(self) -> None:
         obs = [
@@ -1514,23 +1561,35 @@ class TestTargetFormatsAndOkfMapping(MigratorTestBase):
             ["--export-file", str(exp), "--target", "filesystem", "--staging-dir", str(staging)]
         )
         self.assertEqual(out["counts"]["total_emitted"], 3)
+        self.assertEqual(out["counts"]["synthesized_index"], 1)
         self.assertFalse((staging / "engram-import.json").exists())
         manifest = json.loads((staging / "manifest.json").read_text(encoding="utf-8"))
         self.assertIsNone(manifest["engram_import"])
         purpose_md = (staging / ".ai/memory/identity/purpose.md").read_text(encoding="utf-8")
         self.assertNotIn("jaiba_managed", purpose_md)
+        fs_idx = (staging / ".ai/memory/index.md").read_text(encoding="utf-8")
+        self.assertNotIn("jaiba_managed", fs_idx)
+        self.assertIn("](identity/purpose.md)", fs_idx)
+        self.assertNotIn(".ai/work", fs_idx)
         self.assertTrue((staging / ".ai/work/contexts/ctx-a/PRD.md").is_file())
         self.assertTrue((staging / ".ai/work/contexts/ctx-b/plan.md").is_file())
 
     def test_engram_cap_private_tag_jaiba_managed_conflict_and_topic_limit(self) -> None:
-        # > 40,000 bytes fails for --target engram, succeeds for --target filesystem.
+        # > 40,000 bytes on --target engram stages to file and lists as not_imported (M5);
+        # --target filesystem emits directly without cap.
         big = make_constitutive("references/big", "reference", "A" * 40_100 + "\n")
         exp_big = self.write_export([make_obs(1, wire_for(big), topic_key=topic_for(4, "obj", "big"))], name="big.json")
-        self.assert_cli_err(
-            ["--export-file", str(exp_big), "--target", "engram", "--staging-dir", str(self.root / "st-big-e")],
-            "limit-exceeded",
+        out_big_e = self.assert_cli_ok(
+            ["--export-file", str(exp_big), "--target", "engram", "--staging-dir", str(self.root / "st-big-e")]
         )
-        self.assertFalse((self.root / "st-big-e").exists())
+        self.assertEqual(out_big_e["counts"]["staged_not_imported"], 1)
+        self.assertEqual(out_big_e["counts"]["engram_imported_count"], 0)
+        self.assertIn("oversize-not-imported", {f["code"] for f in out_big_e["findings"]})
+        self.assertTrue((self.root / "st-big-e/objects/constitutive/references/big.md").is_file())
+        self.assertEqual(len(out_big_e["not_imported"]), 1)
+        self.assertEqual(out_big_e["not_imported"][0]["reason"], "exceeds-engram-cap")
+        big_imp = json.loads((self.root / "st-big-e/engram-import.json").read_text(encoding="utf-8"))
+        self.assertEqual(big_imp["observations"], [])
         self.assert_cli_ok(
             ["--export-file", str(exp_big), "--target", "filesystem", "--staging-dir", str(self.root / "st-big-f")]
         )
@@ -1569,7 +1628,11 @@ class TestTargetFormatsAndOkfMapping(MigratorTestBase):
         imp = json.loads((expected / "engram-import.json").read_text(encoding="utf-8"))
         obs_by_topic = {o["topic_key"]: o for o in imp["observations"]}
         self.assertIn("jaiba/index", obs_by_topic)
-        self.assertEqual(obs_by_topic["jaiba/identity/purpose"]["title"], "Spaced Title")
+        self.assertEqual(obs_by_topic["jaiba/index"]["title"], "jaiba/index")
+        self.assertEqual(
+            obs_by_topic["jaiba/identity/purpose"]["title"],
+            "jaiba/identity/purpose",
+        )
         self.assertEqual(len(mle.derive_title("", "T" * 300, "purpose", "p")), mle.TITLE_MAX)
 
     def test_synthesized_jaiba_index_constitutive_logs_and_exec_only(self) -> None:
@@ -1616,6 +1679,10 @@ class TestTargetFormatsAndOkfMapping(MigratorTestBase):
                 "engram",
                 "--target-project",
                 TARGET_PROJECT,
+                "--identity-host",
+                "code.example",
+                "--identity-path",
+                "Org/Repo",
                 "--project-id",
                 PROJECT_ID,
                 "--tx-id",
@@ -1628,31 +1695,37 @@ class TestTargetFormatsAndOkfMapping(MigratorTestBase):
         self.assertEqual(out["counts"]["synthesized_index"], 1)
         finding_codes = {f["code"] for f in out["findings"]}
         self.assertIn("index-synthesized", finding_codes)
-        self.assertIn("index-ids-unresolved", finding_codes)
+        self.assertNotIn("index-ids-unresolved", finding_codes)
+        self.assertNotIn("index-identity-missing", finding_codes)
 
         imp = json.loads((staging / "engram-import.json").read_text(encoding="utf-8"))
-        obs_by_topic = {o["topic_key"]: o for o in imp["observations"]}
         idx_obs = imp["observations"][0]
         self.assertEqual(idx_obs["topic_key"], "jaiba/index")
+        self.assertEqual(idx_obs["title"], "jaiba/index")
         self.assertEqual(idx_obs["type"], "architecture")
         self.assertEqual(idx_obs["id"], 1)
         self.assertIn("jaiba_managed: true", idx_obs["content"])
         self.assertIn("type: index", idx_obs["content"])
+        self.assertIn("host: code.example", idx_obs["content"])
+        self.assertIn("path: Org/Repo", idx_obs["content"])
         self.assertIn("Why this repo exists.", idx_obs["content"])
-        self.assertIn(obs_by_topic["jaiba/identity/purpose"]["sync_id"], idx_obs["content"])
-        self.assertIn(obs_by_topic["jaiba/adr/001-init"]["sync_id"], idx_obs["content"])
+        self.assertIn("`jaiba/identity/purpose`", idx_obs["content"])
+        self.assertIn("`jaiba/adr/001-init`", idx_obs["content"])
+        self.assertNotIn("id: pending", idx_obs["content"])
+        self.assertNotIn("sync_id", idx_obs["content"])
         self.assertIn("jaiba/log/", idx_obs["content"])
         self.assertIn("2 migrated append-only log observation(s)", idx_obs["content"])
         self.assertNotIn("2026-12-30-a", idx_obs["content"])
         self.assertIn("jaiba/work/ctx-z/", idx_obs["content"])
-        self.assertIn("id: pending", idx_obs["content"])
 
         idx_file = (staging / "objects/constitutive/index.md").read_bytes()
         self.assertEqual(idx_file, idx_obs["content"].encode("utf-8"))
 
         manifest = json.loads((staging / "manifest.json").read_text(encoding="utf-8"))
         self.assertIs(manifest["engram_import"]["index_synthesized"], True)
-        self.assertIs(manifest["engram_import"]["ids_resolved_post_import"], True)
+        self.assertEqual(manifest["engram_import"]["index_format"], "topic_key")
+        self.assertIs(manifest["engram_import"]["index_identity_present"], True)
+        self.assertNotIn("ids_resolved_post_import", manifest["engram_import"])
         self.assertEqual(manifest["engram_import"]["index_topic_key"], "jaiba/index")
         m_idx = manifest["objects"][0]
         self.assertIs(m_idx["synthesized"], True)
@@ -1660,7 +1733,8 @@ class TestTargetFormatsAndOkfMapping(MigratorTestBase):
         self.assertEqual(m_idx["source_obs_ids"], [])
         self.assertEqual(m_idx["sha256"], sha256_hex(idx_file))
 
-        # Executive-only source still synthesizes jaiba/index cleanly.
+        # Executive-only source without --identity-* still synthesizes topic_key-only
+        # jaiba/index and flags index-identity-missing.
         exec_exp = self.write_export(
             [
                 make_obs(
@@ -1672,12 +1746,14 @@ class TestTargetFormatsAndOkfMapping(MigratorTestBase):
             name="exec-only.json",
         )
         exec_st = self.root / "staged-exec-only"
-        self.assert_cli_ok(
+        exec_out = self.assert_cli_ok(
             ["--export-file", str(exec_exp), "--target", "engram", "--staging-dir", str(exec_st)]
         )
+        self.assertIn("index-identity-missing", {f["code"] for f in exec_out["findings"]})
         exec_imp = json.loads((exec_st / "engram-import.json").read_text(encoding="utf-8"))
         self.assertEqual(exec_imp["observations"][0]["topic_key"], "jaiba/index")
         self.assertIn("jaiba/work/ctx-only/", exec_imp["observations"][0]["content"])
+        self.assertNotIn("id: pending", exec_imp["observations"][0]["content"])
 
     def test_empty_target_project_fails_for_engram_target(self) -> None:
         exp = self.write_export([make_obs(1, "ordinary note", topic_key="notes/plain")])
@@ -1992,6 +2068,17 @@ class TestLiveEngramBinaryImport(MigratorTestBase):
         )
         self.assertEqual(seed_proc.returncode, 0, seed_proc.stderr + seed_proc.stdout)
 
+        # Real destination export preflight (no jaiba/* keys yet; only ordinary note id=1).
+        dest_before = self.root / "dest-before.json"
+        exp_before = subprocess.run(
+            [engram_bin, "export", str(dest_before), "--all"],
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(exp_before.returncode, 0, exp_before.stderr + exp_before.stdout)
+
         # Build a legacy JAIBA4 export without an index object so jaiba/index is synthesized.
         purpose = make_constitutive(
             "identity/purpose",
@@ -2022,17 +2109,24 @@ class TestLiveEngramBinaryImport(MigratorTestBase):
             [
                 "--export-file",
                 str(exp),
+                "--dest-export-file",
+                str(dest_before),
                 "--target",
                 "engram",
                 "--target-project",
                 TARGET_PROJECT,
+                "--identity-host",
+                "code.example",
+                "--identity-path",
+                "Group/App",
                 "--project-id",
                 PROJECT_ID,
                 "--tx-id",
                 TX_ID,
                 "--staging-dir",
                 str(staging),
-            ]
+            ],
+            auto_dest=False,
         )
 
         import_path = staging / "engram-import.json"
@@ -2068,6 +2162,116 @@ class TestLiveEngramBinaryImport(MigratorTestBase):
             check=False,
         )
         self.assertEqual(exp_after.returncode, 0, exp_after.stderr + exp_after.stdout)
+
+        # M1: re-running migration against the now-populated destination MUST fail closed.
+        _, conflict_err = self.assert_cli_err(
+            [
+                "--export-file",
+                str(exp),
+                "--dest-export-file",
+                str(after_path),
+                "--target",
+                "engram",
+                "--target-project",
+                TARGET_PROJECT,
+                "--staging-dir",
+                str(self.root / "staged-rerun-blocked"),
+            ],
+            "conflict",
+            auto_dest=False,
+        )
+        self.assertGreaterEqual(conflict_err["evidence"]["existing_jaiba_key_count"], 3)
+
+        # M1: importing a second source project (repo-b) into the same unified target
+        # must also be refused by preflight (and produces distinct sync_ids when run clean).
+        exp_b = self.write_export(
+            [
+                make_obs(
+                    1,
+                    wire_for(purpose),
+                    topic_key=topic_for(4, "obj", "purpose"),
+                    title="jaiba obj purpose",
+                    project="repo-b",
+                )
+            ],
+            name="live-repo-b.json",
+        )
+        self.assert_cli_err(
+            [
+                "--export-file",
+                str(exp_b),
+                "--dest-export-file",
+                str(after_path),
+                "--target",
+                "engram",
+                "--target-project",
+                TARGET_PROJECT,
+                "--staging-dir",
+                str(self.root / "staged-repo-b-blocked"),
+            ],
+            "conflict",
+            auto_dest=False,
+        )
+        self.assert_cli_ok(
+            [
+                "--export-file",
+                str(exp_b),
+                "--dest-export-file",
+                str(dest_before),
+                "--target",
+                "engram",
+                "--target-project",
+                TARGET_PROJECT,
+                "--staging-dir",
+                str(self.root / "staged-repo-b-clean"),
+            ],
+            auto_dest=False,
+        )
+        imp_a = json.loads(import_path.read_text(encoding="utf-8"))
+        imp_b = json.loads((self.root / "staged-repo-b-clean/engram-import.json").read_text(encoding="utf-8"))
+        sync_a = {o["topic_key"]: o["sync_id"] for o in imp_a["observations"]}
+        sync_b = {o["topic_key"]: o["sync_id"] for o in imp_b["observations"]}
+        self.assertNotEqual(sync_a["jaiba/identity/purpose"], sync_b["jaiba/identity/purpose"])
+
+        # M1: importing over a pre-existing newer 2.0.0 note via --dest-db-path also fails closed.
+        save_v2 = subprocess.run(
+            [
+                engram_bin,
+                "save",
+                "jaiba/identity/scope",
+                "# Newer 2.0.0 scope",
+                "--type",
+                "architecture",
+                "--project",
+                TARGET_PROJECT,
+                "--scope",
+                "project",
+                "--topic",
+                "jaiba/identity/scope",
+            ],
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(save_v2.returncode, 0, save_v2.stderr + save_v2.stdout)
+        self.assert_cli_err(
+            [
+                "--export-file",
+                str(exp),
+                "--dest-db-path",
+                str(data_dir / "engram.db"),
+                "--target",
+                "engram",
+                "--target-project",
+                TARGET_PROJECT,
+                "--staging-dir",
+                str(self.root / "staged-db-preflight-blocked"),
+            ],
+            "conflict",
+            auto_dest=False,
+        )
+
         after_doc = json.loads(after_path.read_text(encoding="utf-8"))
         self.assertEqual(len(after_doc["observations"]), 4)
 
@@ -2080,6 +2284,7 @@ class TestLiveEngramBinaryImport(MigratorTestBase):
             row = by_topic[key]
             self.assertEqual(row["project"], TARGET_PROJECT)
             self.assertEqual(row["scope"], "project")
+            self.assertEqual(row["title"], key)
             self.assertEqual(row["session_id"], f"jaiba-mig-{TX_ID}")
             self.assertGreater(row["id"], 1)
             self.assertIn("jaiba_managed: true", row["content"])
@@ -2089,9 +2294,12 @@ class TestLiveEngramBinaryImport(MigratorTestBase):
         self.assertIn("Migración ñ ✓", by_topic["jaiba/identity/purpose"]["content"])
         self.assertIn("- [x] **T-001** — first", by_topic["jaiba/work/ctx-live/tasks"]["content"])
         self.assertIn("- [ ] **T-002** — second", by_topic["jaiba/work/ctx-live/tasks"]["content"])
-        self.assertIn("id: pending", by_topic["jaiba/index"]["content"])
+        self.assertNotIn("id: pending", by_topic["jaiba/index"]["content"])
+        self.assertIn("host: code.example", by_topic["jaiba/index"]["content"])
+        self.assertIn("path: Group/App", by_topic["jaiba/index"]["content"])
+        self.assertIn("`jaiba/identity/purpose`", by_topic["jaiba/index"]["content"])
 
-        # Verify MCP mem_search(query="jaiba/index") + mem_get_observation locates exact topic.
+        # Verify MCP compact mem_search exact topic_key lookup + mem_get_observation trimming.
         mcp_proc = subprocess.Popen(
             [engram_bin, "mcp", "--tools=all"],
             stdin=subprocess.PIPE,
@@ -2140,6 +2348,10 @@ class TestLiveEngramBinaryImport(MigratorTestBase):
                         "query": "jaiba/index",
                         "project": TARGET_PROJECT,
                         "scope": "project",
+                        "type": "architecture",
+                        "match_mode": "all",
+                        "response_format": "compact",
+                        "limit": 20,
                     },
                 },
             )
@@ -2175,6 +2387,577 @@ class TestLiveEngramBinaryImport(MigratorTestBase):
             except subprocess.TimeoutExpired:
                 mcp_proc.kill()
                 mcp_proc.wait(timeout=5)
+
+
+class TestMigratorReviewFixes(MigratorTestBase):
+    """Regression suite covering every H/M/L item in reviews/migrator.md.
+
+    Uses legacy origin/master-shape topic keys (hash-keyed obj/base/del/cat/ctx
+    and address_slot_key format) so fixes are tested against authentic stores.
+    """
+
+    @staticmethod
+    def _legacy_slot_key(address: dict) -> str:
+        return " ".join(
+            [
+                "namespace=" + mle.escape_field(address["namespace"]),
+                "project-id=" + mle.escape_field(address["project-id"]),
+                "category=" + mle.escape_field(address["category"]),
+                "context-id=" + mle.escape_field(address.get("context-id", "")),
+                "logical-id=" + mle.escape_field(address["logical-id"]),
+            ]
+        )
+
+    @staticmethod
+    def _legacy_topic(kind: str, ident, ver: int = 4, ns16: str = NS16) -> str:
+        if kind == "cat":
+            digest = sha256_hex(ident.encode("utf-8"))
+            return f"jaiba/v{ver}/{ns16}/cat/{digest[:24]}"
+        if kind == "obj":
+            digest = sha256_hex(mle.address_canonical_text(ident).encode("utf-8"))
+            return f"jaiba/v{ver}/{ns16}/obj/{digest[:24]}"
+        if kind == "ctx":
+            ns, pid, cid = ident
+            txt = f"namespace {ns}\nproject-id {pid}\ncategory executive\ncontext-id {cid}\n"
+            return f"jaiba/v{ver}/{ns16}/ctx/{sha256_hex(txt.encode('utf-8'))[:24]}"
+        if kind == "base":
+            digest = sha256_hex(mle.address_canonical_text(ident).encode("utf-8"))
+            return f"jaiba/v{ver}/{ns16}/base/{digest[:22]}"
+        if kind == "del":
+            addr, seq = ident
+            digest = sha256_hex(mle.address_canonical_text(addr).encode("utf-8"))
+            return f"jaiba/v{ver}/{ns16}/del/{digest[:18]}/{seq:04d}"
+        raise AssertionError(f"unknown kind {kind}")
+
+    @staticmethod
+    def _legacy_addr(lid: str, cat: str = "constitutive", ctx: str | None = None, pid: str = "p1") -> dict:
+        addr = {"namespace": NS16, "project-id": pid, "category": cat, "logical-id": lid}
+        if ctx:
+            addr["context-id"] = ctx
+        return addr
+
+    def test_h1_compacted_store_context_head_authoritative_and_stale_catalog_sha(self) -> None:
+        addr = self._legacy_addr("walkthrough", "executive", "ctx1")
+        orig_base = mle.as_base(
+            {"kind": "object", "address": addr, "type": "walkthrough", "content": "# W\n\n## Log\n", "metadata": {}, "relations": []}
+        )
+        orig_base_sha = sha256_hex(mle.canonical_json_bytes(orig_base))
+        d1 = {"kind": "exec-delta", "address": addr, "seq": 1, "request_id": "r1", "ops": [{"op": "append-entry", "content": "- entry 1\n"}]}
+        d2 = {"kind": "exec-delta", "address": addr, "seq": 2, "request_id": "r2", "ops": [{"op": "append-entry", "content": "- entry 2\n"}]}
+        compacted_obj = mle.materialize_state(orig_base, [d1, d2])["object"]
+        compacted_base = mle.as_base(compacted_obj)
+        st0 = mle.materialize_state(compacted_base, [])
+        head = {
+            "kind": "context-head",
+            "namespace": NS16,
+            "project-id": "p1",
+            "context-id": "ctx1",
+            "slots": {
+                self._legacy_slot_key(addr): {
+                    "address": addr,
+                    "type": "walkthrough",
+                    "seq": 0,
+                    "chain_digest": st0["head"]["chain_digest"],
+                    "revision": st0["object"]["revision"],
+                }
+            },
+        }
+        stale_cat = {
+            "kind": "catalog",
+            "namespace": NS16,
+            "project-id": "p1",
+            "entries": {self._legacy_slot_key(addr): {"obs_id": 1, "state": "live", "sha256": orig_base_sha}},
+        }
+        base_obs = make_obs(1, wire_for(compacted_base), topic_key=self._legacy_topic("base", addr))
+        d1_obs = make_obs(2, wire_for(d1), topic_key=self._legacy_topic("del", (addr, 1)))
+        d2_obs = make_obs(3, wire_for(d2), topic_key=self._legacy_topic("del", (addr, 2)))
+        head_obs = make_obs(4, wire_for(head), topic_key=self._legacy_topic("ctx", (NS16, "p1", "ctx1")))
+        cat_obs = make_obs(5, wire_for(stale_cat), topic_key=self._legacy_topic("cat", "p1"))
+
+        for label, obs_list, expect_head, expect_stale in (
+            ("cat0_head1", [base_obs, d1_obs, d2_obs, head_obs], True, False),
+            ("cat1_head0", [base_obs, d1_obs, d2_obs, cat_obs], False, True),
+            ("cat1_head1", [base_obs, d1_obs, d2_obs, head_obs, cat_obs], True, True),
+        ):
+            with self.subTest(case=label):
+                exp = self.write_export(obs_list, name=f"h1-{label}.json")
+                st = self.root / f"st-h1-{label}"
+                out = self.assert_cli_ok(["--export-file", str(exp), "--target", "engram", "--staging-dir", str(st)])
+                codes = {f["code"] for f in out["findings"]}
+                wt = (st / "objects/executive/ctx1/walkthrough.md").read_text(encoding="utf-8")
+                if expect_head:
+                    self.assertEqual(wt.count("- entry 1"), 1)
+                    self.assertEqual(wt.count("- entry 2"), 1)
+                    self.assertEqual(out["counts"]["exec_deltas_ignored"], 2)
+                    self.assertIn("compacted-deltas-ignored", codes)
+                    manifest = json.loads((st / "manifest.json").read_text(encoding="utf-8"))
+                    self.assertEqual(manifest["control_obs_ids"]["ignored_exec_deltas"], [2, 3])
+                if expect_stale:
+                    self.assertIn("catalog-stale-base-sha", codes)
+
+        # Partial compaction: head.seq=1 folds only delta 1, ignores delta 2, verifies chain_digest.
+        st1 = mle.materialize_state(orig_base, [d1])
+        head1 = {
+            "kind": "context-head",
+            "namespace": NS16,
+            "project-id": "p1",
+            "context-id": "ctx1",
+            "slots": {
+                self._legacy_slot_key(addr): {
+                    "address": addr,
+                    "type": "walkthrough",
+                    "seq": 1,
+                    "chain_digest": st1["head"]["chain_digest"],
+                    "revision": st1["object"]["revision"],
+                }
+            },
+        }
+        exp_p = self.write_export(
+            [
+                make_obs(1, wire_for(orig_base), topic_key=self._legacy_topic("base", addr)),
+                d1_obs,
+                d2_obs,
+                make_obs(4, wire_for(head1), topic_key=self._legacy_topic("ctx", (NS16, "p1", "ctx1"))),
+            ],
+            name="h1-partial.json",
+        )
+        st_p = self.root / "st-h1-partial"
+        out_p = self.assert_cli_ok(["--export-file", str(exp_p), "--target", "engram", "--staging-dir", str(st_p)])
+        wt_p = (st_p / "objects/executive/ctx1/walkthrough.md").read_text(encoding="utf-8")
+        self.assertIn("- entry 1", wt_p)
+        self.assertNotIn("- entry 2", wt_p)
+        self.assertEqual(out_p["counts"]["exec_deltas_folded"], 1)
+        self.assertEqual(out_p["counts"]["exec_deltas_ignored"], 1)
+
+        # Tampered chain_digest still fails closed.
+        bad_head = json.loads(json.dumps(head1))
+        bad_head["slots"][self._legacy_slot_key(addr)]["chain_digest"] = "0" * 64
+        exp_bad = self.write_export(
+            [
+                make_obs(1, wire_for(orig_base), topic_key=self._legacy_topic("base", addr)),
+                d1_obs,
+                make_obs(4, wire_for(bad_head), topic_key=self._legacy_topic("ctx", (NS16, "p1", "ctx1"))),
+            ],
+            name="h1-bad-digest.json",
+        )
+        self.assert_cli_err(
+            ["--export-file", str(exp_bad), "--target", "engram", "--staging-dir", str(self.root / "st-h1-bad")],
+            "verification-failed",
+        )
+
+    def test_h2_retired_catalog_entries_skipped_and_excluded_from_multi_context(self) -> None:
+        dec_addr = self._legacy_addr("decisions/old-superseded")
+        dec = {"kind": "object", "address": dec_addr, "type": "decision", "content": "# Retired\n", "metadata": {}, "relations": []}
+        dec_sha = sha256_hex(mle.canonical_json_bytes(dec))
+
+        old_addr = self._legacy_addr("plan", "executive", "old")
+        old_plan = mle.as_base({"kind": "object", "address": old_addr, "type": "plan", "content": "# Old\n", "metadata": {}, "relations": []})
+        old_sha = sha256_hex(mle.canonical_json_bytes(old_plan))
+        old_delta = {"kind": "exec-delta", "address": old_addr, "seq": 1, "request_id": "old-r1", "ops": [{"op": "append-to-section", "heading": "Old", "content": "x"}]}
+        old_head = {
+            "kind": "context-head",
+            "namespace": NS16,
+            "project-id": "p1",
+            "context-id": "old",
+            "slots": {self._legacy_slot_key(old_addr): {"address": old_addr, "type": "plan", "seq": 0, "chain_digest": "0" * 64, "revision": "0" * 64}},
+        }
+
+        cur_addr = self._legacy_addr("plan", "executive", "cur")
+        cur_plan = mle.as_base({"kind": "object", "address": cur_addr, "type": "plan", "content": "# Cur\n", "metadata": {}, "relations": []})
+
+        absent_addr = self._legacy_addr("decisions/already-deleted")
+        cat = {
+            "kind": "catalog",
+            "namespace": NS16,
+            "project-id": "p1",
+            "entries": {
+                self._legacy_slot_key(dec_addr): {"obs_id": 1, "state": "retired", "sha256": dec_sha},
+                self._legacy_slot_key(old_addr): {"obs_id": 2, "state": "retired", "sha256": old_sha},
+                self._legacy_slot_key(absent_addr): {"obs_id": 99, "state": "retired", "sha256": "a" * 64},
+            },
+        }
+        obs = [
+            make_obs(1, wire_for(dec), topic_key=self._legacy_topic("obj", dec_addr)),
+            make_obs(2, wire_for(old_plan), topic_key=self._legacy_topic("base", old_addr)),
+            make_obs(3, wire_for(old_delta), topic_key=self._legacy_topic("del", (old_addr, 1))),
+            make_obs(4, wire_for(old_head), topic_key=self._legacy_topic("ctx", (NS16, "p1", "old"))),
+            make_obs(5, wire_for(cur_plan), topic_key=self._legacy_topic("base", cur_addr)),
+            make_obs(6, wire_for(cat), topic_key=self._legacy_topic("cat", "p1")),
+        ]
+        exp = self.write_export(obs, name="h2-retired.json")
+        st = self.root / "st-h2-fs"
+        out = self.assert_cli_ok(["--export-file", str(exp), "--target", "filesystem", "--staging-dir", str(st)])
+        self.assertEqual(out["counts"]["skipped_retired"], 2)
+        self.assertEqual(out["counts"]["skipped_retired_deltas"], 1)
+        self.assertEqual(out["counts"]["total_emitted"], 1)
+        self.assertIn("retired-entries-skipped", {f["code"] for f in out["findings"]})
+        # Live context must NOT be wrapped in contexts/cur/ because old was retired.
+        self.assertTrue((st / ".ai/work/plan.md").is_file())
+        self.assertFalse((st / ".ai/work/contexts").exists())
+        manifest = json.loads((st / "manifest.json").read_text(encoding="utf-8"))
+        self.assertEqual(len(manifest["retired"]), 3)
+        by_lid = {r["logical_id"]: r for r in manifest["retired"]}
+        self.assertEqual(by_lid["plan"]["skipped_delta_obs_ids"], [3])
+        self.assertEqual(by_lid["plan"]["skipped_head_obs_ids"], [4])
+        self.assertIs(by_lid["decisions/already-deleted"]["obs_present"], False)
+        self.assertEqual(manifest["control_obs_ids"]["retired_objects"], [1, 2, 3, 4])
+
+    def test_h3_relations_and_non_key_re_metadata_preserved_and_secrets_redacted(self) -> None:
+        addr = self._legacy_addr("decisions/d")
+        obj = {
+            "kind": "object",
+            "address": addr,
+            "type": "decision",
+            "content": "---\ntitle: D\n---\nbody",
+            "metadata": {"bad key": 1, "status": "superseded", "title": "other", SEC_SK: "v"},
+            "relations": [{"rel": "supersedes", "target": "decisions/c", "note": SEC_PASSWORD}],
+        }
+        exp = self.write_export([make_obs(1, wire_for(obj), topic_key=self._legacy_topic("obj", addr))], name="h3-rel.json")
+        st = self.root / "st-h3"
+        out = self.assert_cli_ok(["--export-file", str(exp), "--target", "engram", "--staging-dir", str(st)])
+        codes = {f["code"] for f in out["findings"]}
+        self.assertIn("metadata-key-nonstandard", codes)
+        self.assertIn("metadata-frontmatter-conflict", codes)
+        self.assertIn("relations-preserved", codes)
+
+        md = (st / "objects/constitutive/decisions/d.md").read_text(encoding="utf-8")
+        self.assertIn("title: D", md)
+        self.assertIn("status: superseded", md)
+        self.assertIn('"bad key": 1', md)
+        self.assertIn('relations: [{"note":"' + SEC_PASSWORD + '","rel":"supersedes","target":"decisions/c"}]', md)
+
+        manifest_text = (st / "manifest.json").read_text(encoding="utf-8")
+        manifest = json.loads(manifest_text)
+        self.assertNotIn("k" * 24, manifest_text)
+        self.assertNotIn("synthetic-hunter2-secret", manifest_text)
+        entry = next(o for o in manifest["objects"] if o["logical_id"] == "decisions/d")
+        self.assertEqual(entry["non_key_re_metadata"]["bad key"], 1)
+        self.assertEqual(entry["metadata_conflicts"]["title"], {"frontmatter": "D", "metadata": "other"})
+        self.assertEqual(entry["relations"][0]["rel"], "supersedes")
+        self.assertEqual(entry["relations"][0]["target"], "decisions/c")
+
+    def test_m1_destination_preflight_required_and_sync_id_includes_source_project(self) -> None:
+        addr = self._legacy_addr("identity/purpose")
+        obj = {"kind": "object", "address": addr, "type": "purpose", "content": "# P\n", "metadata": {}, "relations": []}
+        exp = self.write_export([make_obs(1, wire_for(obj), topic_key=self._legacy_topic("obj", addr))], name="m1-src.json")
+
+        # Omitting --dest-export-file / --dest-db-path fails closed for --target engram.
+        self.assert_cli_err(
+            ["--export-file", str(exp), "--target", "engram", "--staging-dir", str(self.root / "st-m1-nodest")],
+            "invalid-object",
+            auto_dest=False,
+        )
+        # Passing --dest-export-file with --target filesystem is rejected.
+        self.assert_cli_err(
+            ["--export-file", str(exp), "--target", "filesystem", "--dest-export-file", str(self.empty_dest()), "--staging-dir", str(self.root / "st-m1-fsdest")],
+            "invalid-object",
+            auto_dest=False,
+        )
+        # Existing non-legacy jaiba/* key (even case variant JAIBA/Index) blocks preflight.
+        dest_conflict = self.write_export(
+            [make_obs(50, "# existing v2", topic_key="JAIBA/Index", project="unified")],
+            name="m1-dest-conflict.json",
+        )
+        self.assert_cli_err(
+            [
+                "--export-file",
+                str(exp),
+                "--dest-export-file",
+                str(dest_conflict),
+                "--target",
+                "engram",
+                "--target-project",
+                "unified",
+                "--staging-dir",
+                str(self.root / "st-m1-conf"),
+            ],
+            "conflict",
+            auto_dest=False,
+        )
+        # In-place valid jaiba/v4/ keys and jaiba/* in unrelated projects do NOT block.
+        dest_ok = self.write_export(
+            [
+                make_obs(1, wire_for(obj), topic_key=self._legacy_topic("obj", addr), project="unified"),
+                make_obs(2, "# other project", topic_key="jaiba/index", project="other-proj"),
+            ],
+            name="m1-dest-ok.json",
+        )
+        self.assert_cli_ok(
+            [
+                "--export-file",
+                str(exp),
+                "--dest-export-file",
+                str(dest_ok),
+                "--target",
+                "engram",
+                "--target-project",
+                "unified",
+                "--staging-dir",
+                str(self.root / "st-m1-ok"),
+            ],
+            auto_dest=False,
+        )
+        # sync_id collides across distinct source projects only if source project were omitted.
+        self.assertNotEqual(
+            mle._engram_sync_id("repo-a", "unified", "jaiba/identity/purpose"),
+            mle._engram_sync_id("repo-b", "unified", "jaiba/identity/purpose"),
+        )
+        # Existing sync_id in destination blocks preflight even if observation is soft-deleted.
+        planned_sid = mle._engram_sync_id(PROJECT, "unified", "jaiba/identity/purpose")
+        dest_sync = self.write_export(
+            [make_obs(99, "deleted", topic_key="jaiba/identity/purpose", project="unified", sync_id=planned_sid, deleted_at="2026-01-01T00:00:00Z")],
+            name="m1-dest-sync.json",
+        )
+        self.assert_cli_err(
+            [
+                "--export-file",
+                str(exp),
+                "--dest-export-file",
+                str(dest_sync),
+                "--target",
+                "engram",
+                "--target-project",
+                "unified",
+                "--staging-dir",
+                str(self.root / "st-m1-sync"),
+            ],
+            "conflict",
+            auto_dest=False,
+        )
+
+    def test_m2_wrong_project_fails_not_found_naming_projects(self) -> None:
+        addr = self._legacy_addr("identity/purpose")
+        obj = {"kind": "object", "address": addr, "type": "purpose", "content": "# P\n", "metadata": {}, "relations": []}
+        exp = self.write_export([make_obs(1, wire_for(obj), topic_key=self._legacy_topic("obj", addr), project="repo")], name="m2.json")
+        for target in ("engram", "filesystem"):
+            with self.subTest(target=target):
+                _, err = self.assert_cli_err(
+                    ["--export-file", str(exp), "--project", "Repo", "--target", target, "--staging-dir", str(self.root / f"st-m2-{target}")],
+                    "not-found",
+                )
+                self.assertIn("repo", err["detail"])
+                self.assertEqual(err["evidence"]["projects_found"], ["repo"])
+                self.assertEqual(err["evidence"]["legacy_projects_found"], ["repo"])
+
+        # Project exists with only ordinary notes (0 legacy records) -> not-found naming legacy projects.
+        exp_ord = self.write_export(
+            [
+                make_obs(1, wire_for(obj), topic_key=self._legacy_topic("obj", addr), project="real-repo"),
+                make_obs(2, "ordinary", topic_key="notes/a", project="typo-repo"),
+            ],
+            name="m2-ord.json",
+        )
+        _, err_ord = self.assert_cli_err(
+            ["--export-file", str(exp_ord), "--project", "typo-repo", "--target", "engram", "--staging-dir", str(self.root / "st-m2-ord")],
+            "not-found",
+        )
+        self.assertEqual(err_ord["evidence"]["legacy_projects_found"], ["real-repo"])
+
+        # Personal-scope-only legacy note reports scopes in evidence.
+        exp_pers = self.write_export(
+            [make_obs(1, wire_for(obj), topic_key=self._legacy_topic("obj", addr), project="repo", scope="personal")],
+            name="m2-pers.json",
+        )
+        _, err_pers = self.assert_cli_err(
+            ["--export-file", str(exp_pers), "--target", "engram", "--staging-dir", str(self.root / "st-m2-pers")],
+            "invalid-object",
+        )
+        self.assertEqual(err_pers["evidence"]["legacy_scopes_found"], ["personal"])
+
+    def test_m3_v3_and_v4_coexisting_prefers_v4_and_reports(self) -> None:
+        p_addr = self._legacy_addr("identity/purpose")
+        p_v3 = {"kind": "object", "address": p_addr, "type": "purpose", "content": "# Old v3\n", "metadata": {}, "relations": []}
+        p_v4 = {"kind": "object", "address": p_addr, "type": "purpose", "content": "# New v4\n", "metadata": {}, "relations": []}
+        t_addr = self._legacy_addr("tasks", "executive", "ctx1")
+        base_v3 = mle.as_base({"kind": "object", "address": t_addr, "type": "tasks", "content": "# T\n- [ ] **T-001** v3\n", "metadata": {}, "relations": []})
+        base_v4 = mle.as_base({"kind": "object", "address": t_addr, "type": "tasks", "content": "# T\n- [ ] **T-001** v4\n", "metadata": {}, "relations": []})
+        d1_v3 = {"kind": "exec-delta", "address": t_addr, "seq": 1, "request_id": "r1", "ops": [{"op": "uncheck", "ids": ["T-001"]}]}
+        d1_v4 = {"kind": "exec-delta", "address": t_addr, "seq": 1, "request_id": "r1", "ops": [{"op": "check", "ids": ["T-001"]}]}
+        st_v4 = mle.materialize_state(base_v4, [d1_v4])
+        cat_v3 = {"kind": "catalog", "namespace": NS16, "project-id": "p1", "entries": {self._legacy_slot_key(p_addr): {"obs_id": 1, "state": "live", "sha256": sha256_hex(mle.canonical_json_bytes(p_v3))}}}
+        cat_v4 = {"kind": "catalog", "namespace": NS16, "project-id": "p1", "entries": {self._legacy_slot_key(p_addr): {"obs_id": 2, "state": "live", "sha256": sha256_hex(mle.canonical_json_bytes(p_v4))}}}
+        head_v3 = {"kind": "context-head", "namespace": NS16, "project-id": "p1", "context-id": "ctx1", "slots": {self._legacy_slot_key(t_addr): {"address": t_addr, "type": "tasks", "seq": 0, "chain_digest": "0" * 64, "revision": "0" * 64}}}
+        head_v4 = {"kind": "context-head", "namespace": NS16, "project-id": "p1", "context-id": "ctx1", "slots": {self._legacy_slot_key(t_addr): {"address": t_addr, "type": "tasks", "seq": 1, "chain_digest": st_v4["head"]["chain_digest"], "revision": st_v4["object"]["revision"]}}}
+
+        obs = [
+            make_obs(1, wire_for(p_v3, mle.PREFIX_V3), topic_key=self._legacy_topic("obj", p_addr, ver=3)),
+            make_obs(2, wire_for(p_v4, mle.PREFIX_V4), topic_key=self._legacy_topic("obj", p_addr, ver=4)),
+            make_obs(3, wire_for(base_v3, mle.PREFIX_V3), topic_key=self._legacy_topic("base", t_addr, ver=3)),
+            make_obs(4, wire_for(base_v4, mle.PREFIX_V4), topic_key=self._legacy_topic("base", t_addr, ver=4)),
+            make_obs(5, wire_for(d1_v3, mle.PREFIX_V3), topic_key=self._legacy_topic("del", (t_addr, 1), ver=3)),
+            make_obs(6, wire_for(d1_v4, mle.PREFIX_V4), topic_key=self._legacy_topic("del", (t_addr, 1), ver=4)),
+            make_obs(7, wire_for(cat_v3, mle.PREFIX_V3), topic_key=self._legacy_topic("cat", "p1", ver=3)),
+            make_obs(8, wire_for(cat_v4, mle.PREFIX_V4), topic_key=self._legacy_topic("cat", "p1", ver=4)),
+            make_obs(9, wire_for(head_v3, mle.PREFIX_V3), topic_key=self._legacy_topic("ctx", (NS16, "p1", "ctx1"), ver=3)),
+            make_obs(10, wire_for(head_v4, mle.PREFIX_V4), topic_key=self._legacy_topic("ctx", (NS16, "p1", "ctx1"), ver=4)),
+        ]
+        exp = self.write_export(obs, name="m3.json")
+        st = self.root / "st-m3"
+        out = self.assert_cli_ok(["--export-file", str(exp), "--target", "engram", "--staging-dir", str(st)])
+        self.assertEqual(out["counts"]["superseded_v3"], 5)
+        self.assertEqual(out["superseded_v3_obs_ids"], [1, 3, 5, 7, 9])
+        self.assertIn("v3-superseded-by-v4", {f["code"] for f in out["findings"]})
+        self.assertIn("# New v4", (st / "objects/constitutive/identity/purpose.md").read_text(encoding="utf-8"))
+        self.assertIn("- [x] **T-001** v4", (st / "objects/executive/ctx1/tasks.md").read_text(encoding="utf-8"))
+
+        # Two JAIBA4 objects for same address must still fail closed as ambiguous.
+        exp_dup = self.write_export(
+            [
+                make_obs(1, wire_for(p_v4, mle.PREFIX_V4), topic_key=self._legacy_topic("obj", p_addr, ver=4)),
+                make_obs(2, wire_for(p_v4, mle.PREFIX_V4), topic_key=self._legacy_topic("obj", p_addr, ver=4, ns16=OTHER_NS16)),
+            ],
+            name="m3-dup-v4.json",
+        )
+        self.assert_cli_err(
+            ["--export-file", str(exp_dup), "--target", "engram", "--staging-dir", str(self.root / "st-m3-dup")],
+            "ambiguous",
+        )
+
+    def test_m4_ordinary_and_v2_notes_quoting_wires_are_skipped(self) -> None:
+        addr = self._legacy_addr("identity/purpose")
+        p = {"kind": "object", "address": addr, "type": "purpose", "content": "# P\n", "metadata": {}, "relations": []}
+        obs = [
+            make_obs(1, wire_for(p), topic_key=self._legacy_topic("obj", addr)),
+            make_obs(50, "Note about the codec. Example:\nJAIBA4.abc.def", topic_key="notes/codec"),
+            make_obs(51, "History:\nJAIBA2. was dropped in v3", topic_key="notes/h"),
+            make_obs(52, "# 2.0.0 note\nJAIBA2. was dropped in v3", topic_key="jaiba/adr/drop-v2"),
+            make_obs(53, "# 2.0.0 ref\nJAIBA4.not-a-real-wire", topic_key="jaiba/ref/codec-doc"),
+        ]
+        exp = self.write_export(obs, name="m4.json")
+        st = self.root / "st-m4"
+        out = self.assert_cli_ok(["--export-file", str(exp), "--target", "engram", "--staging-dir", str(st)])
+        self.assertEqual(out["counts"]["total_emitted"], 1)
+        self.assertEqual(out["counts"]["skipped_ordinary"], 2)
+        self.assertEqual(out["counts"]["skipped_already_v2"], 2)
+
+        # Malformed jaiba/v4/ topic still fails closed instead of being skipped as other-jaiba.
+        exp_mal = self.write_export([make_obs(1, "not a wire", topic_key="jaiba/v4/bad")], name="m4-mal.json")
+        self.assert_cli_err(
+            ["--export-file", str(exp_mal), "--target", "engram", "--staging-dir", str(self.root / "st-m4-mal")],
+            "verification-failed",
+        )
+
+    def test_m5_oversize_artifact_staged_not_imported_in_mixed_store(self) -> None:
+        p_addr = self._legacy_addr("identity/purpose")
+        p = {"kind": "object", "address": p_addr, "type": "purpose", "content": "# P\n", "metadata": {}, "relations": []}
+        w_addr = self._legacy_addr("walkthrough", "executive", "c")
+        big_wt = mle.as_base({"kind": "object", "address": w_addr, "type": "walkthrough", "content": "# W\n" + "x" * 45_000 + "\n", "metadata": {}, "relations": []})
+        raw_wt = mle.canonical_json_bytes(big_wt)
+        m_obs, c_obs, _ = make_chunked_observations(raw_wt, manifest_id=2, chunk_start_id=3, chunk_sizes=(24_000,))
+        exp = self.write_export([make_obs(1, wire_for(p), topic_key=self._legacy_topic("obj", p_addr)), m_obs, *c_obs], name="m5.json")
+        st = self.root / "st-m5"
+        out = self.assert_cli_ok(["--export-file", str(exp), "--target", "engram", "--staging-dir", str(st)])
+        self.assertEqual(out["counts"]["total_emitted"], 2)
+        self.assertEqual(out["counts"]["engram_imported_count"], 2)  # jaiba/index + purpose
+        self.assertEqual(out["counts"]["staged_not_imported"], 1)
+        self.assertEqual(out["not_imported"][0]["topic_key"], "jaiba/work/c/walkthrough")
+        self.assertEqual(out["not_imported"][0]["staged_path"], "objects/executive/c/walkthrough.md")
+        self.assertTrue((st / "objects/executive/c/walkthrough.md").is_file())
+        imp = json.loads((st / "engram-import.json").read_text(encoding="utf-8"))
+        topics = [o["topic_key"] for o in imp["observations"]]
+        self.assertEqual(topics, ["jaiba/index", "jaiba/identity/purpose"])
+        idx_md = imp["observations"][0]["content"]
+        self.assertIn("Not imported", idx_md)
+        self.assertIn("jaiba/work/c/walkthrough", idx_md)
+
+    def test_m6_two_conventions_suffixed_without_collision(self) -> None:
+        lids = [
+            "identity/conventions",
+            "identity/commit-conventions",
+            "identity/conventions/security",
+            "identity/git",
+        ]
+        obs = []
+        for i, lid in enumerate(lids, start=1):
+            addr = self._legacy_addr(lid)
+            obj = {"kind": "object", "address": addr, "type": "convention", "content": f"# {lid}\n", "metadata": {}, "relations": []}
+            obs.append(make_obs(i, wire_for(obj), topic_key=self._legacy_topic("obj", addr)))
+        exp = self.write_export(obs, name="m6.json")
+        st = self.root / "st-m6"
+        out = self.assert_cli_ok(["--export-file", str(exp), "--target", "engram", "--staging-dir", str(st)])
+        self.assertEqual(out["counts"]["total_emitted"], 4)
+        self.assertIn("convention-slug-suffixed", {f["code"] for f in out["findings"]})
+        imp = json.loads((st / "engram-import.json").read_text(encoding="utf-8"))
+        topics = {o["topic_key"] for o in imp["observations"]}
+        self.assertTrue(
+            {
+                "jaiba/identity/conventions",
+                "jaiba/identity/commit-conventions",
+                "jaiba/identity/conventions-security",
+                "jaiba/identity/conventions-git",
+            }.issubset(topics)
+        )
+        for t in topics:
+            self.assertLessEqual(len(t), mle.TOPIC_MAX)
+
+    def test_l1_filesystem_target_synthesizes_index_md(self) -> None:
+        obs = [
+            make_obs(1, wire_for(make_constitutive("identity/purpose", "purpose", '---\ntype: purpose\ndescription: "Core purpose."\n---\n# P\n')), topic_key=topic_for(4, "obj", "p")),
+            make_obs(2, wire_for(make_constitutive("log/2026-12-31-cutover", "log-entry", "# Log\n")), topic_key=topic_for(4, "obj", "l")),
+            make_obs(3, wire_for(make_executive_base("ctx-1", "plan", "# Plan\n")), topic_key=topic_for(4, "base", "pl")),
+        ]
+        exp = self.write_export(obs, name="l1.json")
+        st = self.root / "st-l1"
+        out = self.assert_cli_ok(["--export-file", str(exp), "--target", "filesystem", "--staging-dir", str(st)])
+        self.assertEqual(out["counts"]["synthesized_index"], 1)
+        self.assertIn("index-synthesized", {f["code"] for f in out["findings"]})
+        idx_md = (st / ".ai/memory/index.md").read_text(encoding="utf-8")
+        self.assertNotIn("jaiba_managed", idx_md)
+        self.assertIn("](identity/purpose.md) — Core purpose.", idx_md)
+        self.assertIn("](log/) — 1 migrated append-only log file(s)", idx_md)
+        self.assertNotIn(".ai/work", idx_md)
+        self.assertNotIn("plan.md", idx_md)
+
+    def test_identity_flags_validation_and_source_index_conflict(self) -> None:
+        idx = make_constitutive(
+            "index",
+            "index",
+            "---\ntype: index\nidentity:\n  host: code.example\n  path: Group/App\n---\n# Index\n",
+        )
+        exp = self.write_export([make_obs(1, wire_for(idx), topic_key=topic_for(4, "obj", "idx"))], name="id-src.json")
+        # Pairing requirement
+        self.assert_cli_err(
+            ["--export-file", str(exp), "--target", "engram", "--identity-host", "code.example", "--staging-dir", str(self.root / "st-id-1")],
+            "invalid-object",
+        )
+        # Invalid kind
+        self.assert_cli_err(
+            ["--export-file", str(exp), "--target", "engram", "--identity-host", "code.example", "--identity-path", "Group/App", "--identity-kind", "bogus", "--staging-dir", str(self.root / "st-id-2")],
+            "invalid-object",
+        )
+        # Rejected on filesystem target
+        self.assert_cli_err(
+            ["--export-file", str(exp), "--target", "filesystem", "--identity-host", "code.example", "--identity-path", "Group/App", "--staging-dir", str(self.root / "st-id-3")],
+            "invalid-object",
+        )
+        # Mismatch against source index identity fails closed with conflict
+        self.assert_cli_err(
+            ["--export-file", str(exp), "--target", "engram", "--identity-host", "other.example", "--identity-path", "Group/App", "--staging-dir", str(self.root / "st-id-4")],
+            "conflict",
+        )
+        # Non-remote identity kind preserved cleanly
+        p_exp = self.write_export([make_obs(1, wire_for(make_constitutive("identity/purpose", "purpose", "# P\n")), topic_key=topic_for(4, "obj", "p"))], name="id-nr.json")
+        st_nr = self.root / "st-id-nr"
+        self.assert_cli_ok(
+            [
+                "--export-file",
+                str(p_exp),
+                "--target",
+                "engram",
+                "--identity-host",
+                "devbox-1",
+                "--identity-path",
+                "/srv/repo",
+                "--identity-kind",
+                "git-root",
+                "--staging-dir",
+                str(st_nr),
+            ]
+        )
+        idx_md = (st_nr / "objects/constitutive/index.md").read_text(encoding="utf-8")
+        self.assertIn("kind: git-root", idx_md)
+        self.assertIn("host: devbox-1", idx_md)
+        self.assertIn("path: /srv/repo", idx_md)
 
 
 class TestJaibaEngramV2Structure(unittest.TestCase):

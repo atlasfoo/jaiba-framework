@@ -57,9 +57,9 @@ write "None.">
 
 ## Sources consulted
 
-- <Verified constitutive concept citation and revision; filesystem: `[<concept file>](../memory/<path-to-concept>.md)`, e.g. `[identity/architecture.md](../memory/identity/architecture.md)`>
-- <Verified `reference` citation and revision; filesystem: `[Stripe](../memory/references/stripe.md)`>
-- <Verified PRD citation in this executive context, if spec depth; filesystem: `.ai/work/PRD.md`>
+- <Verified constitutive concept citation and revision; filesystem `local-repo`: `[<concept file>](../memory/<path-to-concept>.md)`, e.g. `[identity/architecture.md](../memory/identity/architecture.md)`; filesystem `local-traceless`: logical address + rev + repo-relative `.ai/memory/<path-to-concept>.md`>
+- <Verified `reference` citation and revision; filesystem `local-repo`: `[Stripe](../memory/references/stripe.md)`; filesystem `local-traceless`: logical address + rev + repo-relative `.ai/memory/references/stripe.md`>
+- <Verified PRD citation in this executive context, if spec depth; filesystem `local-repo`: `.ai/work/PRD.md`>
 - <Verified prior `log-entry` citation, if any; filesystem: `.ai/memory/log/<entry>`>
 - <Knowledge skill name> (if applicable)
 - <External docs / web sources, with URLs>
@@ -67,8 +67,11 @@ write "None.">
 <External memory citations carry the complete logical address and source
 revision; executive addresses include context ID. Use only verified
 adapter-provided locators, never guessed URIs or local shadow links.
-Filesystem citations remain file-relative Markdown, including legacy flat
-document links. Follow spec-mode's citation verification rules.>
+Filesystem `local-repo` citations remain file-relative Markdown,
+including legacy flat document links; filesystem `local-traceless` uses
+logical address + revision + explicitly labeled repo-relative
+`.ai/memory/...` locators (never `../memory/...`). Follow spec-mode's
+citation verification rules.>
 
 ## Plan amendments
 

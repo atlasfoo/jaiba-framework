@@ -10,7 +10,7 @@ The executable mapping is `scripts/jaiba_orca.py` (stdlib only,
 `--environment local`). Contract semantics are
 `jaiba-orchestrator-surface` **1.0.0** §2–§3 in
 `skills/conduct/references/orchestrator-surface.md`. Binding identity is
-`jaiba-memory-surface` **2.0.0** §2–§3 in
+`jaiba-memory-surface` **2.0.0** §2–§3, §5 in
 `skills/create-memory/references/resolution.md`. Single-writer authority
 is ADR-005 / ADR-014. Untrusted adapter data is ADR-010 /
 `jaiba-contract.md` §4.5, with secret redaction in §4.4. This adapter
@@ -19,7 +19,8 @@ sets `adr_012_exempt: false` (§5).
 Workers are non-writers. The Coordinator session is the only executive
 writer for the resolved context. A worker report, an Orca receipt, and a
 worktree diff are evidence the Coordinator checks. They are never
-permission to `patch`, to approve a design, or to delete a worktree.
+permission to apply executive updates, to approve a design, or to delete a
+worktree.
 
 Commands below are the helper's subcommands. `ORCA` means the resolved
 local Orca CLI (`resolve-cli`), never a remote `--on` target and never
@@ -49,7 +50,8 @@ order. A later step does not start while an earlier step is blocked.
    do not ask the model to; consume only the helper's returned fields
    (`directives_detected`, `directives`, `secrets_redacted`, and on
    mailbox payloads `quarantined` / `quarantine_notice`) before any
-   Git mutation or `patch`. `patch_allowed` from `collect` is true
+   Git mutation or Coordinator executive update. `patch_allowed` from
+   `collect` is true
    only when no directive was found, the `worker_done` outcome is
    `succeeded`, and the batch contains no `escalation` and no
    `question`. Any other combination leaves `patch_allowed` false.
@@ -98,26 +100,29 @@ order. A later step does not start while an earlier step is blocked.
    `delta_paths` is non-empty. The Coordinator, on the Coordinator
    branch, brings in those owned paths and nothing else. A conflict
    stops the integration. Do not resolve it inside `R_worker`, and do
-   not `patch`.
+   not update executive artifacts.
 5. **Re-run the vetted Phase gate.** The gate commands are the verbatim
    `Gate Commands` from the task envelope. Run them on the integrated
-   Coordinator tree. A failing gate stops the chain before `patch`.
-6. **`patch` from the Coordinator alone.** With a clean audit, a clean
-   merge, and a passing gate, the Coordinator applies `patch`
-   (`check`, `uncheck`, `append-entry`, `set-criterion-status`, and the
-   other executive ops) using `expected-head` and exact complete
-   readback. The `1.0.x` `update` compatibility path, when it is the
-   one the surface still requires, carries
-   `efficiency-warning: full-update-without-patch`. The worker never
-   calls these operations. A readback that does not match the intended
-   record leaves the worktree in place (§3) and does not count as
-   `--integration-verified`.
-7. **Release** only after that readback, using §3.
+   Coordinator tree. A failing gate stops the chain before any executive
+   update.
+6. **Coordinator executive update alone (`jaiba-memory-surface` `2.0.0`).**
+   With a clean audit, a clean merge, and a passing gate, only the Coordinator
+   updates executive artifacts via `2.0.0` surgical Markdown edits / native
+   `find`+`replace` (failing closed on `0` or `>1` matches, with pre-read
+   revision or full-object fingerprint checks; `expected-head` is Git
+   provenance only, never a journal head). Legacy `1.0.x`/`1.1.x` bindings and
+   removed `executive-journal` ops fail closed (`unsupported-version`).
+   Proportional verification applies: `ack` for routine task toggles and
+   walkthrough appends; mandatory `full-readback` for approved `external`
+   artifacts and closing `log-entry` before `clear-work`. The worker never
+   calls these operations. A failed or unverified update leaves the worktree
+   in place (§3) and does not count as `--integration-verified`.
+7. **Release** only after that verified update, using §3.
 
 `release` does not re-read Git. The Coordinator copies the audit into
 the release flags. A blocked audit, a failed outcome, a directive, a
 merge conflict, or a failed gate uses the retention flags in §3.
-`patch` stays off.
+`patch_allowed` stays false (no executive update).
 
 ### Read-only roles
 
@@ -284,7 +289,8 @@ gate fails after integration. Pass `--merge-conflict` when folding
 `delta_paths` onto the Coordinator branch conflicts. Pass a
 non-succeeded `--outcome` when `worker_done` did not report
 `succeeded`. Unverified integration (the flag was not earned by a
-completed merge, a passing gate, and an exact `patch` readback) is the
+completed merge, a passing gate, and a verified Coordinator executive update
+— `ack` or mandatory `full-readback` per contract §7) is the
 last row.
 
 ### Verified `new-child` removal
@@ -583,11 +589,14 @@ or sits under `secrets` / `.secrets` is the same error.
 
 ## 6. Ephemeral `new-child` `v2` Binding Isolation
 
-`resolution.md` §3 keeps an independent executive context per canonical
+`resolution.md` §5 keeps an independent executive context per canonical
 work root. A `new-child` worker is not that default. It is an explicit
 **session-only** Worktree Worker Link: the same routing fields as a
 persisted link, described as session state, and not written as
-`~/.jaiba/memory/bindings/<sha256(R_worker)>.yaml`.
+`~/.jaiba/memory/bindings/<sha256(R_worker)>.yaml` (workers never
+auto-generate a `v2` binding in `R_worker`, even under a Level 3 `AGENTS.md`
+pin; on `local-repo`, Worktree Worker Links use the Coordinator's absolute
+`<R_coordinator>/.ai/work` locator, never relative `.ai/work`).
 
 The worker preamble states:
 
@@ -595,9 +604,9 @@ The worker preamble states:
 - Read-only provenance for `R_coordinator`: `surface`, `project-id`,
   `context-id` (the Coordinator's context), and `expected-head`
   (Git provenance only, not a memory-surface journal head).
-- The worker resolves the Coordinator's executive artifacts
-  (`prd`, `plan`, `tasks`, `walkthrough`)
-  read-only. There is no executive journal for the worker to mutate.
+- The worker resolves no mutable Coordinator artifacts directly in Rung 1
+  (stays within its session-only spec preamble; there is no
+  `executive-journal` in `jaiba-memory-surface` `2.0.0`).
   The link does not grant any executive surface mutation
   (`create`, `update`, partial edit, `append-log`, `archive`,
   `clear-work`, `push`, `pull`), and
@@ -619,7 +628,7 @@ Coordinator binding. The helper never unlinks the binding file: an
 exact orphan is renamed to a dated backup (§6, predicate) so the
 bytes survive for diagnosis.
 
-### Canonical root formula (`resolution.md` §2)
+### Canonical root formula (`resolution.md` §3)
 
 `canonicalize_work_root` is the binding key. It hashes no URI, no Git
 common directory, and no relative spelling. The root must already be an

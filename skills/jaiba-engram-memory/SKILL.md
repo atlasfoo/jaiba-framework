@@ -1,6 +1,6 @@
 ---
 name: jaiba-engram-memory
-description: "Optional first-party JAIBA memory-surface adapter for Engram MCP using direct UTF-8 Markdown observations (no Python runtime codec, no Base64, no executive journal). Consult when explicitly reviewing, validating, or operating a selected jaiba-engram-memory surface: unified mem_current_project resolution, exact jaiba/index location via mem_search + Topic verification, semantic jaiba/* topic keys, mem_update(find, replace) partial edits, FTS5 discovery on jaiba/log/ and jaiba/adr/, Split-Horizon executive storage (default local-traceless) with optional push/pull, immutable logs, and selective closure. Not ordinary Engram bookkeeping, auto-install, migration, or activation. Contract jaiba-memory-surface 2.0.0; archetype observation-store; executive-capable true."
+description: "Optional first-party JAIBA memory-surface adapter for Engram MCP using direct UTF-8 Markdown observations (no Python runtime codec, no Base64, no executive journal). Consult when explicitly reviewing, validating, or operating a selected jaiba-engram-memory surface: mem_current_project + mem_session_start resolution, semantic jaiba/* topic keys with title=topic_key, topic_key-only jaiba/index with {host,path} identity, compact mem_search exact topic_key lookup, legacy jaiba/v3|v4 detection, mem_update(find, replace) partial edits, Split-Horizon storage (default local-traceless) with hash-checked jaiba/work/registry push/pull, immutable logs, and selective closure. Not ordinary Engram bookkeeping, auto-install, migration, or activation. Contract jaiba-memory-surface 2.0.0; archetype observation-store; executive-capable true."
 version: 4.1.1
 author: atlasfoo<iscomejia15@outlook.com>
 category: memory-surface
@@ -79,96 +79,103 @@ candidate bodies, and never block on suggestions.
 
 1. Compute canonical work root `R` (`git rev-parse --show-toplevel` or
    workspace root) and read `~/.jaiba/memory/bindings/<sha256(R)>.yaml`.
-2. Call `mem_current_project(directory: R)` — Engram uses `git-common-dir`,
-   unifying all worktrees of the repository under one backend project. Verify
-   that backend project separately from logical `project.project-id`.
-3. Inspect **this agent's** callable `mcp:engram` schemas (host prefixes map
-   at preflight only). If a required tool is missing or the backend fails,
-   stop (`missing-capability` / `unavailable`); never fall back to `.ai/` or
-   create an empty brain.
-4. When no binding exists, query **only** the surface-resolved project;
-   never iterate or block on unrelated projects. Locate `jaiba/index` by
-   the sole identity search this adapter permits:
-   `mem_search(query="jaiba/index", project: <resolved>, scope: "project")`
-   to obtain candidate IDs, then `mem_get_observation` each candidate and
-   accept **only** one whose trailer carries the exact line
-   `Topic: jaiba/index` (with matching `Project:`/`Scope: project`). There
-   is no MCP read by `topic_key`, and search results do not show the topic,
-   so a hit — even the first — is only a candidate until verified. No
-   candidate verifying exact-topic is an authoritative miss for the index;
-   errors, ambiguity, or unverifiable candidates are `blocked`.
+2. Call `mem_current_project(directory: R)` — `git-common-dir` unifies all
+   worktrees under one backend project (`<resolved>`), kept separate from
+   logical `project.project-id`.
+3. Call `mem_session_start(id: "<unique-id>", directory: R)` (Engram 3.9.0
+   schema takes `id`+`directory` only and ignores a `project` arg; it makes
+   fresh projects return a clean miss and accept explicit-`project` writes
+   from any cwd). Fail closed (`conflict`) if ACK `project != <resolved>`.
+   Pass explicit `project: <resolved>` (or `expected_project`) on every call;
+   any ACK returning a different project fails closed (`conflict`).
+4. Inspect **this agent's** callable `mcp:engram` schemas (host prefixes map
+   at preflight only). Missing required tools or backend failures stop
+   (`missing-capability`/`unavailable`); never fall back to `.ai/`.
+5. Resolve any `jaiba/*` key with `mem_search(query: <key>, project: <resolved>, scope: "project", match_mode: "all", response_format: "compact", limit: 20)` (plus `type` when known), filtering `results[].topic_key == <key>` exactly, then `mem_get_observation(id, project: <resolved>)` confirming `Project:`/`Scope: project`/`Topic: <key>`. Hard `limit: 20` has no cursor: 20 hits with no exact match = `blocked`, never a miss.
+6. With no binding, query **only** `<resolved>` (never iterate unrelated
+   projects) for `jaiba/index` (`type: "architecture"`). On hit, verify
+   frontmatter `identity: {host, path}` against local identity (mismatch =
+   `conflict`). On clean miss (`< 20` hits), probe `jaiba/v3/` and `jaiba/v4/`
+   (`type: "manual"`, `match_mode: "all"`, compact, `limit: 20`), filtering
+   `results[].topic_key` prefix + confirming `Topic:` without decoding: any
+   hit = `unsupported-version` (route to `jaiba-init:migrate-surface`),
+   20-hit saturation = `blocked`, both clean = `authoritative-miss`.
 
-## First write to a brand-new project
+## Writing safely (`title = topic_key`) and update verification
 
-On a project with no prior context, the first `mem_save` **omits**
-`project`: passing an explicit project name fails `unknown_project`
-(verified live, Engram 3.9.0), while omitting it creates the binding-side
-project. Verify the project returned by the ACK (or the `Project:` trailer
-line on readback), adopt it as the backend project, and include `project`
-explicitly on every subsequent write. This omission applies only to that
-first write, never as a general pattern.
+Engram silently dedupes identical `content`+`title`+`type` under a *different*
+`topic_key` (returning the existing ID and storing nothing; verified live,
+3.9.0). Always set `title` = full `topic_key`, pass explicit `project: <resolved>`,
+`scope: "project"`, `capture_prompt: false`, and after every create verify the
+exact `topic_key` (`mem_search` compact + `mem_get_observation`) **before**
+updating `jaiba/index` or `handoff-state`. `mem_update` ACKs omit revision,
+scope, and match count — follow up with `mem_get_observation` when verifying.
 
 ## Reading bodies: header/trailer trimming
 
 `mem_get_observation` returns JSON whose `result` wraps the stored body:
-first line `#<id> [<type>] <title>`, then the content, then trailer lines
-(`Session:`, `Project:`, `Scope:`, `Topic:`, `Duplicates:`, `Revisions:`,
-`Created:`). Verify ownership from the trailer **first**, then trim before
-storing or using the body (including `pull`): drop the `#id [type] title`
-header line and cut everything from the last line starting `Session: `
-onward. Bodies over 50,000 bytes come back truncated under a **success**
-ACK carrying `truncation.truncated: true` — check that field (and the
-`... [truncated]` marker) on every read; if set, fail `truncated` and
-never store the partial body.
+first line `#<id> [<type>] <title>`, content, then trailer (`Session:`,
+`Project:`, `Scope:`, `Topic:`, `Duplicates:`, `Revisions:`, `Created:`).
+Verify ownership from the trailer **first**, then trim before storing or
+using the body (incl. `pull`): drop the `#id [type] title` header line and cut
+from the last line starting `Session: ` onward. Bodies over 50,000 bytes come
+back truncated under a **success** ACK with `truncation.truncated: true` — if
+set (or `... [truncated]` appears), fail `truncated` and discard the body.
 
 ## Split-Horizon executive storage and `push`/`pull`
 
 - **`local-traceless` (default):** `~/.jaiba/work/<repo-slug>-<sha12(R)>/contexts/<ctx>/`
-  with zero repository files. Distinct worktrees `R` keep separate bindings
-  and `contexts/<ctx>/` while sharing constitutive `jaiba/*` memory.
-- **`external` (opt-in):** `jaiba/work/<ctx>/{prd,plan,tasks,walkthrough}` in
-  Engram.
-- **`push`/`pull` (plain UTF-8 Markdown):** `push` upserts
-  `contexts/<ctx>/*` to `jaiba/work/<ctx>/*` and sets
-  `executive.handoff-state: handed-off` (local resume without `pull` fails
-  `conflict`). `pull` reads verbatim into `contexts/<ctx>/*` and sets
-  `active`. Traceless mode stays local until `push`; constitutive sync is
-  backend-dependent.
+  (zero repo files). Separate worktrees `R` keep separate bindings/contexts
+  while sharing constitutive `jaiba/*` memory.
+- **`external` (opt-in):** `jaiba/work/<ctx>/{prd,plan,tasks,walkthrough}`.
+- **`push`/`pull` (plain UTF-8 Markdown; resolved work-dir):** `push`
+  pre-reads `jaiba/work/registry` and remote `jaiba/work/<ctx>/*` (hash
+  mismatch vs last known = `conflict`), writes objects (`title = topic_key`),
+  verifies each exact key, records `{context-id, machine-id, pushed-at,
+  objects: {<name>: <norm-sha256>}}` in `jaiba/work/registry`, and sets
+  `handoff-state: handed-off` (local resume without `pull` = `conflict`).
+  `pull` reads `jaiba/work/registry`, checks hashes (`conflict` on divergence),
+  trims A-frame, writes verbatim, adopts `context-id` into the binding, and
+  sets `active`. Remote closure resets `handoff-state` to `active`.
 
 ## Core MCP examples
 
-Published tool names only; every `mem_save` uses `scope: "project"` and
-`capture_prompt: false`, and includes `project` except a brand-new project's
-first write. See [engram-mapping.md](references/engram-mapping.md) for all
-16 types and full recipes.
+Published tool names only; `project` is always explicit and ACK-checked;
+`mem_save` sets `title` = full `topic_key`, `scope: "project"`,
+`capture_prompt: false`. See [engram-mapping.md](references/engram-mapping.md)
+for all 16 types and full recipes.
 
 ```jsonc
-// 1. Exact read (verify trailer Project:, Scope: project, Topic: jaiba/...; then trim header/trailer)
-{ "tool": "mem_get_observation", "arguments": { "id": 101, "project": "<backend-project>" } }
+// 0. Step 0 session bootstrap (id + directory only; verify ACK project == <resolved>)
+{ "tool": "mem_session_start", "arguments": { "id": "jaiba-<session-id>", "directory": "<R>" } }
 
-// 2. Partial edit (mandatory pre-read: backend returns success on 0 matches and replaces ALL on many, so the exactly-once count is the adapter's guard; 2 calls total)
-{ "tool": "mem_update", "arguments": { "id": 101, "expected_project": "<backend-project>", "find": "- [ ] T-001", "replace": "- [x] T-001" } }
+// 1. Exact key lookup (filter results[].topic_key == key; then mem_get_observation verifying trailer + trimming)
+{ "tool": "mem_search", "arguments": { "query": "jaiba/index", "project": "<resolved>", "scope": "project", "type": "architecture", "match_mode": "all", "response_format": "compact", "limit": 20 } }
 
-// 3. Safe closure: append immutable log -> full readback -> mem_delete (if callable) or archived pointer
-{ "tool": "mem_save", "arguments": { "title": "Close ctx-alpha", "topic_key": "jaiba/log/2026-12-31-ctx-alpha", "type": "decision", "scope": "project", "project": "<backend-project>", "capture_prompt": false, "content": "---\ntype: log-entry\njaiba_managed: true\ndate: 2026-12-31\nslug: ctx-alpha\nkind: work-closure\n---\n..." } }
+// 2. Partial edit (pre-read exact-1 required; ACK lacks rev/scope/count)
+{ "tool": "mem_update", "arguments": { "id": 101, "expected_project": "<resolved>", "find": "- [ ] T-001", "replace": "- [x] T-001" } }
+
+// 3. Safe closure: append log (title = topic_key) -> verify key + full readback -> mem_delete/archived pointer -> registry + handoff-state: active
+{ "tool": "mem_save", "arguments": { "title": "jaiba/log/2026-12-31-ctx-alpha", "topic_key": "jaiba/log/2026-12-31-ctx-alpha", "type": "decision", "scope": "project", "project": "<resolved>", "capture_prompt": false, "content": "---\ntype: log-entry\njaiba_managed: true\ndate: 2026-12-31\nslug: ctx-alpha\nkind: work-closure\n---\n..." } }
 ```
 
 ## Legacy `1.x` stores (fail closed)
 
 Any binding with `contract.version` `1.0.x`/`1.1.x`,
 `storage-profile: jaiba-engram-storage/{3,4}`, or keys under
-`jaiba/v3/`/`jaiba/v4/` fails closed on mutation with `unsupported-version`.
-Keep stored data intact and route to offline migration
-(`jaiba-init:migrate-surface`, `scripts/migrate_legacy_engram.py`). `JAIBA1`
-and `JAIBA2` stay undecoded. No automatic migration and no dual-write.
+`jaiba/v3/`/`jaiba/v4/` (including absent-index Step 0 detection) fails
+closed with `unsupported-version`. Keep stored data intact and route to
+offline migration (`jaiba-init:migrate-surface`,
+`scripts/migrate_legacy_engram.py`). `JAIBA1`/`JAIBA2` stay undecoded.
+No automatic migration and no dual-write.
 
 ## Reporting and errors
 
-Report binding/scope, operation, address, observation ID, prior/new revision,
-verification mode (`ack` vs `full-readback`), and any `judgment_required` or
-quarantined directive metadata. A success ACK with
-`truncation.truncated: true` is `truncated`, never verified. Closed error codes: `not-found`, `ambiguous`,
-`unavailable`, `permission-denied`, `unsupported-version`,
-`missing-capability`, `invalid-object`, `conflict`, `limit-exceeded`,
-`partial`, `truncated`, `verification-failed`. Unknown write outcomes stop
-dependent writes; reconcile by exact ID read before retrying.
+Report binding/scope, operation, address, `topic_key`/observation ID,
+prior/new revision, verification mode (`ack` vs `full-readback`), and any
+`judgment_required` or quarantined directive metadata. A success ACK with
+`truncation.truncated: true` is `truncated`, never verified. Closed error
+codes: `not-found`, `ambiguous`, `unavailable`, `permission-denied`,
+`unsupported-version`, `missing-capability`, `invalid-object`, `conflict`,
+`limit-exceeded`, `partial`, `truncated`, `verification-failed`. Unknown
+write outcomes stop dependent writes; reconcile by exact key/ID before retry.

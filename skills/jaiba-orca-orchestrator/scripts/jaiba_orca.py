@@ -2329,12 +2329,12 @@ def cmd_audit_footprint(args: argparse.Namespace) -> tuple[dict[str, Any], int]:
 
 
 # ---------------------------------------------------------------------------
-# Ephemeral worker binding v2 protection (create-memory resolution.md §3)
+# Ephemeral worker binding v2 protection (create-memory resolution.md §5)
 # ---------------------------------------------------------------------------
 
 
 def canonicalize_work_root(path: Path) -> tuple[str, str]:
-    """Compute canonical path and 64-char SHA-256 hex matching create-memory resolution.md §2."""
+    """Compute canonical path and 64-char SHA-256 hex matching create-memory resolution.md §3."""
     if not path.is_dir():
         raise OrcaAdapterError("invalid-work-root", f"Work root is not an existing directory: {path}")
     real = os.path.realpath(path)

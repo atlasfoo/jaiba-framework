@@ -24,7 +24,8 @@ that trivial work doesn't pay the overhead of the full `conduct` chain.
 
 Two things make `fast` safe rather than reckless:
 
-1. **It triages before it acts.** The skill first estimates the blast
+1. **It triages before it acts.** After the handed-off gate passes,
+   the skill first estimates the blast
    radius of the change using the framework's shared triage. If the
    work turns out to be larger than `inline`, it *refuses* to edit and
    routes the developer into the `conduct` chain — better to hand
@@ -52,14 +53,31 @@ The two sibling lanes are `ask` (questions, also implicit) and
 `conduct` (`execute` for continuation cues; also the only lane
 that keeps an explicit `/conduct` override).
 
-Being implicit changes nothing about discipline: triage still runs
-first, and `fast` still refuses work that is bigger than it looks.
+Being implicit changes nothing about discipline: the handed-off gate
+below still runs before any classification, triage still runs before
+any edit, and `fast` still refuses work that is bigger than it looks.
+
+## Handed-off gate — before triage or classification
+
+Resolve Step 0's binding (`v2`) first — without reading `plan.md` or
+any other work-dir file yet — and check `executive.handoff-state`
+before triaging or classifying the request as free-standing vs. plan
+adjustment. If it is `handed-off`, the local files are only the stale
+snapshot taken at `push`: stop with `conflict`, do not present or act
+on them as the current plan, and never infer "free-standing" from a
+missing or stale local `plan.md`. Offer `/conduct pull` first
+(available in any phase, bypassing this stop). Proceed only if the
+developer explicitly confirms the change is unrelated free-standing
+work — and then write no executive artifact and record nothing into
+the plan. If the gate passes with `handoff-state: active` (or the
+surface is authoritatively absent), continue below.
 
 ## The one rule: triage first
 
-Before reading or writing anything else, decide whether this change is
-`inline` at all. The blast-radius → depth logic is **shared with
-`conduct`** and lives in one place: the `conduct` skill's
+After the handed-off gate above passes, before reading or writing
+anything else, decide whether this change is `inline` at all. The
+blast-radius → depth logic is **shared with `conduct`** and lives in
+one place: the `conduct` skill's
 `references/triage.md` (installed alongside this skill). Read it when
 sizing a change. `fast` consumes it with these parameters:
 
@@ -90,7 +108,7 @@ ask the developer; don't silently over- or under-scope
 > `references/memory-surface-contract.md` (`jaiba-memory-surface` contract version **2.0.0**), never
 > relative to this skill's installation. The built-in filesystem surface
 > maps to the selected checkout; an external surface uses its exact
-> standard binding `v2` (`~/.jaiba/memory/bindings/<sha256(canonical-work-root)>.yaml`, legacy host-keyed `~/.jaiba/memory/<hostAgentId>/*.yaml` records only when `v2` is absent, with `1.x`/`jaiba-engram-storage/{3,4}` bindings failing closed as `unsupported-version` — retain data intact, route to offline migration) and owned catalogue and may omit local `.ai/` and `AGENTS.md`. Executive artifacts resolve through the binding's Split-Horizon `executive.storage`: `local-repo` → `.ai/work/`, `local-traceless` → `~/.jaiba/work/<repo-slug>-<sha12(R)>/contexts/<ctx>/`, `external` → the surface's executive objects (opt-in, `executive-capable: true`); `handed-off` blocks local executive writes until `pull`/reconcile.
+> standard binding `v2` (`~/.jaiba/memory/bindings/<sha256(canonical-work-root)>.yaml`, legacy host-keyed `~/.jaiba/memory/<hostAgentId>/*.yaml` records only when `v2` is absent, with `1.x`/`jaiba-engram-storage/{3,4}` bindings failing closed as `unsupported-version` — retain data intact, route to offline migration) and owned catalogue and may omit local `.ai/` and `AGENTS.md`. Executive artifacts resolve through the binding's Split-Horizon `executive.storage`: `local-repo` → `.ai/work/`, `local-traceless` → `~/.jaiba/work/<repo-slug>-<sha12(R)>/contexts/<ctx>/`, `external` → the surface's executive objects (opt-in, `executive-capable: true`), subject to the handed-off gate above.
 >
 > A missing/unavailable binding, catalogue, page, or required read is a
 > failure, not proof of missing instrumentation or an empty plan. Stop any
@@ -149,7 +167,7 @@ Context loaded depends on execution context — detect which applies (see
 context and the change falls within its scope):
 1. **Project instructions** — read `AGENTS.md` when present; external
    surfaces need not have one.
-2. **Resolve and catalogue** — revalidate the selected binding `v2` and exact project/context. If `handoff-state` is `handed-off`, stop: local files are a stale snapshot until `conduct` runs `pull`. With `executive.storage: external` completely enumerate its executive catalogue (local storage needs none), then exact full-read the plan, tasks, walkthrough and gate instructions that
+2. **Resolve and catalogue** — revalidate the selected binding `v2` and exact project/context (handed-off gate above already passed with `active`). With `executive.storage: external` completely enumerate its executive catalogue (local storage needs none), then exact full-read the plan, tasks, walkthrough and gate instructions that
    exist. On local storage this maps to the Split-Horizon work-dir's
    `plan.md` and companion files (`local-repo` → `.ai/work/`; `local-traceless`
    → `~/.jaiba/work/<repo-slug>-<sha12(R)>/contexts/<ctx>/`); with `executive.storage: external`, use logical objects read directly as Markdown, never local-path
@@ -187,7 +205,10 @@ free-standing or adjusting a live plan. Detect which one applies:
 
 - **Free-standing** — authoritative resolution confirms no active plan in
   the selected context, **or** a fully read plan exists but the request is
-  unrelated to its scope. A failed/partial lookup is never free-standing.
+  unrelated to its scope. A failed/partial lookup is never free-standing,
+  and a `handed-off` snapshot never establishes it (see the gate above:
+  only explicit developer confirmation of unrelated work proceeds, with
+  no executive record).
   Filesystem example:
   *"bump requests to 2.32"* with no plan active. The change stands on
   its own.
@@ -204,25 +225,30 @@ pollute an unrelated plan or silently expand its approved scope.
 
 ## Flow
 
-1. **Triage.** (Shared triage, default/floor `inline` — see above.)
+1. **Handed-off gate + brain check.** Resolve Step 0's binding `v2`
+   (without reading `plan.md` yet) and apply the handed-off gate
+   above. If `handed-off`, stop here per that gate — no triage-driven
+   classification, no local-plan reads. Otherwise continue; the full
+   brain/precondition reads follow at step 4.
+2. **Triage.** (Shared triage, default/floor `inline` — see above.)
    If the change is not `inline`, refuse and route: no active plan →
    "Refusing gracefully" below; active plan → the **big out-of-band
    change** procedure in `references/plan-adjustment.md`. Stop here.
-2. **Determine context.** Free-standing vs. plan adjustment, using
+3. **Determine context.** Free-standing vs. plan adjustment, using
    authoritative complete catalogue/full reads in the selected context;
    locally this is `plan.md` in the Split-Horizon work-dir (`local-repo` →
    `.ai/work/`; `local-traceless` → `~/.jaiba/work/.../contexts/<ctx>/`).
-3. **Read preconditions** per context (see "Universal preconditions"
+4. **Read preconditions** per context (see "Universal preconditions"
    above). Gate commands come from the tasks artifact's `§ Gate Commands` for plan
    adjustments, and from the selected surface's full-read gate concept (or
    filesystem `quality-gate` / legacy `constitution.md §6`) for
    free-standing changes.
-4. **For a plan adjustment, check the worktree.** A dirty worktree is
+5. **For a plan adjustment, check the worktree.** A dirty worktree is
    *expected* if you're mid-phase — read `tasks.md` / `walkthrough.md`
    to confirm the dirt is the in-progress phase, not a surprise from
    another session. If it looks unexpected, stop and ask (same
    discipline as `conduct`'s `execute` phase).
-5. **Delegate the code change** — only after triage stayed `inline`
+6. **Delegate the code change** — only after triage stayed `inline`
    (`AGENTS.md` §2.5). One logical change. A `design`-or-deeper change
    was already refused; do not delegate it and do not start a second
    plan. The code change is delegated to a callable executor
@@ -231,7 +257,8 @@ pollute an unrelated plan or silently expand its approved scope.
    `conduct/references/subagents.md § load → executor tier`). Give it
    the change, the files it may touch, and the gate commands, and tell
    it not to write executive memory. `fast` remains the only writer of
-   the amendment (plan, tasks, walkthrough); the executor does not write
+   the amendment (plan, tasks, walkthrough) on local storage; on
+   `external`, `conduct` applies it. The executor does not write
    executive memory. With `executive.storage: external` the existing handoff is
    unchanged: `fast` prepares the amendment and `conduct` performs the
    authorized write. If no executor is callable, do the code change
@@ -249,12 +276,12 @@ pollute an unrelated plan or silently expand its approved scope.
      rename, comment, formatting) don't need a new test. If the change
      would require building substantial new test scaffolding, that's a
      signal it wasn't `fast` work — reconsider triage.
-6. **Run the Phase Gate.** An executor's gate run does not replace this.
+7. **Run the Phase Gate.** An executor's gate run does not replace this.
    For plan adjustments use the commands from
    the tasks artifact's `§ Gate Commands`; for free-standing changes use the Phase
    Gate commands from the brain (`quality-gate` concept or `constitution.md §6`
    per layout). If it fails and the fix isn't itself atomic, stop and surface it.
- 7. **Record, per context:**
+ 8. **Record, per context:**
     - **Free-standing:** write no executive artifact. The change
       plus git history is the record; give the developer a one-line
       recap in chat. (Executive artifacts belong to `conduct`;
@@ -274,7 +301,7 @@ pollute an unrelated plan or silently expand its approved scope.
       verification. There is no legacy journal/`patch`-op layer and no
       codec. On any backend access or verification failure, make no
       JAIBA-owned memory changes and report the failure.
-8. **Suggest a commit, don't run it.** Propose a conventional-commit
+9. **Suggest a commit, don't run it.** Propose a conventional-commit
    message (`fix`, `chore`, `refactor`, `perf`, `docs`, …) inferred
    from the change. Run git only if the developer asks (`AGENTS.md`
    restrictions; same policy as `conduct`).

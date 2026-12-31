@@ -60,11 +60,18 @@ provenance:
 - Never store secrets, raw remote URLs, payloads, `conformance-status`,
   `active-procedure-reference`, `procedure-provenance`, `storage-profile`, or
   install paths.
-- Legacy `1.0.x`/`1.1.x` bindings or `storage-profile: jaiba-engram-storage/{3,4}`
-  are `unsupported-version` on mutation; keep intact and route to offline
-  migration (`jaiba-init:migrate-surface`, `scripts/migrate_legacy_engram.py`).
+- Legacy `1.0.x`/`1.1.x` bindings, `storage-profile: jaiba-engram-storage/{3,4}`,
+  or `jaiba/v3/`/`jaiba/v4/` keys (incl. absent-index probe) are
+  `unsupported-version`; keep intact and route to offline migration
+  (`jaiba-init:migrate-surface`, `scripts/migrate_legacy_engram.py`).
+- Verify `backend.project` against both `mem_current_project(directory: R)`
+  and `mem_session_start(id, directory: R)` ACK (mismatch = `conflict`), and
+  verify `jaiba/index` frontmatter `identity: {host, path}` (`topic_key`
+  entries only, never numeric IDs).
 - Write atomically (`<sha256(R)>.yaml.tmp.<pid>` → rename) and verify by
   exact readback. Never overwrite a malformed/mismatched binding or create an
   `.ai/` mirror; unwritable config requires explicit session-only consent.
-- `local-traceless` stays local until `push`; `handoff-state: handed-off`
-  blocks local executive writes until `pull`.
+- `local-traceless` stays local until `push`; `push`/`pull` tracks per-object
+  hashes in `jaiba/work/registry` (`conflict` on foreign change), `pull`
+  adopts the registry `context-id`, and remote closure resets `handoff-state`
+  to `active`. `handoff-state: handed-off` blocks local writes until `pull`.

@@ -24,13 +24,19 @@ Capabilities:
   staging directory (default ``~/.jaiba/migrations/<project-id>/<tx-id>/staged/``):
   - ``--target engram``: ``objects/``, ``engram-import.json`` in native
     ``engram export`` format (``version``, ``exported_at``, ``sessions``,
-    ``observations`` with ``session_id`` and ``sync_id``, empty ``prompts`` and
-    ``relations``) targeting the unified project (synthesizing ``jaiba/index``
-    when absent; numeric IDs resolved after ``engram import``), plus compact
-    ``manifest.json`` holding all migration metadata.
-  - ``--target filesystem``: ``.ai/memory/`` + ``.ai/work/`` (distinct
-    ``contexts/<ctx>/`` roots when multiple executive contexts exist), plus
-    compact ``manifest.json``.
+    ``observations`` with ``title=topic_key``, ``session_id``, and
+    deterministic ``sync_id`` scoped by source+target project, empty
+    ``prompts`` and ``relations``) targeting the unified project after
+    mandatory destination preflight (``--dest-export-file`` or
+    ``--dest-db-path``), synthesizing a ``topic_key``-only ``jaiba/index``
+    (never numeric IDs) with optional ``identity: {host, path}``, plus
+    compact ``manifest.json`` holding all migration metadata (including
+    retired entries, ignored compacted deltas, superseded v3 IDs, relations,
+    preserved non-KEY_RE metadata, and oversize ``not_imported`` entries).
+  - ``--target filesystem``: ``.ai/memory/`` (synthesizing
+    ``.ai/memory/index.md`` when absent and constitutive concepts exist) +
+    ``.ai/work/`` (distinct ``contexts/<ctx>/`` roots when multiple live
+    executive contexts exist), plus compact ``manifest.json``.
 
 Hardening (§4.5 / ADR-010, §4.4):
 - Enforces ``MAX_UNTRUSTED_BYTES`` (1 MiB) per observation, decoded payload,
@@ -111,11 +117,20 @@ FM_KEY_RE = re.compile(r"^([A-Za-z_][A-Za-z0-9_-]*):(.*)$")
 SAFE_SEGMENT_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 SLUG_SANITIZE_RE = re.compile(r"[^a-z0-9._-]+")
 FOREIGN_WIRE_RE = re.compile(r"^JAIBA(?:v)?(?!3\.|4\.)\d+[A-Za-z_-]*\.")
+FOREIGN_FULL_WIRE_RE = re.compile(
+    r"^(JAIBA(?:v)?(?!3\.|4\.)\d+[A-Za-z_-]*\.)([0-9a-f]{64})\.([A-Za-z0-9+/]+={0,2})$"
+)
+ACCEPTED_FULL_WIRE_RE = re.compile(
+    r"^(JAIBA[34]\.)([0-9a-f]{64})\.([A-Za-z0-9+/]+={0,2})$"
+)
 LEGACY_TOPIC_RE = re.compile(
     r"^jaiba/v([34])/([0-9a-f]{16})/(cat|obj|chk|ctx|base|del)/.+$"
 )
+MALFORMED_LEGACY_TOPIC_RE = re.compile(r"^jaiba/v[34](?:/|$)")
 UNSUPPORTED_TOPIC_RE = re.compile(r"^jaiba/v(?:1|2)(?:/|$)")
 PRIVATE_TAG_RE = re.compile(r"(?is)<private>.*?</private>")
+IDENTITY_KINDS = frozenset({"git-remote", "local-remote", "git-root", "workspace-root"})
+_MAX_B64_CHARS = ((MAX_UNTRUSTED_BYTES + 2) // 3) * 4
 
 EXECUTIVE_TYPES = ("prd", "plan", "tasks", "walkthrough")
 CONSTITUTIVE_TYPES = (
@@ -319,7 +334,7 @@ def redact_obj(value: Any) -> Any:
         redacted, _ = redact_secrets(value)
         return redacted
     if isinstance(value, dict):
-        return {str(k): redact_obj(v) for k, v in value.items()}
+        return {redact_secrets(str(k))[0]: redact_obj(v) for k, v in value.items()}
     if isinstance(value, list):
         return [redact_obj(item) for item in value]
     return value
@@ -658,6 +673,53 @@ def parse_json_bytes(data: bytes, *, label: str = "JSON") -> Any:
 
 def escape_field(value: str) -> str:
     return value.replace("\\", "\\\\").replace("\n", "\\n").replace("\r", "\\r")
+
+
+def _unescape_field(value: str) -> str | None:
+    out: list[str] = []
+    i = 0
+    n = len(value)
+    while i < n:
+        ch = value[i]
+        if ch == "\\":
+            if i + 1 >= n:
+                return None
+            nxt = value[i + 1]
+            if nxt == "n":
+                out.append("\n")
+            elif nxt == "r":
+                out.append("\r")
+            elif nxt == "\\":
+                out.append("\\")
+            else:
+                return None
+            i += 2
+            continue
+        out.append(ch)
+        i += 1
+    return "".join(out)
+
+
+def _parse_slot_key(slot_key: Any) -> tuple[str, str, str, str, str] | None:
+    if not isinstance(slot_key, str) or not slot_key:
+        return None
+    m = re.fullmatch(
+        r"namespace=(.*?) project-id=(.*?) category=(constitutive|executive) context-id=(.*?) logical-id=(.*)",
+        slot_key,
+    )
+    if not m:
+        return None
+    parts = [_unescape_field(g) for g in m.groups()]
+    if any(p is None for p in parts):
+        return None
+    ns, pid, cat, ctx, lid = parts  # type: ignore[misc]
+    if not ns or not pid or not lid:
+        return None
+    if cat == "executive" and not ctx:
+        return None
+    if cat == "constitutive" and ctx:
+        return None
+    return (ns, pid, cat, ctx, lid)
 
 
 def decode_wire(line: str) -> tuple[str, bytes]:
@@ -1850,8 +1912,11 @@ def _normalize_obs_row(raw: dict[str, Any], session_projects: dict[str, str], so
     obs_id = raw.get("id")
     if isinstance(obs_id, bool) or (obs_id is not None and not isinstance(obs_id, (int, str))):
         raise MigrationError("invalid-object", f"observation[{source_idx}] has invalid id")
+    raw_sync_id = raw.get("sync_id")
+    if raw_sync_id is not None and not isinstance(raw_sync_id, str):
+        raise MigrationError("invalid-object", f"observation[{source_idx}] has invalid sync_id")
     if obs_id is None:
-        obs_id = raw.get("sync_id")
+        obs_id = raw_sync_id
     if obs_id is None or obs_id == "":
         raise MigrationError("invalid-object", f"observation[{source_idx}] missing id/sync_id")
 
@@ -1892,6 +1957,7 @@ def _normalize_obs_row(raw: dict[str, Any], session_projects: dict[str, str], so
 
     return {
         "id": obs_id,
+        "sync_id": raw_sync_id or None,
         "title": title,
         "topic_key": topic_key or "",
         "project": (project or "").strip(),
@@ -2013,29 +2079,48 @@ def load_sqlite_db(raw_path: str) -> tuple[list[dict[str, Any]], str, Path]:
 # ---------------------------------------------------------------------------
 
 
-def _has_unsupported_wire(content: str) -> bool:
-    for line in content.splitlines():
-        if FOREIGN_WIRE_RE.match(line):
-            return True
-    return False
+def _is_full_wire_line(line: str, pattern: re.Pattern[str]) -> bool:
+    if not line or line != line.strip() or len(line) > _MAX_B64_CHARS + 128:
+        return False
+    if " " in line or "\t" in line or "<" in line or ">" in line or "[REDACTED]" in line:
+        return False
+    m = pattern.fullmatch(line)
+    if not m:
+        return False
+    digest, b64 = m.group(2), m.group(3)
+    if len(b64) > _MAX_B64_CHARS:
+        return False
+    try:
+        raw = base64.b64decode(b64, validate=True)
+    except Exception:
+        return False
+    if base64.b64encode(raw).decode("ascii") != b64:
+        return False
+    if len(raw) > MAX_UNTRUSTED_BYTES:
+        return False
+    return sha256_hex(raw) == digest
 
 
 def _is_jaiba_wire_candidate(obs: dict[str, Any]) -> str:
     topic = obs["topic_key"]
     content = obs["content"]
+    # 1. Explicit legacy topic prefixes take precedence.
     if UNSUPPORTED_TOPIC_RE.match(topic):
         return "unsupported"
-    if _has_unsupported_wire(content):
-        return "unsupported"
-    m = LEGACY_TOPIC_RE.match(topic)
-    if m:
+    if LEGACY_TOPIC_RE.match(topic):
         return "legacy"
-    # Bare or framed JAIBA3/JAIBA4 wire outside a recognized legacy topic_key.
-    for line in content.splitlines():
-        if line.startswith(ACCEPTED_PREFIXES):
-            return "legacy-unscoped-topic"
+    if MALFORMED_LEGACY_TOPIC_RE.match(topic):
+        return "legacy-unscoped-topic"
+    # 2. Skip non-legacy jaiba/* observations before inspecting body lines so
+    #    2.0.0 notes citing JAIBA2./JAIBA4. prose are never misclassified.
     if topic.startswith("jaiba/"):
         return "other-jaiba"
+    # 3. For ordinary notes outside jaiba/*, abort only on a full valid wire.
+    for line in content.splitlines():
+        if _is_full_wire_line(line, FOREIGN_FULL_WIRE_RE):
+            return "unsupported"
+        if _is_full_wire_line(line, ACCEPTED_FULL_WIRE_RE):
+            return "legacy-unscoped-topic"
     return "ordinary"
 
 
@@ -2064,6 +2149,29 @@ def _verify_topic_matches_prefix(topic: str, prefix: str, obs_id: Any) -> None:
             "verification-failed",
             f"observation {obs_id} topic version v{m.group(1)} disagrees with wire {prefix[:-1]}",
         )
+
+
+def _proto_rank(prefix: str) -> int:
+    return 4 if prefix == "JAIBA4" else 3
+
+
+def _collect_project_inventory(
+    observations: list[dict[str, Any]],
+) -> tuple[set[str], set[str], set[str]]:
+    found_projects: set[str] = set()
+    legacy_projects: set[str] = set()
+    legacy_scopes: set[str] = set()
+    for obs in observations:
+        if obs["deleted"]:
+            continue
+        if obs["project"]:
+            found_projects.add(obs["project"])
+        cls = _is_jaiba_wire_candidate(obs)
+        if cls in ("unsupported", "legacy", "legacy-unscoped-topic"):
+            if obs["project"]:
+                legacy_projects.add(obs["project"])
+            legacy_scopes.add(obs["scope"] if obs["scope"] is not None else "project")
+    return found_projects, legacy_projects, legacy_scopes
 
 
 def _select_project(
@@ -2095,6 +2203,74 @@ def _select_project(
     return None
 
 
+def _check_destination_preflight(
+    dest_observations: list[dict[str, Any]],
+    *,
+    target_project: str,
+    target_scope: str,
+    planned_sync_ids: set[str],
+) -> dict[str, Any]:
+    topic_conflicts: list[dict[str, Any]] = []
+    sync_conflicts: list[dict[str, Any]] = []
+    checked = 0
+    for obs in dest_observations:
+        sync_id = obs.get("sync_id")
+        if isinstance(sync_id, str) and sync_id in planned_sync_ids:
+            sync_conflicts.append(
+                {
+                    "id": obs["id"],
+                    "sync_id": sync_id,
+                    "project": obs["project"],
+                    "topic_key": obs["topic_key"],
+                    "deleted": obs["deleted"],
+                }
+            )
+        if obs["deleted"]:
+            continue
+        scope = obs["scope"] if obs["scope"] is not None else "project"
+        if obs["project"] != target_project or scope != target_scope:
+            continue
+        checked += 1
+        topic_norm = obs["topic_key"].strip().lower()
+        if topic_norm.startswith("jaiba/") and not LEGACY_TOPIC_RE.match(topic_norm):
+            topic_conflicts.append(
+                {
+                    "id": obs["id"],
+                    "topic_key": obs["topic_key"],
+                    "title": obs["title"],
+                }
+            )
+    if topic_conflicts or sync_conflicts:
+        sample = ", ".join(c["topic_key"] for c in topic_conflicts[:8])
+        if sync_conflicts:
+            sync_sample = ", ".join(c["sync_id"] for c in sync_conflicts[:8])
+            detail = (
+                f"destination preflight refused existing sync_id(s) [{sync_sample}]"
+                + (f" and jaiba/* key(s) [{sample}]" if topic_conflicts else "")
+            )
+        else:
+            detail = (
+                f"destination project {target_project!r} already contains {len(topic_conflicts)} "
+                f"non-legacy jaiba/* key(s): {sample}"
+            )
+        raise MigrationError(
+            "conflict",
+            detail,
+            {
+                "target_project": target_project,
+                "existing_jaiba_keys": topic_conflicts[:20],
+                "existing_jaiba_key_count": len(topic_conflicts),
+                "sync_id_conflicts": sync_conflicts[:20],
+                "sync_id_conflict_count": len(sync_conflicts),
+            },
+        )
+    return {
+        "checked_observations": checked,
+        "total_dest_observations": len(dest_observations),
+        "conflict_count": 0,
+    }
+
+
 def _decode_and_reassemble(
     observations: list[dict[str, Any]],
     *,
@@ -2110,6 +2286,7 @@ def _decode_and_reassemble(
         "chunks_consumed": 0,
         "exec_chains_materialized": 0,
         "exec_deltas_folded": 0,
+        "exec_deltas_ignored": 0,
         "catalogs_verified": 0,
         "context_heads_verified": 0,
         "skipped_ordinary": 0,
@@ -2117,12 +2294,29 @@ def _decode_and_reassemble(
         "skipped_foreign_scope": 0,
         "skipped_deleted": 0,
         "skipped_already_v2": 0,
+        "skipped_retired": 0,
+        "skipped_retired_deltas": 0,
+        "superseded_v3": 0,
         "orphan_chunks": 0,
         "defaulted_scope_count": 0,
     }
+    findings: list[dict[str, str]] = []
+    found_projects, legacy_projects, legacy_scopes = _collect_project_inventory(observations)
     resolved_project = _select_project(
         observations, source_project=source_project, target_scope=target_scope
     )
+    if source_project and source_project not in found_projects:
+        names = ", ".join(sorted(found_projects)) if found_projects else "(none)"
+        raise MigrationError(
+            "not-found",
+            f"project {source_project!r} not found in source; projects found: {names}",
+            {
+                "requested_project": source_project,
+                "projects_found": sorted(found_projects),
+                "legacy_projects_found": sorted(legacy_projects),
+                "legacy_scopes_found": sorted(legacy_scopes),
+            },
+        )
 
     chunks_by_id: dict[Any, dict[str, Any]] = {}
     chunks_by_topic: dict[str, list[dict[str, Any]]] = {}
@@ -2332,61 +2526,261 @@ def _decode_and_reassemble(
     )
     counts["orphan_chunks"] = len(orphan_chunk_ids)
 
+    if source_project and (counts["jaiba3_decoded"] + counts["jaiba4_decoded"]) == 0:
+        names = ", ".join(sorted(legacy_projects or found_projects)) or "(none)"
+        raise MigrationError(
+            "not-found",
+            f"no legacy JAIBA records found for project {source_project!r} (scope {target_scope!r}); projects found: {names}",
+            {
+                "requested_project": source_project,
+                "target_scope": target_scope,
+                "projects_found": sorted(found_projects),
+                "legacy_projects_found": sorted(legacy_projects),
+                "legacy_scopes_found": sorted(legacy_scopes),
+            },
+        )
+
     all_envelopes = direct_envelopes + reassembled_envelopes
-    objects_by_addr: dict[tuple[str, str, str, str, str], dict[str, Any]] = {}
-    bases_by_addr: dict[tuple[str, str, str, str, str], dict[str, Any]] = {}
-    deltas_by_addr: dict[tuple[str, str, str, str, str], list[dict[str, Any]]] = {}
-    catalogs: list[dict[str, Any]] = []
-    context_heads: list[dict[str, Any]] = []
+    superseded_v3_ids: set[Any] = set()
 
-    for env in all_envelopes:
-        kind = env["kind"]
-        payload = env["payload"]
-        if kind == "catalog":
-            catalogs.append(env)
-            continue
-        if kind == "context-head":
-            context_heads.append(env)
-            continue
-        addr_key = address_key_tuple(payload["address"])
-        if kind == "object":
-            if addr_key in objects_by_addr or addr_key in bases_by_addr:
-                raise MigrationError("ambiguous", "duplicate object or exec-base for same address")
-            objects_by_addr[addr_key] = env
-        elif kind == "exec-base":
-            if addr_key in bases_by_addr or addr_key in objects_by_addr:
-                raise MigrationError("ambiguous", "duplicate exec-base or object for same address")
-            bases_by_addr[addr_key] = env
-        elif kind == "exec-delta":
-            deltas_by_addr.setdefault(addr_key, []).append(env)
+    # M3: prefer JAIBA4 catalogs over JAIBA3 catalogs for the same (namespace, project-id).
+    raw_catalogs = [env for env in all_envelopes if env["kind"] == "catalog"]
+    catalogs_by_scope: dict[tuple[str, str], list[dict[str, Any]]] = {}
+    unkeyed_catalogs: list[dict[str, Any]] = []
+    for cat in raw_catalogs:
+        ns = cat["payload"].get("namespace")
+        pid = cat["payload"].get("project-id")
+        if isinstance(ns, str) and isinstance(pid, str) and ns and pid:
+            catalogs_by_scope.setdefault((ns, pid), []).append(cat)
+        else:
+            unkeyed_catalogs.append(cat)
+    catalogs: list[dict[str, Any]] = list(unkeyed_catalogs)
+    for (ns, pid), group in sorted(catalogs_by_scope.items()):
+        has_v4 = any(c["prefix"] == "JAIBA4" for c in group)
+        if has_v4:
+            for c in group:
+                if c["prefix"] == "JAIBA3":
+                    superseded_v3_ids.add(c["obs_id"])
+                    counts["superseded_v3"] += 1
+                    findings.append(
+                        {
+                            "code": "v3-superseded-by-v4",
+                            "detail": f"superseded JAIBA3 catalog obs_id {c['obs_id']} in favor of JAIBA4 catalog",
+                        }
+                    )
+                else:
+                    catalogs.append(c)
+        else:
+            catalogs.extend(group)
 
-    # Verify catalogs reference present records with matching digests.
+    # H2: parse retired entries from active catalogs before selecting live objects/deltas/heads.
+    retired_obs_ids: set[Any] = set()
+    retired_delta_obs_ids: set[Any] = set()
+    retired_addrs: set[tuple[str, str, str, str, str]] = set()
+    live_addrs: set[tuple[str, str, str, str, str]] = set()
+    retired_entries_map: dict[str, dict[str, Any]] = {}
+    catalog_entry_refs: list[tuple[dict[str, Any], str, dict[str, Any]]] = []
+
     for cat in catalogs:
         entries = cat["payload"].get("entries") or {}
         for entry_key, entry in entries.items():
             if not isinstance(entry, dict):
                 continue
+            catalog_entry_refs.append((cat, entry_key, entry))
             ref_id = entry.get("obs_id", entry.get("obj_id"))
-            if ref_id is None:
-                continue
-            target_rec = decoded_by_id.get(ref_id)
-            if target_rec is None:
-                raise MigrationError(
-                    "verification-failed",
-                    f"catalog {cat['obs_id']} references missing obs_id {ref_id} ({entry_key})",
-                )
-            exp_sha = entry.get("sha256")
-            if isinstance(exp_sha, str) and SHA_RE.fullmatch(exp_sha):
-                if target_rec["raw_sha256"] != exp_sha:
-                    raise MigrationError(
-                        "verification-failed",
-                        f"catalog {cat['obs_id']} sha256 mismatch for obs_id {ref_id}",
-                    )
-        counts["catalogs_verified"] += 1
+            state = entry.get("state")
+            addr_tuple: tuple[str, str, str, str, str] | None = None
+            target_rec = decoded_by_id.get(ref_id) if ref_id is not None else None
+            if target_rec is not None and isinstance(target_rec["payload"].get("address"), dict):
+                try:
+                    addr_tuple = address_key_tuple(target_rec["payload"]["address"])
+                except MigrationError:
+                    addr_tuple = None
+            if addr_tuple is None and isinstance(entry.get("address"), dict):
+                try:
+                    addr_tuple = address_key_tuple(entry["address"])
+                except MigrationError:
+                    addr_tuple = None
+            if addr_tuple is None:
+                addr_tuple = _parse_slot_key(entry_key)
 
-    # Promote executive kind=None/"object" records when exec-deltas target them
+            if state == "retired":
+                if target_rec is not None and target_rec["kind"] == "exec-delta":
+                    retired_delta_obs_ids.add(ref_id)
+                elif ref_id is not None:
+                    retired_obs_ids.add(ref_id)
+                    if target_rec is not None:
+                        for src_oid in target_rec["source_obs_ids"]:
+                            retired_obs_ids.add(src_oid)
+                if addr_tuple is not None and not (
+                    target_rec is not None and target_rec["kind"] in ("exec-delta", "context-head")
+                ):
+                    retired_addrs.add(addr_tuple)
+                rec_key = f"{entry_key}::{ref_id}" if ref_id is not None else entry_key
+                retired_entries_map[rec_key] = {
+                    "slot_key": entry_key,
+                    "obs_id": ref_id,
+                    "category": addr_tuple[2] if addr_tuple else None,
+                    "context_id": (addr_tuple[3] or None) if addr_tuple else None,
+                    "logical_id": addr_tuple[4] if addr_tuple else None,
+                    "state": "retired",
+                    "obs_present": target_rec is not None,
+                    "skipped_delta_obs_ids": [],
+                    "skipped_head_obs_ids": [],
+                }
+            elif addr_tuple is not None and not (
+                target_rec is not None and target_rec["kind"] in ("exec-delta", "context-head")
+            ):
+                live_addrs.add(addr_tuple)
+
+    retired_addrs_effective = retired_addrs - live_addrs
+    retired_delta_obs_seen: set[Any] = set()
+    retired_head_obs_seen: set[Any] = set()
+    retired_by_addr: dict[tuple[str, str, str, str, str], list[dict[str, Any]]] = {}
+    for entry in retired_entries_map.values():
+        at = _parse_slot_key(entry["slot_key"])
+        if at is not None and at in retired_addrs_effective:
+            retired_by_addr.setdefault(at, []).append(entry)
+
+    # M3: prefer JAIBA4 over JAIBA3 for object/exec-base, exec-delta (same addr+seq), and context-head.
+    objects_by_addr: dict[tuple[str, str, str, str, str], dict[str, Any]] = {}
+    bases_by_addr: dict[tuple[str, str, str, str, str], dict[str, Any]] = {}
+    deltas_by_addr: dict[tuple[str, str, str, str, str], list[dict[str, Any]]] = {}
+    raw_context_heads: list[dict[str, Any]] = []
+
+    def _select_v4_or_conflict(
+        existing: dict[str, Any],
+        incoming: dict[str, Any],
+        addr_key: tuple[str, str, str, str, str],
+        kind_label: str,
+    ) -> dict[str, Any]:
+        ex_rank = _proto_rank(existing["prefix"])
+        in_rank = _proto_rank(incoming["prefix"])
+        if ex_rank == in_rank:
+            raise MigrationError("ambiguous", f"duplicate {kind_label} for same address")
+        if in_rank > ex_rank:
+            winner, loser = incoming, existing
+        else:
+            winner, loser = existing, incoming
+        superseded_v3_ids.add(loser["obs_id"])
+        counts["superseded_v3"] += 1
+        findings.append(
+            {
+                "code": "v3-superseded-by-v4",
+                "detail": (
+                    f"preferred JAIBA4 obs_id {winner['obs_id']} over JAIBA3 obs_id {loser['obs_id']} "
+                    f"for {kind_label} {addr_key[4]} (same_sha256={winner['raw_sha256'] == loser['raw_sha256']})"
+                ),
+            }
+        )
+        return winner
+
+    for env in all_envelopes:
+        kind = env["kind"]
+        if kind == "catalog":
+            continue
+        payload = env["payload"]
+        if kind == "context-head":
+            if env["obs_id"] in retired_obs_ids:
+                retired_head_obs_seen.add(env["obs_id"])
+                continue
+            raw_context_heads.append(env)
+            continue
+
+        addr_key = address_key_tuple(payload["address"])
+        if kind == "exec-delta":
+            if env["obs_id"] in retired_delta_obs_ids or addr_key in retired_addrs_effective:
+                retired_delta_obs_seen.add(env["obs_id"])
+                for r_ent in retired_by_addr.get(addr_key, []):
+                    r_ent["skipped_delta_obs_ids"].append(env["obs_id"])
+                counts["skipped_retired_deltas"] += 1
+                continue
+            deltas_by_addr.setdefault(addr_key, []).append(env)
+            continue
+
+        if env["obs_id"] in retired_obs_ids or addr_key in retired_addrs_effective:
+            counts["skipped_retired"] += 1
+            continue
+
+        if kind == "object":
+            if addr_key in bases_by_addr:
+                winner = _select_v4_or_conflict(
+                    bases_by_addr[addr_key], env, addr_key, "object or exec-base"
+                )
+                if winner is env:
+                    bases_by_addr.pop(addr_key)
+                    objects_by_addr[addr_key] = env
+            elif addr_key in objects_by_addr:
+                objects_by_addr[addr_key] = _select_v4_or_conflict(
+                    objects_by_addr[addr_key], env, addr_key, "object or exec-base"
+                )
+            else:
+                objects_by_addr[addr_key] = env
+        elif kind == "exec-base":
+            if addr_key in objects_by_addr:
+                winner = _select_v4_or_conflict(
+                    objects_by_addr[addr_key], env, addr_key, "exec-base or object"
+                )
+                if winner is env:
+                    objects_by_addr.pop(addr_key)
+                    bases_by_addr[addr_key] = env
+            elif addr_key in bases_by_addr:
+                bases_by_addr[addr_key] = _select_v4_or_conflict(
+                    bases_by_addr[addr_key], env, addr_key, "exec-base or object"
+                )
+            else:
+                bases_by_addr[addr_key] = env
+
+    # M3: prefer JAIBA4 context-head over JAIBA3 for the same (namespace, project-id, context-id).
+    heads_by_ctx: dict[tuple[str, str, str], list[dict[str, Any]]] = {}
+    for head_env in raw_context_heads:
+        hp = head_env["payload"]
+        ctx_key = (hp["namespace"], hp["project-id"], hp["context-id"])
+        heads_by_ctx.setdefault(ctx_key, []).append(head_env)
+    context_heads: list[dict[str, Any]] = []
+    for _ctx_key, group in sorted(heads_by_ctx.items()):
+        has_v4 = any(h["prefix"] == "JAIBA4" for h in group)
+        if has_v4:
+            for h in group:
+                if h["prefix"] == "JAIBA3":
+                    superseded_v3_ids.add(h["obs_id"])
+                    counts["superseded_v3"] += 1
+                    findings.append(
+                        {
+                            "code": "v3-superseded-by-v4",
+                            "detail": f"superseded JAIBA3 context-head obs_id {h['obs_id']} in favor of JAIBA4 context-head",
+                        }
+                    )
+                else:
+                    context_heads.append(h)
+        else:
+            context_heads.extend(group)
+
+    # Collect active context-head slots (skipping slots pointing to retired addresses).
+    head_slots_by_addr: dict[tuple[str, str, str, str, str], list[tuple[dict[str, Any], dict[str, Any]]]] = {}
+    for head_env in context_heads:
+        slots = head_env["payload"]["slots"]
+        live_slot_count = 0
+        retired_slot_count = 0
+        for slot_key, slot in slots.items():
+            if not isinstance(slot, dict):
+                raise MigrationError("invalid-object", f"context-head slot {slot_key} malformed")
+            addr_key = address_key_tuple(slot.get("address"))
+            if addr_key in retired_addrs_effective:
+                retired_slot_count += 1
+                for r_ent in retired_by_addr.get(addr_key, []):
+                    if head_env["obs_id"] not in r_ent["skipped_head_obs_ids"]:
+                        r_ent["skipped_head_obs_ids"].append(head_env["obs_id"])
+                continue
+            live_slot_count += 1
+            head_slots_by_addr.setdefault(addr_key, []).append((head_env, slot))
+        if retired_slot_count > 0 and live_slot_count == 0:
+            retired_head_obs_seen.add(head_env["obs_id"])
+
+    # Promote executive kind=None/"object" records when exec-deltas or context-head slots target them
     # (matching legacy jaiba_engram.as_base semantics) and fail closed on orphans.
-    for addr_key in list(deltas_by_addr):
+    journaled_addrs = set(deltas_by_addr) | set(head_slots_by_addr)
+    for addr_key in list(journaled_addrs):
         if addr_key not in bases_by_addr:
             candidate = objects_by_addr.get(addr_key)
             if (
@@ -2396,20 +2790,80 @@ def _decode_and_reassemble(
             ):
                 bases_by_addr[addr_key] = objects_by_addr.pop(addr_key)
                 continue
+            if addr_key in deltas_by_addr:
+                raise MigrationError(
+                    "verification-failed",
+                    f"exec-delta chain missing exec-base for logical-id {addr_key[4]}",
+                )
+
+    # Verify catalogs reference present records with matching digests.
+    # H1: accept stale catalog sha256 on journaled exec-base records (compaction rewrites
+    # base in place without updating catalog) and report a finding.
+    # H2: retired entries referencing already-absent observations are recorded, not fatal.
+    base_obs_ids = {b["obs_id"] for b in bases_by_addr.values()}
+    for cat, entry_key, entry in catalog_entry_refs:
+        ref_id = entry.get("obs_id", entry.get("obj_id"))
+        if ref_id is None:
+            continue
+        state = entry.get("state")
+        target_rec = decoded_by_id.get(ref_id)
+        if target_rec is None:
+            if state == "retired":
+                continue
             raise MigrationError(
                 "verification-failed",
-                f"exec-delta chain missing exec-base for logical-id {addr_key[4]}",
+                f"catalog {cat['obs_id']} references missing obs_id {ref_id} ({entry_key})",
             )
+        exp_sha = entry.get("sha256")
+        if isinstance(exp_sha, str) and SHA_RE.fullmatch(exp_sha):
+            if target_rec["raw_sha256"] != exp_sha:
+                is_journaled_base = (
+                    target_rec["kind"] == "exec-base" or ref_id in base_obs_ids
+                )
+                if is_journaled_base:
+                    target_addr = address_key_tuple(target_rec["payload"]["address"])
+                    has_head = target_addr in head_slots_by_addr
+                    note = (
+                        "verified against context-head"
+                        if has_head
+                        else "no context-head present; review executive output for compacted deltas"
+                    )
+                    findings.append(
+                        {
+                            "code": "catalog-stale-base-sha",
+                            "detail": (
+                                f"catalog {cat['obs_id']} sha256 {exp_sha[:12]} differs from journaled "
+                                f"base obs_id {ref_id} sha256 {target_rec['raw_sha256'][:12]} ({note})"
+                            ),
+                        }
+                    )
+                else:
+                    raise MigrationError(
+                        "verification-failed",
+                        f"catalog {cat['obs_id']} sha256 mismatch for obs_id {ref_id}",
+                    )
+    counts["catalogs_verified"] += len(catalogs)
+
+    if retired_entries_map:
+        findings.append(
+            {
+                "code": "retired-entries-skipped",
+                "detail": (
+                    f"skipped {len(retired_entries_map)} retired catalog entry/entries "
+                    f"(objects_skipped={counts['skipped_retired']}, deltas_skipped={counts['skipped_retired_deltas']})"
+                ),
+            }
+        )
 
     # Materialize executive chains and build unified logical objects list.
     logical_records: list[dict[str, Any]] = []
     materialized_by_addr: dict[tuple[str, str, str, str, str], dict[str, Any]] = {}
+    ignored_delta_ids_all: list[Any] = []
 
     for addr_key, obj_env in objects_by_addr.items():
         proj = logical_projection(obj_env["payload"])
         rev = fingerprint(proj)
         if "revision" in obj_env["payload"] and obj_env["payload"]["revision"] != rev:
-            # Keep warning or fail? Strict check if 64-hex revision disagrees.
             raw_rev = obj_env["payload"]["revision"]
             if isinstance(raw_rev, str) and SHA_RE.fullmatch(raw_rev):
                 raise MigrationError(
@@ -2424,13 +2878,71 @@ def _decode_and_reassemble(
             "source_obs_ids": list(obj_env["source_obs_ids"]),
             "source_title": obj_env["title"],
             "delta_count": 0,
+            "ignored_delta_obs_ids": [],
             "chunk_count": obj_env["chunk_count"],
         }
         logical_records.append(rec)
         materialized_by_addr[addr_key] = rec
 
+    def _dedup_deltas_by_proto(delta_envs: list[dict[str, Any]], addr_key: tuple[str, str, str, str, str]) -> list[dict[str, Any]]:
+        by_seq: dict[int, list[dict[str, Any]]] = {}
+        unparsed: list[dict[str, Any]] = []
+        for d_env in delta_envs:
+            try:
+                seq = parse_seq(d_env["payload"].get("seq"), allow_zero=False)
+            except MigrationError:
+                unparsed.append(d_env)
+                continue
+            by_seq.setdefault(seq, []).append(d_env)
+        kept: list[dict[str, Any]] = list(unparsed)
+        for seq, group in sorted(by_seq.items()):
+            has_v4 = any(d["prefix"] == "JAIBA4" for d in group)
+            if has_v4:
+                for d in group:
+                    if d["prefix"] == "JAIBA3":
+                        superseded_v3_ids.add(d["obs_id"])
+                        counts["superseded_v3"] += 1
+                        findings.append(
+                            {
+                                "code": "v3-superseded-by-v4",
+                                "detail": (
+                                    f"superseded JAIBA3 exec-delta obs_id {d['obs_id']} "
+                                    f"(seq {seq}) for {addr_key[4]} in favor of JAIBA4"
+                                ),
+                            }
+                        )
+                    else:
+                        kept.append(d)
+            else:
+                kept.extend(group)
+        return kept
+
     for addr_key, base_env in bases_by_addr.items():
-        delta_envs = deltas_by_addr.get(addr_key, [])
+        all_delta_envs = deltas_by_addr.get(addr_key, [])
+        slots_for_addr = head_slots_by_addr.get(addr_key, [])
+        ignored_envs: list[dict[str, Any]] = []
+        fold_candidates = all_delta_envs
+
+        # H1: treat context-head as authoritative — fold only deltas with seq <= head.seq.
+        if slots_for_addr:
+            head_seqs = {parse_seq(slot["seq"], allow_zero=True) for _, slot in slots_for_addr if "seq" in slot}
+            if len(head_seqs) > 1:
+                raise MigrationError(
+                    "ambiguous",
+                    f"conflicting context-head seq values for {addr_key[4]}",
+                )
+            if len(head_seqs) == 1:
+                auth_seq = next(iter(head_seqs))
+                kept_for_head: list[dict[str, Any]] = []
+                for d_env in all_delta_envs:
+                    d_seq = parse_seq(d_env["payload"].get("seq"), allow_zero=False)
+                    if d_seq > auth_seq:
+                        ignored_envs.append(d_env)
+                    else:
+                        kept_for_head.append(d_env)
+                fold_candidates = kept_for_head
+
+        delta_envs = _dedup_deltas_by_proto(fold_candidates, addr_key)
         state = materialize_state(
             base_env["payload"], [d["payload"] for d in delta_envs]
         )
@@ -2441,6 +2953,25 @@ def _decode_and_reassemble(
         for d_env in delta_envs:
             src_ids.extend(d_env["source_obs_ids"])
             total_chunks += d_env["chunk_count"]
+        ignored_ids = sorted(
+            (d_env["obs_id"] for d_env in ignored_envs), key=_obs_sort_key
+        )
+        if ignored_ids:
+            ignored_delta_ids_all.extend(ignored_ids)
+            counts["exec_deltas_ignored"] += len(ignored_ids)
+            for d_env in ignored_envs:
+                src_ids.extend(d_env["source_obs_ids"])
+                total_chunks += d_env["chunk_count"]
+            findings.append(
+                {
+                    "code": "compacted-deltas-ignored",
+                    "detail": (
+                        f"ignored {len(ignored_ids)} delta(s) beyond context-head seq "
+                        f"{state['head']['seq']} for {addr_key[4]}: obs_ids={ignored_ids}"
+                    ),
+                }
+            )
+
         rec = {
             "object": {
                 "address": state["object"]["address"],
@@ -2455,6 +2986,7 @@ def _decode_and_reassemble(
             "source_obs_ids": src_ids,
             "source_title": base_env["title"],
             "delta_count": len(delta_envs),
+            "ignored_delta_obs_ids": ignored_ids,
             "chunk_count": total_chunks,
         }
         logical_records.append(rec)
@@ -2469,6 +3001,8 @@ def _decode_and_reassemble(
             if not isinstance(slot, dict):
                 raise MigrationError("invalid-object", f"context-head slot {slot_key} malformed")
             addr_key = address_key_tuple(slot.get("address"))
+            if addr_key in retired_addrs_effective:
+                continue
             mat = materialized_by_addr.get(addr_key)
             if mat is None:
                 raise MigrationError(
@@ -2498,6 +3032,9 @@ def _decode_and_reassemble(
         counts["context_heads_verified"] += 1
 
     # Collect exact legacy obs IDs for optional post-activation retirement.
+    retired_present_ids = {
+        e["obs_id"] for e in retired_entries_map.values() if e["obs_present"] and e["obs_id"] is not None
+    } | retired_delta_obs_seen | retired_head_obs_seen
     control_ids = {
         "catalogs": sorted((c["obs_id"] for c in catalogs), key=_obs_sort_key),
         "context_heads": sorted((h["obs_id"] for h in context_heads), key=_obs_sort_key),
@@ -2508,12 +3045,23 @@ def _decode_and_reassemble(
             (d["obs_id"] for group in deltas_by_addr.values() for d in group),
             key=_obs_sort_key,
         ),
+        "ignored_exec_deltas": sorted(set(ignored_delta_ids_all), key=_obs_sort_key),
+        "retired_objects": sorted(retired_present_ids, key=_obs_sort_key),
+        "superseded_v3": sorted(superseded_v3_ids, key=_obs_sort_key),
     }
     legacy_ids_set: set[Any] = set()
     for rec in logical_records:
         legacy_ids_set.update(rec["source_obs_ids"])
-    for key in ("catalogs", "context_heads"):
+    for key in ("catalogs", "context_heads", "retired_objects", "superseded_v3"):
         legacy_ids_set.update(control_ids[key])
+
+    retired_list = sorted(
+        retired_entries_map.values(),
+        key=lambda e: (str(e["slot_key"]), str(e["obs_id"])),
+    )
+    for item in retired_list:
+        item["skipped_delta_obs_ids"] = sorted(set(item["skipped_delta_obs_ids"]), key=_obs_sort_key)
+        item["skipped_head_obs_ids"] = sorted(set(item["skipped_head_obs_ids"]), key=_obs_sort_key)
 
     return {
         "resolved_project": resolved_project,
@@ -2522,6 +3070,9 @@ def _decode_and_reassemble(
         "control_obs_ids": control_ids,
         "legacy_obs_ids": sorted(legacy_ids_set, key=_obs_sort_key),
         "orphan_chunk_obs_ids": orphan_chunk_ids,
+        "retired": retired_list,
+        "superseded_v3_obs_ids": sorted(superseded_v3_ids, key=_obs_sort_key),
+        "findings": findings,
     }
 
 
@@ -2580,6 +3131,34 @@ def map_okf_target(
             raise MigrationError("limit-exceeded", f"topic_key exceeds {TOPIC_MAX} chars: {topic}")
         return topic, "manual", rel, "executive", findings
 
+    if obj_type == "convention":
+        raw_lid = logical_id.strip()
+        if raw_lid.startswith("/") or "\\" in raw_lid or ".." in raw_lid.split("/"):
+            raise MigrationError("invalid-object", f"unsafe logical-id {logical_id}")
+        lid_no_md = raw_lid[:-3] if raw_lid.endswith(".md") else raw_lid
+        if lid_no_md in ("identity/conventions", "conventions", "identity/convention", "convention"):
+            return (*FIXED_CONSTITUTIVE_MAP["convention"], "constitutive", findings)
+        if lid_no_md.startswith("identity/conventions/"):
+            sub = sanitize_segment(lid_no_md[len("identity/conventions/") :].replace("/", "-"), label="logical-id")
+            slug = f"conventions-{sub}"
+        elif lid_no_md.startswith("conventions/"):
+            sub = sanitize_segment(lid_no_md[len("conventions/") :].replace("/", "-"), label="logical-id")
+            slug = f"conventions-{sub}"
+        else:
+            raw_slug = _strip_prefix_and_md(logical_id, ("identity/",))
+            slug = raw_slug if "convention" in raw_slug else f"conventions-{raw_slug}"
+        topic = f"jaiba/identity/{slug}"
+        rel = f"identity/{slug}.md"
+        if len(topic) > TOPIC_MAX:
+            raise MigrationError("limit-exceeded", f"topic_key exceeds {TOPIC_MAX} chars: {topic}")
+        findings.append(
+            {
+                "code": "convention-slug-suffixed",
+                "detail": f"mapped non-canonical convention logical-id {logical_id!r} to {topic}",
+            }
+        )
+        return topic, "pattern", rel, "constitutive", findings
+
     if obj_type in FIXED_CONSTITUTIVE_MAP:
         return (*FIXED_CONSTITUTIVE_MAP[obj_type], "constitutive", findings)
     if obj_type == "sub-unit":
@@ -2624,13 +3203,60 @@ def map_okf_target(
     return topic, engram_type, rel, "constitutive", findings
 
 
+def _format_identity_yaml(identity: dict[str, str]) -> list[str]:
+    lines = ["identity:"]
+    if "kind" in identity and identity["kind"]:
+        lines.append(f"  kind: {yaml_scalar(identity['kind'])}")
+    lines.append(f"  host: {yaml_scalar(identity['host'])}")
+    lines.append(f"  path: {yaml_scalar(identity['path'])}")
+    return lines
+
+
+def _extract_identity_block(text: str) -> dict[str, str] | None:
+    found = frontmatter_entries(text)
+    if found is None:
+        return None
+    _region, rows = found
+    for idx, row in enumerate(rows):
+        if row["key"] != "identity":
+            continue
+        parsed: dict[str, str] = {}
+        j = idx + 1
+        while j < len(rows):
+            line = rows[j]["content"]
+            if not (line.startswith(" ") or line.startswith("\t")):
+                break
+            m = re.match(r"^[ \t]+([A-Za-z_][A-Za-z0-9_-]*):(.*)$", line)
+            if m:
+                parsed[m.group(1)] = parse_scalar(m.group(2))
+            j += 1
+        return parsed
+    return None
+
+
+def _yaml_key_token(key: str) -> str:
+    if KEY_RE.fullmatch(key):
+        return key
+    return json.dumps(key, ensure_ascii=False)
+
+
 def render_okf_markdown(
     content: str,
     *,
     obj_type: str,
     metadata: dict[str, Any],
     include_jaiba_managed: bool,
+    relations: list[Any] | None = None,
+    identity: dict[str, str] | None = None,
+    diagnostics: dict[str, Any] | None = None,
 ) -> str:
+    diag = diagnostics if diagnostics is not None else {}
+    diag.setdefault("non_key_re_metadata", {})
+    diag.setdefault("metadata_conflicts", {})
+    diag.setdefault("relations_in_frontmatter", False)
+    diag.setdefault("identity_present", False)
+    rels = relations if relations is not None else []
+
     # Normalize EOL to \n, trim outer whitespace, single trailing LF.
     normalized = content.replace("\r\n", "\n").replace("\r", "\n").strip()
     if normalized:
@@ -2641,7 +3267,12 @@ def render_okf_markdown(
         assert found is not None
         reg, rows = found
         existing_keys: dict[str, str | None] = {}
+        existing_raw_prefixes: set[str] = set()
         for index, row in enumerate(rows):
+            stripped = row["content"].lstrip()
+            if stripped.startswith('"') and '":' in stripped:
+                raw_k, _sep, _rest = stripped.partition(":")
+                existing_raw_prefixes.add(raw_k)
             if not row["key"]:
                 continue
             existing_keys[row["key"]] = (
@@ -2657,12 +3288,58 @@ def render_okf_markdown(
             additions.append(f"type: {yaml_value(obj_type)}")
         if include_jaiba_managed and "jaiba_managed" not in existing_keys:
             additions.append("jaiba_managed: true")
+        if identity is not None:
+            existing_id = _extract_identity_block(normalized)
+            if existing_id is not None:
+                for id_key in ("host", "path"):
+                    if existing_id.get(id_key) != identity.get(id_key):
+                        raise MigrationError(
+                            "conflict",
+                            f"existing jaiba/index identity.{id_key} disagrees with --identity-{id_key}",
+                        )
+                if "kind" in identity and existing_id.get("kind") not in (None, "", identity["kind"]):
+                    raise MigrationError(
+                        "conflict",
+                        "existing jaiba/index identity.kind disagrees with --identity-kind",
+                    )
+                diag["identity_present"] = True
+            else:
+                additions.extend(_format_identity_yaml(identity))
+                diag["identity_present"] = True
+        elif "identity" in existing_keys:
+            diag["identity_present"] = _extract_identity_block(normalized) is not None
+
         for key in sorted(metadata.keys()):
-            if key in existing_keys or key in ("type", "jaiba_managed"):
+            val = metadata[key]
+            if key == "type":
+                if val != obj_type:
+                    diag["metadata_conflicts"][key] = {"frontmatter": existing_keys.get("type", obj_type), "metadata": val}
+                continue
+            if key == "jaiba_managed":
+                if include_jaiba_managed and val is not True:
+                    diag["metadata_conflicts"][key] = {"frontmatter": True, "metadata": val}
                 continue
             if not KEY_RE.fullmatch(key):
+                quoted_k = _yaml_key_token(key)
+                diag["non_key_re_metadata"][key] = val
+                if quoted_k in existing_raw_prefixes:
+                    diag["metadata_conflicts"][key] = {"frontmatter": "(present)", "metadata": val}
+                    continue
+                additions.append(f"{quoted_k}: {yaml_value(val)}")
                 continue
-            additions.append(f"{key}: {yaml_value(metadata[key])}")
+            if key in existing_keys:
+                fm_val = existing_keys[key]
+                if fm_val is None or str(val) != fm_val:
+                    diag["metadata_conflicts"][key] = {"frontmatter": fm_val, "metadata": val}
+                continue
+            additions.append(f"{key}: {yaml_value(val)}")
+
+        if rels:
+            if "relations" in existing_keys:
+                diag["relations_in_frontmatter"] = True
+            else:
+                additions.append(f"relations: {yaml_value(rels)}")
+
         if not additions:
             return normalized
         insert = "\n".join(additions) + "\n"
@@ -2671,10 +3348,26 @@ def render_okf_markdown(
     lines = ["---", f"type: {yaml_value(obj_type)}"]
     if include_jaiba_managed:
         lines.append("jaiba_managed: true")
+    if identity is not None:
+        lines.extend(_format_identity_yaml(identity))
+        diag["identity_present"] = True
     for key in sorted(metadata.keys()):
-        if key in ("type", "jaiba_managed") or not KEY_RE.fullmatch(key):
+        val = metadata[key]
+        if key == "type":
+            if val != obj_type:
+                diag["metadata_conflicts"][key] = {"frontmatter": obj_type, "metadata": val}
             continue
-        lines.append(f"{key}: {yaml_value(metadata[key])}")
+        if key == "jaiba_managed":
+            if include_jaiba_managed and val is not True:
+                diag["metadata_conflicts"][key] = {"frontmatter": True, "metadata": val}
+            continue
+        if not KEY_RE.fullmatch(key):
+            diag["non_key_re_metadata"][key] = val
+            lines.append(f"{_yaml_key_token(key)}: {yaml_value(val)}")
+            continue
+        lines.append(f"{key}: {yaml_value(val)}")
+    if rels:
+        lines.append(f"relations: {yaml_value(rels)}")
     lines.append("---")
     if normalized:
         return "\n".join(lines) + "\n" + normalized
@@ -2697,8 +3390,10 @@ def _engram_utc_timestamp() -> str:
     return dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
 
 
-def _engram_sync_id(target_project: str, topic_key: str) -> str:
-    digest = sha256_hex(f"jaiba-mig\0{target_project}\0{topic_key}".encode("utf-8"))
+def _engram_sync_id(source_project: str, target_project: str, topic_key: str) -> str:
+    digest = sha256_hex(
+        f"jaiba-mig\0{source_project}\0{target_project}\0{topic_key}".encode("utf-8")
+    )
     return f"obs-{digest[:16]}"
 
 
@@ -2719,6 +3414,9 @@ def _synthesize_engram_index(
     logical_project_id: str,
     entries: list[dict[str, Any]],
     exec_contexts: dict[str, list[str]],
+    *,
+    identity: dict[str, str] | None = None,
+    not_imported: list[dict[str, Any]] | None = None,
 ) -> str:
     title = f"{logical_project_id} — memory index"
     lines = [
@@ -2728,16 +3426,91 @@ def _synthesize_engram_index(
         f"title: {yaml_value(title)}",
         'description: "Entry point to this project\'s constitutive memory."',
         "tags: [index]",
+    ]
+    if identity is not None:
+        lines.extend(_format_identity_yaml(identity))
+    lines.extend(
+        [
+            "---",
+            f"# {logical_project_id} — Memory Index",
+            "",
+            "Entry point for migrated `jaiba/*` observations. Lists semantic",
+            "`topic_key` values only (never numeric observation IDs). Resolve any",
+            "`jaiba/*` key with compact `mem_search` filtering exact",
+            "`results[].topic_key`, then `mem_get_observation` confirming trailer",
+            "ownership and trimming the header/trailer frame.",
+        ]
+    )
+
+    grouped: dict[str, list[dict[str, Any]]] = {}
+    log_count = 0
+    for entry in entries:
+        if entry["category"] != "constitutive" or not entry.get("imported", True):
+            continue
+        okf_type = entry["okf_type"]
+        if okf_type == "log-entry":
+            log_count += 1
+            continue
+        grouped.setdefault(okf_type, []).append(entry)
+
+    known_order = [t for t in _INDEX_GROUP_ORDER if t in grouped]
+    extra_types = sorted(t for t in grouped if t not in _INDEX_GROUP_ORDER)
+    for okf_type in known_order + extra_types:
+        lines.extend(["", f"## `{okf_type}`", ""])
+        for entry in grouped[okf_type]:
+            summary = entry["description"] or entry["logical_id"]
+            lines.append(f"- `{entry['topic_key']}` — {summary}")
+
+    if log_count > 0:
+        lines.extend(
+            [
+                "",
+                "## `log-entry`",
+                "",
+                f"- `jaiba/log/` — {log_count} migrated append-only log observation(s) (indexed as a group; discover via `mem_search`).",
+            ]
+        )
+
+    if exec_contexts:
+        imported_exec: dict[str, list[str]] = {}
+        for entry in entries:
+            if entry["category"] == "executive" and entry.get("imported", True):
+                imported_exec.setdefault(entry["context_id"], []).append(entry["okf_type"])
+        if imported_exec:
+            lines.extend(["", "## Executive contexts", ""])
+            for ctx in sorted(imported_exec):
+                types_str = ", ".join(sorted(imported_exec[ctx]))
+                lines.append(
+                    f"- `jaiba/work/{ctx}/` — {types_str} (executive context; resolve via exact `topic_key` lookup)"
+                )
+
+    if not_imported:
+        lines.extend(["", "## Not imported (staged locally; exceeds 40,000 bytes)", ""])
+        for item in not_imported:
+            lines.append(
+                f"- `{item['topic_key']}` — staged at `{item['staged_path']}` ({item['bytes']} B; split or keep local)"
+            )
+
+    return "\n".join(lines).strip() + "\n"
+
+
+def _synthesize_filesystem_index(
+    logical_project_id: str,
+    entries: list[dict[str, Any]],
+) -> str:
+    title = f"{logical_project_id} — memory index"
+    lines = [
+        "---",
+        "type: index",
+        f"title: {yaml_value(title)}",
+        'description: "Entry point to this project\'s constitutive memory."',
+        "tags: [index]",
         "---",
         f"# {logical_project_id} — Memory Index",
         "",
-        "Entry point for migrated `jaiba/*` observations. Numeric observation IDs",
-        "are assigned by `engram import` and must be resolved after import: locate",
-        'this observation via `mem_search(query="jaiba/index")` + `mem_get_observation`',
-        "(accepting only exact `Topic: jaiba/index`), then resolve each listed",
-        "`topic_key` / `sync_id` and update this index with the real IDs.",
+        "Entry point for migrated constitutive memory. One link and one-line",
+        "description per concept.",
     ]
-
     grouped: dict[str, list[dict[str, Any]]] = {}
     log_count = 0
     for entry in entries:
@@ -2755,9 +3528,7 @@ def _synthesize_engram_index(
         lines.extend(["", f"## `{okf_type}`", ""])
         for entry in grouped[okf_type]:
             summary = entry["description"] or entry["logical_id"]
-            lines.append(
-                f"- `{entry['topic_key']}` — {summary} (id: pending; sync_id: `{entry['sync_id']}`)"
-            )
+            lines.append(f"- [`{entry['rel']}`]({entry['rel']}) — {summary}")
 
     if log_count > 0:
         lines.extend(
@@ -2765,17 +3536,9 @@ def _synthesize_engram_index(
                 "",
                 "## `log-entry`",
                 "",
-                f"- `jaiba/log/` — {log_count} migrated append-only log observation(s) (indexed as a group; resolve via `mem_search`).",
+                f"- [`log/`](log/) — {log_count} migrated append-only log file(s) (indexed as a group).",
             ]
         )
-
-    if exec_contexts:
-        lines.extend(["", "## Executive contexts", ""])
-        for ctx in sorted(exec_contexts):
-            types_str = ", ".join(sorted(exec_contexts[ctx]))
-            lines.append(
-                f"- `jaiba/work/{ctx}/` — {types_str} (id: pending; resolve after import)"
-            )
 
     return "\n".join(lines).strip() + "\n"
 
@@ -2791,8 +3554,12 @@ def build_staged_artifacts(
     source_sha256: str,
     staging_dir: Path,
     security: SecurityCollector,
+    identity: dict[str, str] | None = None,
+    dest_observations: list[dict[str, Any]] | None = None,
+    dest_preflight_meta: dict[str, Any] | None = None,
 ) -> tuple[dict[str, bytes], dict[str, Any]]:
     records = decoded["logical_records"]
+    source_project = decoded["resolved_project"] or ""
     exec_contexts: dict[str, list[str]] = {}
     for rec in records:
         if rec["object"]["address"]["category"] == "executive":
@@ -2806,12 +3573,15 @@ def build_staged_artifacts(
     manifest_objects: list[dict[str, Any]] = []
     import_observations: list[dict[str, Any]] = []
     index_entries: list[dict[str, Any]] = []
-    findings: list[dict[str, str]] = []
+    not_imported: list[dict[str, Any]] = []
+    findings: list[dict[str, str]] = list(decoded.get("findings", []))
     constitutive_emitted = 0
     executive_emitted = 0
+    staged_not_imported = 0
     export_ts = _engram_utc_timestamp()
     session_id = f"jaiba-mig-{tx_id}"
     index_synthesized = False
+    index_identity_present = False
 
     sorted_records = sorted(
         records,
@@ -2829,27 +3599,61 @@ def build_staged_artifacts(
             obj, multi_context=multi_context
         )
         for item in obj_findings:
-            findings.append({"code": item["code"], "detail": redact_secrets(item["detail"])[0]})
+            findings.append({"code": item["code"], "detail": item["detail"]})
 
         if topic in seen_topics:
             raise MigrationError("conflict", f"duplicate target topic_key {topic}")
         seen_topics.add(topic)
 
+        is_index_obj = target == "engram" and topic == "jaiba/index"
+        render_diag: dict[str, Any] = {}
         markdown = render_okf_markdown(
             obj["content"],
             obj_type=obj["type"],
             metadata=obj["metadata"],
             include_jaiba_managed=(target == "engram"),
+            relations=obj["relations"],
+            identity=identity if is_index_obj else None,
+            diagnostics=render_diag,
         )
+        if is_index_obj:
+            index_identity_present = bool(render_diag.get("identity_present"))
+            findings.append(
+                {
+                    "code": "source-index-review",
+                    "detail": "source index preserved; confirm jaiba/index lists topic_keys only (never numeric IDs)",
+                }
+            )
+        if render_diag.get("non_key_re_metadata"):
+            bad_keys = sorted(render_diag["non_key_re_metadata"].keys())
+            findings.append(
+                {
+                    "code": "metadata-key-nonstandard",
+                    "detail": f"object {topic} preserved {len(bad_keys)} metadata key(s) failing KEY_RE in frontmatter and manifest: {bad_keys}",
+                }
+            )
+        if render_diag.get("metadata_conflicts"):
+            conflict_keys = sorted(render_diag["metadata_conflicts"].keys())
+            findings.append(
+                {
+                    "code": "metadata-frontmatter-conflict",
+                    "detail": f"object {topic} kept frontmatter over conflicting metadata key(s): {conflict_keys} (preserved in manifest)",
+                }
+            )
+        if obj["relations"]:
+            code = "relations-frontmatter-present" if render_diag.get("relations_in_frontmatter") else "relations-preserved"
+            detail = (
+                f"object {topic} kept existing frontmatter relations and recorded {len(obj['relations'])} relation(s) in manifest"
+                if render_diag.get("relations_in_frontmatter")
+                else f"object {topic} preserved {len(obj['relations'])} relation(s) in frontmatter and manifest"
+            )
+            findings.append({"code": code, "detail": detail})
+
         md_bytes = markdown.encode("utf-8")
         guard_untrusted_bytes_len(len(md_bytes), f"staged object {topic}")
 
+        ctx_sanitized: str | None = None
         if target == "engram":
-            if len(md_bytes) > MAX_ENGRAM_CONTENT_BYTES:
-                raise MigrationError(
-                    "limit-exceeded",
-                    f"object {topic} is {len(md_bytes)} bytes, exceeding Engram operating cap ({MAX_ENGRAM_CONTENT_BYTES})",
-                )
             if PRIVATE_TAG_RE.search(markdown):
                 findings.append(
                     {
@@ -2860,9 +3664,9 @@ def build_staged_artifacts(
             if bucket == "constitutive":
                 staged_rel = f"objects/constitutive/{rel}"
             else:
-                ctx = sanitize_segment(addr["context-id"], label="context-id")
+                ctx_sanitized = sanitize_segment(addr["context-id"], label="context-id")
                 filename = EXECUTIVE_FILENAMES[obj["type"]]
-                staged_rel = f"objects/executive/{ctx}/{filename}"
+                staged_rel = f"objects/executive/{ctx_sanitized}/{filename}"
         else:
             if bucket == "constitutive":
                 staged_rel = f".ai/memory/{rel}"
@@ -2875,7 +3679,6 @@ def build_staged_artifacts(
         md_sha = sha256_hex(md_bytes)
         security.scan_pairs([(f"staged:{staged_rel}", markdown)])
 
-        title = derive_title(markdown, rec["source_title"], obj["type"], addr["logical-id"])
         src_ids_sorted = sorted(set(rec["source_obs_ids"]), key=_obs_sort_key)
 
         if bucket == "constitutive":
@@ -2883,6 +3686,7 @@ def build_staged_artifacts(
         else:
             executive_emitted += 1
 
+        oversize_for_engram = target == "engram" and len(md_bytes) > MAX_ENGRAM_CONTENT_BYTES
         manifest_entry: dict[str, Any] = {
             "category": addr["category"],
             "context_id": addr.get("context-id"),
@@ -2896,45 +3700,98 @@ def build_staged_artifacts(
             "source_revision": rec["revision"],
             "source_obs_ids": src_ids_sorted,
             "delta_count": rec["delta_count"],
+            "ignored_delta_obs_ids": rec.get("ignored_delta_obs_ids", []),
             "chunk_count": rec["chunk_count"],
             "relations_count": len(obj["relations"]),
+            "relations": redact_obj(obj["relations"]),
         }
+        if render_diag.get("non_key_re_metadata"):
+            manifest_entry["non_key_re_metadata"] = redact_obj(render_diag["non_key_re_metadata"])
+        if render_diag.get("metadata_conflicts"):
+            manifest_entry["metadata_conflicts"] = redact_obj(render_diag["metadata_conflicts"])
 
         if target == "engram":
-            sync_id = _engram_sync_id(target_project, topic)
-            if sync_id in seen_sync_ids:
-                raise MigrationError("conflict", f"duplicate import sync_id {sync_id}")
-            seen_sync_ids.add(sync_id)
-            manifest_entry["sync_id"] = sync_id
+            obs_title = topic
             manifest_entry["engram_type"] = engram_type
-            manifest_entry["title"] = redact_secrets(title)[0]
+            manifest_entry["title"] = obs_title
             manifest_entry["synthesized"] = False
-            import_observations.append(
-                {
-                    "id": 0,
-                    "sync_id": sync_id,
-                    "session_id": session_id,
-                    "type": engram_type,
-                    "title": title,
-                    "content": markdown,
-                    "project": target_project,
-                    "scope": "project",
+            if oversize_for_engram:
+                staged_not_imported += 1
+                manifest_entry["imported"] = False
+                manifest_entry["not_imported_reason"] = "exceeds-engram-cap"
+                manifest_entry["import_id"] = None
+                manifest_entry["sync_id"] = None
+                ni_item = {
                     "topic_key": topic,
-                    "revision_count": 1,
-                    "duplicate_count": 1,
-                    "last_seen_at": export_ts,
-                    "created_at": export_ts,
-                    "updated_at": export_ts,
-                    "pinned": False,
+                    "okf_type": obj["type"],
+                    "category": addr["category"],
+                    "context_id": addr.get("context-id"),
+                    "logical_id": addr["logical-id"],
+                    "staged_path": staged_rel,
+                    "bytes": len(md_bytes),
+                    "cap_bytes": MAX_ENGRAM_CONTENT_BYTES,
+                    "reason": "exceeds-engram-cap",
+                    "source_obs_ids": src_ids_sorted,
                 }
-            )
+                not_imported.append(ni_item)
+                findings.append(
+                    {
+                        "code": "oversize-not-imported",
+                        "detail": (
+                            f"object {topic} is {len(md_bytes)} bytes (> {MAX_ENGRAM_CONTENT_BYTES}); "
+                            f"staged at {staged_rel} and excluded from engram-import.json"
+                        ),
+                    }
+                )
+            else:
+                sync_id = _engram_sync_id(source_project, target_project, topic)
+                if sync_id in seen_sync_ids:
+                    raise MigrationError("conflict", f"duplicate import sync_id {sync_id}")
+                seen_sync_ids.add(sync_id)
+                manifest_entry["imported"] = True
+                manifest_entry["sync_id"] = sync_id
+                import_observations.append(
+                    {
+                        "id": 0,
+                        "sync_id": sync_id,
+                        "session_id": session_id,
+                        "type": engram_type,
+                        "title": obs_title,
+                        "content": markdown,
+                        "project": target_project,
+                        "scope": "project",
+                        "topic_key": topic,
+                        "revision_count": 1,
+                        "duplicate_count": 1,
+                        "last_seen_at": export_ts,
+                        "created_at": export_ts,
+                        "updated_at": export_ts,
+                        "pinned": False,
+                    }
+                )
             index_entries.append(
                 {
                     "category": addr["category"],
+                    "context_id": ctx_sanitized,
                     "okf_type": obj["type"],
                     "logical_id": addr["logical-id"],
                     "topic_key": topic,
-                    "sync_id": sync_id,
+                    "rel": rel,
+                    "imported": not oversize_for_engram,
+                    "description": _extract_single_line_description(markdown),
+                }
+            )
+        else:
+            manifest_entry["imported"] = True
+            index_entries.append(
+                {
+                    "category": addr["category"],
+                    "context_id": None,
+                    "okf_type": obj["type"],
+                    "logical_id": addr["logical-id"],
+                    "topic_key": topic,
+                    "rel": rel,
+                    "imported": True,
                     "description": _extract_single_line_description(markdown),
                 }
             )
@@ -2948,7 +3805,11 @@ def build_staged_artifacts(
             if idx_rel in staged_files:
                 raise MigrationError("conflict", f"duplicate staged path {idx_rel}")
             index_md = _synthesize_engram_index(
-                logical_project_id, index_entries, exec_contexts
+                logical_project_id,
+                index_entries,
+                exec_contexts,
+                identity=identity,
+                not_imported=not_imported,
             )
             index_bytes = index_md.encode("utf-8")
             guard_untrusted_bytes_len(len(index_bytes), "staged object jaiba/index")
@@ -2964,14 +3825,15 @@ def build_staged_artifacts(
                         "detail": "synthesized jaiba/index contains literal <private>...</private>; Engram stripPrivateTags redacts it on write",
                     }
                 )
-            idx_sync_id = _engram_sync_id(target_project, "jaiba/index")
+            idx_sync_id = _engram_sync_id(source_project, target_project, "jaiba/index")
             if idx_sync_id in seen_sync_ids:
                 raise MigrationError("conflict", f"duplicate import sync_id {idx_sync_id}")
             seen_sync_ids.add(idx_sync_id)
             seen_topics.add("jaiba/index")
             staged_files[idx_rel] = index_bytes
             security.scan_pairs([(f"staged:{idx_rel}", index_md)])
-            idx_title = derive_title(index_md, "", "index", "index")
+            idx_title = "jaiba/index"
+            index_identity_present = identity is not None
             import_observations.insert(
                 0,
                 {
@@ -3007,11 +3869,14 @@ def build_staged_artifacts(
                     "source_revision": None,
                     "source_obs_ids": [],
                     "delta_count": 0,
+                    "ignored_delta_obs_ids": [],
                     "chunk_count": 0,
                     "relations_count": 0,
+                    "relations": [],
                     "sync_id": idx_sync_id,
                     "engram_type": "architecture",
-                    "title": redact_secrets(idx_title)[0],
+                    "title": idx_title,
+                    "imported": True,
                     "synthesized": True,
                 },
             )
@@ -3019,22 +3884,34 @@ def build_staged_artifacts(
             findings.append(
                 {
                     "code": "index-synthesized",
-                    "detail": "synthesized jaiba/index because source lacked an index object; resolve numeric IDs after engram import",
+                    "detail": "synthesized topic_key-only jaiba/index because source lacked an index object",
                 }
             )
 
-        for idx, (imp_obs, man_obj) in enumerate(
-            zip(import_observations, manifest_objects), start=1
-        ):
-            imp_obs["id"] = idx
-            man_obj["import_id"] = idx
-
-        if import_observations:
+        if "jaiba/index" in seen_topics and not index_identity_present:
             findings.append(
                 {
-                    "code": "index-ids-unresolved",
-                    "detail": "engram import assigns destination numeric observation IDs; resolve jaiba/index IDs after import",
+                    "code": "index-identity-missing",
+                    "detail": "jaiba/index lacks frontmatter identity: {host, path}; pass --identity-host and --identity-path (or add before Step 0 activation)",
                 }
+            )
+
+        # Assign sequential import_id only to imported observations (skipping oversize not_imported rows).
+        sync_to_import_id: dict[str, int] = {}
+        for idx, imp_obs in enumerate(import_observations, start=1):
+            imp_obs["id"] = idx
+            sync_to_import_id[imp_obs["sync_id"]] = idx
+        for man_obj in manifest_objects:
+            if man_obj.get("imported") and man_obj.get("sync_id") in sync_to_import_id:
+                man_obj["import_id"] = sync_to_import_id[man_obj["sync_id"]]
+
+        # M1: verify destination has no existing non-legacy jaiba/* keys or colliding sync_ids.
+        if dest_observations is not None:
+            dest_preflight_meta = _check_destination_preflight(
+                dest_observations,
+                target_project=target_project,
+                target_scope="project",
+                planned_sync_ids=seen_sync_ids,
             )
 
         sessions = (
@@ -3072,14 +3949,57 @@ def build_staged_artifacts(
             "observation_count": len(import_observations),
             "index_topic_key": "jaiba/index" if "jaiba/index" in seen_topics else None,
             "index_synthesized": index_synthesized,
-            "ids_resolved_post_import": True,
+            "index_format": "topic_key",
+            "index_identity_present": index_identity_present,
+            "not_imported_count": staged_not_imported,
         }
+    else:
+        # L1: synthesize .ai/memory/index.md when targeting filesystem with constitutive objects and no index.
+        if constitutive_emitted > 0 and ".ai/memory/index.md" not in staged_files:
+            idx_rel = ".ai/memory/index.md"
+            index_md = _synthesize_filesystem_index(logical_project_id, index_entries)
+            index_bytes = index_md.encode("utf-8")
+            guard_untrusted_bytes_len(len(index_bytes), "staged .ai/memory/index.md")
+            staged_files[idx_rel] = index_bytes
+            security.scan_pairs([(f"staged:{idx_rel}", index_md)])
+            manifest_objects.insert(
+                0,
+                {
+                    "category": "constitutive",
+                    "context_id": None,
+                    "logical_id": "index",
+                    "okf_type": "index",
+                    "target_locator": idx_rel,
+                    "staged_path": idx_rel,
+                    "bytes": len(index_bytes),
+                    "sha256": sha256_hex(index_bytes),
+                    "source_protocol": "synthesized",
+                    "source_revision": None,
+                    "source_obs_ids": [],
+                    "delta_count": 0,
+                    "ignored_delta_obs_ids": [],
+                    "chunk_count": 0,
+                    "relations_count": 0,
+                    "relations": [],
+                    "imported": True,
+                    "synthesized": True,
+                },
+            )
+            index_synthesized = True
+            findings.append(
+                {
+                    "code": "index-synthesized",
+                    "detail": "synthesized .ai/memory/index.md because source lacked an index object",
+                }
+            )
 
     counts = dict(decoded["counts"])
     counts["constitutive_emitted"] = constitutive_emitted
     counts["executive_emitted"] = executive_emitted
     counts["total_emitted"] = constitutive_emitted + executive_emitted
     counts["synthesized_index"] = 1 if index_synthesized else 0
+    counts["staged_not_imported"] = staged_not_imported
+    counts["engram_imported_count"] = len(import_observations) if target == "engram" else 0
 
     if counts["defaulted_scope_count"] > 0:
         findings.append(
@@ -3112,8 +4032,12 @@ def build_staged_artifacts(
         "legacy_obs_ids": decoded["legacy_obs_ids"],
         "control_obs_ids": decoded["control_obs_ids"],
         "orphan_chunk_obs_ids": decoded["orphan_chunk_obs_ids"],
+        "superseded_v3_obs_ids": decoded.get("superseded_v3_obs_ids", []),
+        "retired": redact_obj(decoded.get("retired", [])),
+        "not_imported": redact_obj(not_imported),
         "objects": manifest_objects,
         "engram_import": engram_import_meta,
+        "dest_preflight": dest_preflight_meta,
         "security": security.to_dict(),
         "findings": redact_obj(findings),
     }
@@ -3186,14 +4110,77 @@ def _default_tx_id() -> str:
     return f"legacy-mig-{stamp}-{nonce}"
 
 
+def _resolve_identity_args(args: argparse.Namespace) -> dict[str, str] | None:
+    host = args.identity_host
+    path = args.identity_path
+    kind = args.identity_kind
+    if args.target != "engram":
+        if host is not None or path is not None or kind is not None:
+            raise MigrationError(
+                "invalid-object",
+                "--identity-* flags are only valid with --target engram",
+            )
+        return None
+    if host is None and path is None and kind is None:
+        return None
+    if not host or not path:
+        raise MigrationError(
+            "invalid-object",
+            "--identity-host and --identity-path must both be provided and non-empty",
+        )
+    identity: dict[str, str] = {"host": host.strip(), "path": path.strip()}
+    if not identity["host"] or not identity["path"]:
+        raise MigrationError(
+            "invalid-object",
+            "--identity-host and --identity-path must be non-empty",
+        )
+    if "\n" in identity["host"] or "\r" in identity["host"] or "\n" in identity["path"] or "\r" in identity["path"]:
+        raise MigrationError(
+            "invalid-object",
+            "--identity-host and --identity-path must be single-line values",
+        )
+    if kind is not None:
+        if kind not in IDENTITY_KINDS:
+            raise MigrationError(
+                "invalid-object",
+                f"--identity-kind must be one of {sorted(IDENTITY_KINDS)}",
+            )
+        identity["kind"] = kind
+    return identity
+
+
 def run_migration(args: argparse.Namespace) -> dict[str, Any]:
     security = SecurityCollector()
+    if args.target == "engram":
+        if not args.dest_export_file and not args.dest_db_path:
+            raise MigrationError(
+                "invalid-object",
+                "engram target requires destination preflight (--dest-export-file or --dest-db-path)",
+            )
+    elif args.dest_export_file or args.dest_db_path:
+        raise MigrationError(
+            "invalid-object",
+            "--dest-export-file and --dest-db-path are only valid with --target engram",
+        )
+    identity = _resolve_identity_args(args)
+
     if args.export_file:
         source_kind = "export-file"
         observations, source_sha, _src_path = load_export_file(args.export_file)
     else:
         source_kind = "sqlite-db"
         observations, source_sha, _src_path = load_sqlite_db(args.db_path)
+
+    dest_observations: list[dict[str, Any]] | None = None
+    dest_preflight_meta: dict[str, Any] | None = None
+    if args.target == "engram":
+        if args.dest_export_file:
+            dest_observations, dest_sha, _dest_path = load_export_file(args.dest_export_file)
+            dest_kind = "export-file"
+        else:
+            dest_observations, dest_sha, _dest_path = load_sqlite_db(args.dest_db_path)
+            dest_kind = "sqlite-db"
+        dest_preflight_meta = {"source_kind": dest_kind, "source_sha256": dest_sha}
 
     decoded = _decode_and_reassemble(
         observations,
@@ -3205,9 +4192,15 @@ def run_migration(args: argparse.Namespace) -> dict[str, Any]:
     resolved_project = decoded["resolved_project"]
     target_project = args.target_project or resolved_project or args.project or ""
     if args.target == "engram" and not target_project:
+        found_p, leg_p, leg_s = _collect_project_inventory(observations)
         raise MigrationError(
             "invalid-object",
             "cannot determine target project; pass --project or --target-project",
+            {
+                "projects_found": sorted(found_p),
+                "legacy_projects_found": sorted(leg_p),
+                "legacy_scopes_found": sorted(leg_s),
+            },
         )
     logical_project_id = (
         validate_single_segment(args.project_id, label="project-id")
@@ -3239,7 +4232,15 @@ def run_migration(args: argparse.Namespace) -> dict[str, Any]:
         source_sha256=source_sha,
         staging_dir=staging_dir,
         security=security,
+        identity=identity,
+        dest_observations=dest_observations,
+        dest_preflight_meta=dest_preflight_meta,
     )
+    if manifest["dest_preflight"] is not None and dest_preflight_meta is not None:
+        manifest["dest_preflight"] = {**dest_preflight_meta, **manifest["dest_preflight"]}
+        staged_files["manifest.json"] = (
+            json.dumps(manifest, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
+        ).encode("utf-8")
     write_staging_atomic(staging_dir, staged_files)
     return {
         "ok": True,
@@ -3250,6 +4251,9 @@ def run_migration(args: argparse.Namespace) -> dict[str, Any]:
         "tx_id": tx_id,
         "counts": manifest["counts"],
         "legacy_obs_ids": manifest["legacy_obs_ids"],
+        "not_imported": manifest["not_imported"],
+        "retired": manifest["retired"],
+        "superseded_v3_obs_ids": manifest["superseded_v3_obs_ids"],
         "security": manifest["security"],
         "findings": manifest["findings"],
     }
@@ -3263,6 +4267,15 @@ def build_parser() -> argparse.ArgumentParser:
     src = parser.add_mutually_exclusive_group(required=True)
     src.add_argument("--export-file", help="Path to engram export JSON file")
     src.add_argument("--db-path", help="Path to local SQLite DB (opened strictly mode=ro)")
+    dest = parser.add_mutually_exclusive_group()
+    dest.add_argument(
+        "--dest-export-file",
+        help="Destination engram export JSON for M1 preflight (required for --target engram unless --dest-db-path is set)",
+    )
+    dest.add_argument(
+        "--dest-db-path",
+        help="Destination local SQLite DB (opened mode=ro) for M1 preflight",
+    )
     parser.add_argument(
         "--target",
         choices=("engram", "filesystem"),
@@ -3273,6 +4286,18 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--target-project",
         help="Unified destination Engram project (defaults to resolved source project)",
+    )
+    parser.add_argument(
+        "--identity-host",
+        help="Project identity host stored in jaiba/index frontmatter (paired with --identity-path)",
+    )
+    parser.add_argument(
+        "--identity-path",
+        help="Project identity path stored in jaiba/index frontmatter (paired with --identity-host)",
+    )
+    parser.add_argument(
+        "--identity-kind",
+        help="Optional project identity kind (git-remote, local-remote, git-root, workspace-root)",
     )
     parser.add_argument(
         "--project-id",

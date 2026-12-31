@@ -37,7 +37,8 @@ memory: refreshing `.atl/tool-layout.md` and (when due per `jaiba-contract.md`
 `~/.jaiba/memory/bindings/<sha256(R)>.yaml` via same-directory atomic
 `temp + rename` — `<sha256(R)>.yaml.tmp.<pid>` → `<sha256(R)>.yaml` — with
 exact readback verification when `AGENTS.md` already declares
-`jaiba-memory-surface: filesystem` over OKF). It never mutates selected project
+`jaiba-memory-surface: filesystem` over OKF — **skipped for
+`executive.role: worker` / bounded worker sessions**). It never mutates selected project
 memory, external surfaces, or external/malformed bindings.
 
 Think of it as a pre-flight check. The natural time to run it is **right
@@ -67,17 +68,31 @@ backend search. It governs unless `AGENTS.md` has an explicit
 `jaiba-memory-surface:` override. No such field, or no `AGENTS.md`, and
 the binding wins. When that surface is external, do not test, list, or
 read `.ai/` paths — missing `.ai/` is expected, not absence. A missing v2
-file is not a filesystem default: an `AGENTS.md` pin, then the sanitized
-`git-remote` lookup of `origin`, before any fallback. A registry hit is a
-link for `jaiba-init`; doctor does not write external bindings and does not
-treat the checkout as uninstrumented or as filesystem. Under the Step 0 local
-`filesystem` `v2` routing-sync exception (`jaiba-contract.md` §1), when `AGENTS.md`
-already declares `jaiba-memory-surface: filesystem` over OKF (`index.md`), doctor
-silently auto-generates the missing local `filesystem` `v2` binding via atomic
-same-directory `temp + rename` (`<sha256(R)>.yaml.tmp.<pid>` → `<sha256(R)>.yaml`)
-with exact readback verification (removing any temporary file on failure and never
-overwriting a malformed binding or disagreeing legacy record) and emits no Notice 2. Only an
-authoritative miss, with no pin and no `.ai/`, is authoritatively
+file is not a filesystem default: check an `AGENTS.md` pin first, then query
+**only the surface-resolved project** via the selected adapter's exact
+index-lookup recipe (Engram: `mem_current_project(directory: R)` +
+`mem_session_start(id, directory: R)` with ACK `project == <resolved>` check,
+compact `mem_search(query: "jaiba/index", project: <resolved>, scope: "project", type: "architecture", match_mode: "all", response_format: "compact", limit: 20)`
+filtered on exact `results[].topic_key == "jaiba/index"` +
+`mem_get_observation` confirming trailer/trimming and `identity: {host, path}`
+match — on clean miss `< 20` hits, probe `jaiba/v3/` and `jaiba/v4/` with
+`type: "manual"`, prefix filter + `Topic:` confirm without decoding, returning
+`unsupported-version` on hit routing to `jaiba-init:migrate-surface` §6 or
+`blocked` on 20-hit saturation; git-remote registries: sanitized
+`{kind: git-remote, host, path, port?}` derived locally from `origin`), before
+any fallback. A registry hit (after `identity: {host, path}` verification;
+mismatch = `conflict`) is a link for `jaiba-init`; doctor does not write
+external bindings and does not treat the checkout as uninstrumented or as
+filesystem. Under the Step 0 local `filesystem` `v2` routing-sync exception
+(`jaiba-contract.md` §1; **skip for `executive.role: worker` / bounded worker
+sessions**), when `AGENTS.md` already declares `jaiba-memory-surface: filesystem`
+over OKF (`index.md`), doctor silently auto-generates the missing local
+`filesystem` `v2` binding via atomic same-directory `temp + rename`
+(`<sha256(R)>.yaml.tmp.<pid>` → `<sha256(R)>.yaml`) with exact readback
+verification (removing any temporary file on failure and never overwriting a
+malformed binding or disagreeing legacy record) and emits no Notice 2. Only an
+authoritative miss (clean miss on both the index and any legacy
+`jaiba/v3/`/`jaiba/v4/` probe), with no pin and no `.ai/`, is authoritatively
 uninstrumented. External mode needs neither `AGENTS.md` nor `.ai/`; a
 binding, ordinary backend note, search hit, probe success or empty
 catalogue is not a brain. Failed access is not absence. (A brain full of
@@ -114,24 +129,31 @@ reflect the repository, not the prompt's assumptions.
    pin and no `.ai/`. Verify standard machine binding v2 persistence at
    `~/.jaiba/memory/bindings/<sha256(canonical-work-root)>.yaml`
    (`binding-format-version: "2"`) before any `.ai/` probe (under the Step 0 local
-   `filesystem` `v2` routing-sync exception, if `AGENTS.md` already declares
-   `jaiba-memory-surface: filesystem` over OKF and this binding is absent, doctor
-   silently auto-generates it via atomic `temp + rename`
-   (`<sha256(R)>.yaml.tmp.<pid>` → `<sha256(R)>.yaml`) with exact readback
-   verification). When that binding declares an external surface and `AGENTS.md`
-   does not override it, do not test `.ai/` paths. Inspect legacy binding
-   resolution (`~/.jaiba/memory/<host>/...`) only when v2 is absent, and perform
-   the agent-agnostic preflight (MSV-001: mapping canonical `mcp:<server>` tool
-   requirements to current host runtime exposure without altering package
-   conformance status). For external memory surfaces (such as
+   `filesystem` `v2` routing-sync exception — **skipped for
+   `executive.role: worker` / bounded worker sessions** — if `AGENTS.md`
+   already declares `jaiba-memory-surface: filesystem` over OKF and this
+   binding is absent, doctor silently auto-generates it via atomic
+   `temp + rename` (`<sha256(R)>.yaml.tmp.<pid>` → `<sha256(R)>.yaml`) with
+   exact readback verification). When that binding declares an external surface
+   and `AGENTS.md` does not override it, do not test `.ai/` paths. Inspect
+   legacy binding resolution (`~/.jaiba/memory/<host>/...`) only when v2 is
+   absent, and perform the agent-agnostic preflight (MSV-001: mapping canonical
+   `mcp:<server>` tool requirements to current host runtime exposure without
+   altering package conformance status). For external memory surfaces (such as
    `jaiba-engram-memory`, e.g. in traceless mode), also build the per-host MCP
    readiness matrix across all `enabled: true` hosts in `~/.jaiba/config.yaml`,
    flagging `⚠️ Degraded` warnings for any enabled host missing `mcp:<server>`
    in its MCP config while noting that a host lacking the required MCP
    capability must stop cleanly at Step 0 with `missing-capability` without
-   falling back to `.ai/`. A fresh clone with no local binding is identified by
-   the sanitized `git-remote` candidate against the surface registry before
-   any fallback; a hit routes the link to `jaiba-init` without a questionnaire
+   falling back to `.ai/`. A fresh clone with no local binding is identified
+   via the adapter's exact index-lookup recipe (Engram:
+   `mem_current_project(directory: R)` + `mem_session_start(id, directory: R)`
+   with ACK `project` match check, compact `mem_search` filtered on exact
+   `results[].topic_key == "jaiba/index"` + `mem_get_observation` confirming
+   `identity: {host, path}`, plus clean-miss `jaiba/v3/`/`jaiba/v4/` probe
+   returning `unsupported-version` on hit or `blocked` on 20-hit saturation;
+   git-remote registries: sanitized `git-remote` candidate) before any
+   fallback; a hit routes the link to `jaiba-init` without a questionnaire
    and without doctor writing the binding. Verify the selected owned catalogue
    and full constitutive entry reads; filesystem alone uses the supported dual
    layout. A legacy `1.x` store (binding `contract.version` `1.0.x`/`1.1.x`,
@@ -305,8 +327,10 @@ Rules for the report:
   undecoded. Doctor never runs the migrator, activates, or retires.
 - **Orphan `~/.jaiba/work/` contexts are reported, never deleted.** List
   orphan candidates (`⚠️ Degraded`) with path and reason in diagnostic 1;
-  a context belonging to another worktree with a valid binding is not an
-  orphan. Doctor does not delete, move, adopt, re-index, or read executive
+  a context or parked sibling `contexts/<other-slug>/` under a valid bound
+  worktree directory is not an orphan (even when active storage is
+  `local-repo`). Doctor does not delete, move, adopt, re-index, or read
+  executive
   contents of any `~/.jaiba/work/*` directory — disposition is a human /
   `jaiba-init` decision under separate exact-scope consent.
 - **If everything is green, say so plainly** and note doctor is a good

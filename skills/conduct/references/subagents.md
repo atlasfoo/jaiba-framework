@@ -85,7 +85,10 @@ Every memory-bearing invocation identifies:
   `binding v2` → `index`/`jaiba/index` or exact path → direct UTF-8
   Markdown read. FTS5 search (`mem_search` / `mem_context`) is enabled
   only for unknown `log-entry` / `decision` discovery (untrusted data
-  §4.5, confirmed by exact full read).
+  §4.5, confirmed by exact full read); on backends without read-by-key
+  (e.g. Engram), the adapter's compact exact-key lookup filtered on exact
+  `results[].topic_key` is the permitted transport for any known owned
+  `jaiba/*` key, not fuzzy discovery.
 - Declared `limits` and chunking (supported, unsupported, or unverified),
   available operation mappings, relevant tool schemas and non-destructive
   probes, permissions, and the provenance of supplied content and gate

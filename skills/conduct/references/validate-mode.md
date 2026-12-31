@@ -11,7 +11,9 @@ blocked) for `summarize`.
 
 1. Resolve binding v2 (`contract.version: "2.0.0"`; `1.x` fails closed
    as `unsupported-version`), confirm `executive.handoff-state` is not
-   `handed-off` (stop with `conflict` until `pull`), catalogue the
+   `handed-off` (stop with `conflict` until `/conduct pull` — available
+   in any phase, bypassing the `handed-off` stop; `/conduct push` is also
+   available when all tasks are checked), catalogue the
    resolved executive context completely, and resolve `plan` and `tasks`
    by exact logical address. Exact-read both artifacts as native UTF-8
    Markdown, including revisions; a preview, summary or search result is
