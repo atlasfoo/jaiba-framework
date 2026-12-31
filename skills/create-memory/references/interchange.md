@@ -1,212 +1,45 @@
-# Neutral surface-to-surface interchange
+# Neutral Surface-to-Surface Interchange
 
-This document defines a portable, declarative interchange envelope between
-any two compatible memory surfaces under the `jaiba-memory-surface` contract.
-Either endpoint may use a filesystem or external backend representation;
-each representation is declared by its binding/adapter, not assumed to be a
-filesystem layout. It does not implement export/import or activate a new
-authority. Consumers first resolve the effective
-`create-memory` installation and its canonical `memory-surface-contract.md`;
-cross-installation use must not assume sibling files were installed.
+Portable, declarative interchange envelope between any two compatible `jaiba-memory-surface` **`2.0.0`** surfaces. Not an importer, runtime, SDK, or binding activator. Resolve host-effective `create-memory` ([contract](memory-surface-contract.md), [resolution](resolution.md), [filesystem](filesystem-surface.md)) and `jaiba-init` separately for migration orchestration (`references/surface-migration.md`, user-visible migration journal).
 
-The transfer profile below completes the adapter mappings under contract
-**1.1.0**, not a second contract or storage SDK. Resolve the effective
-`jaiba-init` installation separately for `references/surface-migration.md`
-and `assets/migration-journal-template.md`. Those own orchestration, approvals,
-writer handoff and activation; this reference owns the shared interchange
-fields and verification rules used by **both** endpoint mappings. Definitions
-do not establish operational conformance or make a draft adapter selectable.
+## 1. Neutral Manifest Envelope (Plain UTF-8 Markdown)
 
-## Manifest contents
+Every logical object travels as **plain UTF-8 Markdown + YAML frontmatter** (OKF v0.1 shape, `\n` EOL, outer-trimmed, single trailing LF) — no Base64/opaque JSON envelopes on UTF-8 backends, no `executive-journal` delta history, and no summaries in place of full payloads.
 
-An interchange manifest is a complete inventory, not a summary. Use
-`assets/interchange-template.md` as the human-readable envelope. A serialized
-manifest must carry at least:
-
-- contract identifier/version, source binding, namespace, stable project
-  identity, selected scope with category/context inventory, source/target
-  representation and adapter, and completeness status;
-- every in-scope logical object, with full content, complete metadata
-  (including unknown keys), type as found, relations, original relation and
-  document representations, logical address, source locator, and source
-  revision evidence;
-- source inventory/traversal evidence, declared exclusions and inaccessible
-  roots, limits, and enough representation-specific information to restore
-  the source representation without rewriting it;
-- for legacy objects, the complete raw source document and deterministic
-  section/entry mapping, preserving absent frontmatter and unknown material.
-
-For a resumable transfer, populate the template together with these explicit
-records (embedded or referenced by exact verified artifact locator). They are
-the same neutral format for filesystem and Engram, not backend-native exports:
-
-| Record | Required transfer evidence |
+| Record | Required evidence |
 |---|---|
-| Manifest identity | Stable transaction ID, manifest ID/revision, contract/version, source and intended target binding/adapter/version, state/completeness, approved scope and approval references. |
-| Registry inventory | Namespace, stable logical project IDs, sanitized identity candidates and approved aliases; every declared context, including empty ones, marked included or explicitly excluded with reason/approval. Record registry revisions and complete traversal evidence. Backend project/account keys are separate physical routing fields, never logical project IDs. |
-| Address/restoration mapping | Each full source logical address → approved target address, source representation/locator → target representation/locator; stable logical ID retained. Include original filename/extension, raw byte encoding, bundle index paths or legacy document/view anchors, and distinct filesystem root per context. Record remaps explicitly, including namespace/project/context changes and their relation-target mapping. |
-| Complete object | Full content, type as found, all metadata, relations with ordered targets/unknown fields/original forms, original raw representation and source revision. Export and import operate on **materialized canonical objects** (lossless at the logical level); for executive objects, content is the materialized state. Journal lineage (delta chain history, heads) is optional metadata, not required for migration. Prior monolithic executive objects (from 1.0.0 or legacy layouts) are read and imported as an implicit base with zero deltas (`seq: 0`). Preserve unknown optional envelope/object extensions as opaque lossless values; unknown required extensions block use, not silent downgrade. |
-| History | Immutable historical payloads and stable close IDs with original log address/revision and frozen archive inventories when present. Preserve missing historical metadata as missing; do not fabricate close IDs or append new closure logs during import. Declare included histories/tombstones separately from the active object inventory. |
-| Integrity/completion | Fingerprint method/version, exact coverage/normalization, byte counts/digests and complete payload comparison evidence, catalogue/registry counts and explicit traversal ends, findings/limits/exclusions. Include snapshot readback and source re-enumeration/revision evidence. |
-| Target attempt/receipt | Journal transaction and per-object request IDs, exact intended payload/locator, proven prior absence, known effects/outcome, target revision and full readback evidence. Source revision remains provenance, never a target concurrency token. |
+| **Manifest identity** | `transaction-id`, `manifest-id`/revision, `contract: jaiba-memory-surface 2.0.0`, source & target bindings/adapters/versions/archetypes/`executive-capable`, completeness (`complete` \| `incomplete`), approved scope and approval refs. |
+| **Registry inventory** | `namespace`, logical `project-id`, sanitized identity candidates/aliases, **every** declared context (incl. empty: included vs excluded + reason/approval), registry revisions, traversal end. Backend project/account keys stay separate from logical `project-id`. |
+| **Address / restoration map** | Source `(namespace, project-id, category, context-id?, logical-id)` → target address; source/target representation & locator (filename/ext, bundle index path or legacy raw doc + anchor, distinct root per context); explicit remaps incl. relation targets. |
+| **Complete object** | Full UTF-8 payload, `type` as found (missing/unknown = finding, never omitted/coerced), all metadata/unknown keys (absent vs `null` and raw non-JSON preserved), ordered relations + original forms, raw legacy representation when legacy, source revision fingerprint. Unknown optional extensions survive opaque; unknown required block. |
+| **History** | Immutable `log-entry` payloads, stable close IDs, original addresses/revisions, frozen archive inventories (separate from active inventory). Never fabricate close IDs or append logs during import. |
+| **Integrity / completion** | Fingerprint method/version, encoding/normalization coverage, byte counts/digests, full payload comparison, catalogue/registry counts + traversal ends, exclusions/inaccessible roots/limits/findings, snapshot readback + source recheck. |
+| **Target attempt / receipt** | Transaction + per-object request ID, intended payload/locator, proven prior absence, outcome, independent target revision, **full readback** evidence (source rev = provenance only, never target concurrency token). |
 
-Preserve filename extensions and representation-specific unknown fields even
-when the target has no native filenames/frontmatter. Preserve absent versus
-null and raw non-JSON metadata without lossy coercion. The manifest's referenced
-payloads must be fully accessible and integrity-verified; a digest, preview,
-summary or expired attachment alone is not a complete object record. Transport
-IDs/chunks and target receipts do not replace portable logical addresses.
+Incomplete manifests stay explicitly `incomplete` and cannot authorize migration, cleanup, or portability claims. Checkout paths are locators, not portable IDs. Scope expansion, alias/remap change, or a new target invalidates dependent checks and requires renewed approval.
 
-Never replace content with summaries, omit unlinked log entries, coerce
-unknown types, or treat omitted/inaccessible roots as empty. Historical
-legacy entries with no type remain represented with original content and a
-missing-type finding; absence of a modern type does not omit them or prevent
-lossless preservation. An incomplete
-manifest is explicitly incomplete and cannot authorize migration, cleanup,
-or an assertion of full portability. Checkout paths are provenance/locators,
-not portable project IDs.
+## 2. Export, Staging, and Legacy Boundaries
 
-The context inventory describes the declared registry, not merely contexts
-having objects. An approved smaller scope needs its own complete manifest
-revision and explicit limitations; retain the earlier incomplete result.
-Resolve shared constitutive authority and excluded-context routing before any
-switch. Scope expansion, alias/remap changes or a different target need renewed
-approval and invalidate dependent verification; they are not retry defaults.
+- **Export:** resolve exact ownership, freeze writers across roots/shared authority, enumerate unfiltered scope (incl. unlinked logs, malformed/unknown types; unexpected work blocks instead of deleting/coercing). Keep stable logical IDs. Write the read-only manifest/snapshot **outside** source memory and routing storage (zero source writes or mirrors). Verify **full readback** and re-enumerate/recheck source; source change invalidates freshness (new manifest rev in the same transaction).
+- **Import / staging:** approve an absent, non-overlapping staging root outside effective authority, with one distinct root per executive context (never collapse into one `.ai/work/`). Verify real paths (`symlink-root` blocks symlink/decoy escape) and payload digests (`digest-mismatch` blocks before write). Materialize plain UTF-8 Markdown directly (or raw legacy untouched, absent frontmatter kept). Serialize file-relative Markdown links for target layout while retaining original forms/logical targets in lineage (external stays external, unresolved reported). Collisions conflict — no merge, overwrite, or implicit remap.
+- **Legacy `1.x` & `executive-capable: false`:** `1.0.x`/`1.1.x` bindings/adapters or `jaiba-engram-storage/{3,4}` fail closed as `unsupported-version` and route to offline migration (`jaiba-init:migrate-surface`, `scripts/migrate_legacy_engram.py`); `JAIBA1`/`JAIBA2` stay undecoded. Targets with `executive-capable: false` (`semantic-fact-store`) accept constitutive objects only; executive contexts remain local. Moving into `local-traceless` or `external` must display the contract §5 shareability warning.
+- **`push`/`pull` distinction:** contract §5 `push`/`pull` is a single-context plain-Markdown handoff (`contexts/<ctx>/*` ↔ `external` + `handoff-state`), not a migration manifest or binding switch.
 
-## Export and staging
+## 3. Transaction Phases, Resume Matrix, and Activation Barrier
 
-Export only an exact, resolved ownership scope after complete enumeration and
-full reads. Export and import operate on **materialized canonical objects**,
-ensuring the transfer is lossless at the logical level. For executive objects,
-the manifest captures the fully materialized object resulting from applying
-active deltas to the base. Journal lineage (stored deltas history, base,
-and `context-head`) is optional metadata; omitting delta history does not by
-itself make an export incomplete, but claiming lineage was preserved when it
-was dropped fails verification. Prior monolithic executive objects (from
-contract 1.0.0 or legacy flat layouts) are read and imported as an implicit
-base with zero deltas (`seq: 0`). When imported into a target of archetype
-`record-store`, an object with zero deltas initializes as an implicit base
-with `seq: 0`; when imported into `document-tree`, it materializes directly
-as the destination document. Declare namespace and list all contexts in the
-selected scope, including contexts with no objects; each object records its
-own category and context. When transferring into an external surface with
-traceless mode enabled (omitting `.ai/` and `AGENTS.md`), note that JAIBA
-cannot guarantee brain shareability across developers, machines, or clones,
-as shareability depends exclusively on the target surface backend. Preserve stable logical IDs and original source
-revision evidence. Recheck source inventory and revisions after export;
-changes during capture require reconciliation and a fresh verified export.
+Durable user-visible journal outside both catalogues and routing storage; record intent + stable request ID **before** every side effect. Phases: `preflight → snapshot-verified → staging-pending → staging-verified → activation-pending → active-verified` (`blocked` / `outcome-unknown` keep last verified state). A reconciled changed payload receives a new child request ID — never reuse an ID for different bytes.
 
-Import stages into separately identified destination roots. Keep the source
-authoritative and intact. Preserve logical IDs, types, full content, unknown
-metadata, relations, log close IDs, and original forms; any project/context
-remapping must be explicit, approved, and recorded. Physical locators may
-change, but logical relation targets must resolve in staging and ordinary
-file-relative Markdown links must be serialized for the target layout.
-Collisions are conflicts; never merge or overwrite silently.
-
-Read back every staged object and compare complete payloads, metadata,
-relations, and target inventory for missing or extra objects. Recheck source
-revision evidence and repeat staging verification if the source changed.
-Multi-hop transfer between physical protocols (`filesystem`, `JAIBA3`, and
-`posix-file/1`) has verified lossless evidence under trial `6c90b698-39ba-441e-9c63-35ba9f9055c3`,
-confirming fail-closed rejection of `digest-mismatch` (corrupt chunk) and
-`symlink-root` (decoy target) before write.
-Partial or unverified staging is not activation. Switching the effective
-binding requires explicit human approval after complete verification; retain
-the source through verified activation. Source retirement is a separate
-explicit decision. No fallback or dual-write is implied.
-
-## Transaction resume and activation barrier
-
-Use init's durable, user-visible journal outside both catalogues and routing
-storage. The approved snapshot is read-only after verification; a source
-change creates a new manifest/snapshot revision in the **same transaction**,
-retaining old evidence and invalidating dependent staging/activation checks.
-Never mutate source memory to make export agree with a snapshot.
-An explicitly reconciled changed payload gets a new journaled child request/
-version ID under that same transaction; never repurpose an existing request
-ID for different bytes. Preserve previous staged generations and collision
-findings; replacement staging needs explicit authorization, not blind overwrite.
-
-Journal phases are `preflight → snapshot-verified → staging-pending →
-staging-verified → activation-pending → active-verified`; `blocked` and
-`outcome-unknown` retain the last verified state. Each side effect has a stable
-request ID and intent recorded **before** dispatch, then full verified receipt
-or explicit failed/partial/unknown status. Adapter storage journals supplement,
-not replace, this cross-surface journal.
-
-| Resume observation | Required action in the original transaction |
+| Resume observation | Required action (original transaction) |
 |---|---|
-| Exact owned staged result belongs to this request and matches the full intended payload | Verify/reuse its existing receipt and locator; no create or duplicate log append. Matching content alone does not prove request ownership. |
-| Proven never attempted, or conclusively failed with exact absence/no side effect | Recheck ownership, scope, absence and all prior revisions before the journal-authorized attempt with the original request ID. |
-| Known locator but readback missing, partial or different | Directly reconcile the exact intended/previous state; stop dependent writes. Do not overwrite partial data or issue a fresh request to hide it. |
-| Save ID lost, routing outcome unknown or ownership unprovable | Keep unknown status and reconcile the exact request/binding using retained receipts and trusted locators. Search or a new UUID cannot establish nonexecution. No blind retry. |
-| Already active by this request | Re-resolve actual routing, verify complete target inventory/revisions and entry concepts, then reuse activation evidence. Do not import again. |
+| Journal-proven owned result matching full intended payload | Verify and reuse receipt/locator (no create or duplicate log). Content match alone does not prove ownership. |
+| Proven unattempted, or failed with verified absence/no effect | Recheck ownership, scope, absence, and prior revs; retry with original request ID. |
+| Known locator, missing/partial/different readback | Stop dependent writes; reconcile exact state directly (never overwrite or hide with new ID). |
+| Lost ID, unknown routing outcome, or unprovable ownership | Keep `outcome-unknown`; reconcile exact receipts/locators (search or new UUID cannot prove nonexecution). |
+| Already active by this request | Re-resolve routing, verify full target inventory/revs + entry concepts; do not re-import. |
 
-Before activation, compare the complete target inventory and context registry
-with the approved manifest after recorded remaps: no missing, extra, duplicate
-or unexpected objects. Full-read **every** payload, metadata/extension/relation
-and raw representation against its intended target value; verify source
-lineage and independent target revisions. Reconstruct chunks to a verified
-end. Internal targets must resolve; preserve external and source-unresolved
-links with explicit findings. Link serialization changes require approved
-mapping and retained original forms, not silent payload normalization.
+**Activation barrier (full readback mandatory, contract §7):** under writer serialization, confirm complete target inventory + context registry (no missing, extra, duplicate, or unexpected objects), **full-read every** payload/metadata/relation/chunk end against intended target values, and recheck **all** source and staged revisions (incl. empty contexts and aliases). Obtain explicit human approval for that manifest revision, perform atomic `v2` binding switch ([resolution.md](resolution.md) §6), then re-resolve actual host precedence and read back routing, registry, and active surface. Partial staging never publishes; activation failure pauses writers with exact effects recorded (no assumed rollback/fallback). Retain source, read-only snapshot, and journal — source retirement is a separate explicit decision.
 
-Re-enumerate and recheck **all** source and staged target revisions, including
-registry/aliases/empty contexts, after capture and immediately before the
-confirmed binding change under actual writer serialization. A change invalidates
-the barrier, not merely a count. Request new explicit human activation approval
-for that verified manifest revision. After routing mutation, re-resolve actual
-host precedence, read back routing/registry and the complete active surface,
-and compare revisions again. A storage-root publication is not a binding switch.
-Partial staging remains unpublished to consumers; activation failures pause
-writers with exact effects recorded, without assumed rollback or fallback.
+## 4. Representation Preservation and Closure Archives
 
-## Representation preservation
-
-For filesystem bindings, both concept bundle and legacy flat layout remain
-valid. Do not require conversion to interchange or restore either layout.
-For every binding, record the source representation and adapter-specific
-information needed to reconstruct it. Bundle inventory respects
-`index.md` paths and includes all objects and `log/` entries. Legacy
-inventory preserves `constitution.md`, `adr-log.md`, `reference-index.md`,
-and `log/` as raw documents plus deterministic logical mappings; it does not
-add frontmatter or rewrite those documents. A source containing both
-`index.md` and `constitution.md` is ambiguous and blocks interchange until
-resolved by a human.
-
-Separate executive contexts remain separate. A selected scope may contain
-multiple contexts, but inventory each individually and select distinct
-destination roots/adapters for each; do not collapse plans or work
-inventories into one `.ai/work/`. If a source root cannot be read, name it
-as excluded and mark the manifest incomplete.
-
-## Closure archives
-
-An archive used for clear-work must be immutable and identify the verified
-closing log by stable close ID, logical address and revision, together with
-namespace/project/context, exact complete executive inventory (each object's
-logical address and revision), and payload evidence. Read the log back by exact
-identity before any clearing. Re-enumerate and verify that every known work
-object is unchanged; new, unexpected, or changed objects block clearing.
-Clear only those exact unchanged objects under serialized access and verify
-the final state. Keep the archive and source evidence.
-
-The existing filesystem-only `skills/conduct/scripts/archive.sh` now uses
-explicit `prepare` and `archive` modes with project/context arguments and
-filesystem/serialized-writer attestations. Prepare freezes a visible
-`jaiba-close-v1` receipt in the summary: stable close ID, exact root/project/
-context scope, summary-body fingerprint and presence/revisions of the four
-executive files plus `.gitignore`. Archive checks that receipt and complete
-payload, creates without overwrite or reuses an identical closing log, verifies
-log readback, rechecks inventory/log before each selective deletion and reports
-residual work on failure. It retains `.gitignore`; it rejects unexpected work,
-changed payloads/inventory and unsafe roots. Retrying uses the frozen close,
-not a newly derived date/ID.
-
-These are scoped helper guarantees under caller-established serialization,
-not native CAS, generic complete-surface conformance, or a migration receipt.
-The helper neither exports/imports neutral manifests nor operates an external
-surface, changes bindings, inventories multiple contexts or proves portable
-logical identity/registry coverage. This definition does not invoke it or
-claim that transfer/recovery/activation paths were operationally exercised.
+- **Filesystem layouts:** preserve bundle (`index.md` + all concepts + `log/`) and legacy flat (raw `constitution.md`, `adr-log.md`, `reference-index.md`, `log/` + section anchors, absent frontmatter kept) without forced conversion. Both entry markers = `ambiguous` (blocks). Multiple executive contexts stay separate; inaccessible roots are named excluded (manifest `incomplete`).
+- **Closure archives (`clear-work`):** immutable `log-entry` keyed by close ID with address, revision, namespace/project/context, exact frozen executive inventory (addresses, revisions, payload evidence). Require **full readback** before clearing; re-enumerate and verify inventory unchanged (new, changed, or unexpected objects block). Clear only unchanged objects under serialization and verify final state. Scoped helper `skills/conduct/scripts/archive.sh` (`prepare`/`archive`, `JAIBA_ARCHIVE_FILESYSTEM=1`, `JAIBA_ARCHIVE_SERIALIZED=1`, `jaiba-close-v1` receipt, retains `.gitignore`) covers local filesystem closure only — not CAS, generic conformance, multi-context transfer, external surfaces, or binding activation.

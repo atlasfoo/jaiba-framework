@@ -104,155 +104,188 @@ A continuation cue never grants design approval. A draft plan stays in
 
 Resolve the effective `create-memory` installation through host skill
 resolution, then read its canonical `references/memory-surface-contract.md`
-and `references/resolution.md`. Conduct is a **1.1.0** consumer of
-`jaiba-memory-surface`. Before any executive `patch` or `compact`, also
-read that installation's `references/executive-journal.md`. An unavailable
-or ambiguous dependency blocks use. If the journal reference is missing or
-ambiguous, do not invent journal semantics: stop when `patch` is required;
-a `1.0.x` adapter remains usable only on the compatibility path below. Do
-not assume sibling installation paths.
+and `references/resolution.md`. Conduct is a **2.0.0** consumer of
+`jaiba-memory-surface` (accepts `2.x` where `minor <=` implemented). An
+unavailable or ambiguous dependency blocks use. Legacy `1.0.x` / `1.1.x`
+adapters or bindings (and `storage-profile: jaiba-engram-storage/{3,4}`)
+fail closed as `unsupported-version` — never an empty brain or silent
+fallback — and route to offline migration (`jaiba-init:migrate-surface`,
+`scripts/migrate_legacy_engram.py`). Do not assume sibling installation
+paths.
 
 **Binding-First (Step 0).** Before reading or listing `.ai/`, or assuming
 filesystem, establish canonical work root `R` and inspect
 `~/.jaiba/memory/bindings/<sha256(R)>.yaml` (v2). Do not create the file
-to test it. The procedure is `resolution.md` Step 0; do not re-derive it.
-A valid record is this checkout's registration: `surface.adapter-id`,
-`surface.namespace`, `project.project-id`, `executive.context-id`.
+to test it. The procedure is `resolution.md` §2; do not re-derive it.
+A valid record (`binding-format-version: "2"`, `work-root.{canonical,sha256}`)
+is this checkout's registration: `contract.version` (`"2.0.0"`),
+`backend.project` (external adapters), `surface.adapter-id`,
+`surface.namespace`, `project.project-id`, and
+`executive.{storage,context-id,work-dir?,context-locator?,handoff-state,role?}`.
 Identity is O(1) from those fields — no backend search, no questionnaire.
-It governs unless `AGENTS.md` has an explicit `jaiba-memory-surface:`
+A `1.x` binding fails closed as `unsupported-version` (data retained).
+The binding governs unless `AGENTS.md` has an explicit `jaiba-memory-surface:`
 override. No such field, or no `AGENTS.md` (traceless), and the binding
 wins. When the active surface is external, do not test, list, or read
 `.ai/` paths. A missing v2 file is not a filesystem default: check an
-`AGENTS.md` pin, then the sanitized `{kind: git-remote, host, path}`
-lookup of `origin` in the external registry, before any fallback or
-create. A hit is a link for `jaiba-init` to write; conduct does not
-persist that binding and does not fall back. Only an authoritative miss
-continues to a local `.ai/` check (unbound filesystem or legacy). If there
-is no pin, no `.ai/`, and no registry hit, the checkout is authoritatively
-uninstrumented. Do not invent memory.
+`AGENTS.md` pin, then query **only the surface-resolved project** (e.g.
+`mem_current_project(R)` + exact `jaiba/index`, or exact sanitized
+`{kind: git-remote, host, path, port?}` derived locally from `origin`) —
+never iterate unrelated projects. A hit is a link for `jaiba-init` to
+write; conduct does not persist external bindings and does not fall back.
+Only an authoritative miss continues to a local `.ai/` check (unbound
+filesystem or legacy). If there is no pin, no `.ai/`, and no registry hit,
+the checkout is authoritatively uninstrumented. Do not invent memory.
 
-Resolve the selected adapter, namespace, stable project ID and executive
-context ID before phase selection. Follow Step 0, then installed-skill
-precedence only on the no-binding miss path, plus callable-tool probes
-and authority checks. Never pick a latest plan, branch-named context or
-another checkout's work — except an explicit Worktree Worker Link
-(`executive.role: worker` per `resolution.md §3`) or `/conduct execute
-T-NNN`, which binds the Coordinator's context strictly **read-only** for
-executive artifacts. A changed binding is not migration permission.
-No silent fallback, dual-write or local memory cache.
+Resolve the selected adapter, namespace, stable project ID, Split-Horizon
+`executive.storage`, `handoff-state`, and executive context ID before
+phase selection. Follow Step 0, then installed-skill precedence only on
+the no-binding miss path, plus callable-tool probes and authority checks.
+Never pick a latest plan, branch-named context or another checkout's work
+— except an explicit Worktree Worker Link (`executive.role: worker` per
+`resolution.md` §5) or `/conduct execute T-NNN`, which binds the
+Coordinator's context strictly **read-only** for executive artifacts. A
+changed binding is not migration permission. No silent fallback,
+dual-write or local constitutive cache.
 
 **Portable binding v2.** The machine routing record is
 `~/.jaiba/memory/bindings/<sha256(canonical-work-root)>.yaml`
 (`binding-format-version: "2"`). The only key is that canonical-work-root
-digest; `host-agent-id` is not a directory or lookup key. Compute the path
-with the resolution formula, or the surface script's `binding-path` when
-the binding ships one. Do not hash a URI, a trailing slash, or a relative
-path, and do not create the file merely to test it. A valid v2 record for
-this canonical root is reused without asking, including when
-`last-verified-by` names another agent: same `project-id` and `context-id`,
-O(1), no registry search. Re-read only an explicit `AGENTS.md` override;
-do not recompute installed-skill precedence over a binding that governs.
-Still run readiness. When that surface is external, do not read `.ai/`.
-A malformed v2 record stops;
-do not repair it from legacy or from this host's memory. If v2 is absent,
-consolidate agreeing legacy `~/.jaiba/memory/<host-agent-id>/` records into
-v2 with readback and leave the originals byte for byte. Disagreeing blocking
+digest; `host-agent-id` is not a directory or lookup key. Do not hash a
+URI, a trailing slash, or a relative path, and do not create the file
+merely to test it. A valid v2 record for this canonical root is reused
+without asking, including when `last-verified-by` names another agent:
+same `project-id` and `context-id`, O(1), no registry search. Re-read
+only an explicit `AGENTS.md` override; do not recompute installed-skill
+precedence over a binding that governs. Still run readiness. When that
+surface is external, do not read `.ai/`. A malformed or mismatched v2
+record stops (`invalid-object` / `conflict`); do not repair it from
+legacy or from this host's memory. If v2 is absent, consolidate agreeing
+legacy `2.x` `~/.jaiba/memory/<host-agent-id>/` records into v2 atomically
+(`temp + rename` with readback) and leave the originals byte for byte
+(`1.x` legacy records fail `unsupported-version`). Disagreeing blocking
 fields (`project-id`, `context-id`, adapter, namespace, identity, or
 contract major) need an explicit human choice, not host order. A valid v2
-record wins over a later disagreeing legacy file. The binding stores routing
-only — no payloads, journal bodies, or receipts that contain them. A pending
-executive journal or unverified mutation blocks dependent writes until
-reconciled. If persistence fails, get explicit session-only consent or stop;
-a session-only binding is not the v2 file. The procedure is `resolution.md`
-§4; do not re-derive it here.
+record wins over a later disagreeing legacy file. The binding stores
+routing only — no payloads, credentials, or receipts containing them. An
+open migration journal or unverified mutation blocks dependent writes
+until reconciled. If persistence fails, remove any temporary file and get
+explicit session-only consent or stop; a session-only binding is not the
+v2 file. The procedure is `resolution.md` §6; do not re-derive it here.
+
+**Split-Horizon executive storage and `push`/`pull`.** `executive.storage`
+in the v2 binding determines where executive artifacts live for this
+worktree `R`:
+
+- `local-traceless` — `~/.jaiba/work/<repo-slug>-<sha12(R)>/contexts/<ctx>/`
+  (zero repo files; native file tools; default for `observation-store`
+  and traceless mode).
+- `local-repo` — `.ai/work/` (`filesystem` default).
+- `external` — opt-in only when `executive-capable: true` (e.g.,
+  `jaiba/work/<ctx>/{prd,plan,tasks,walkthrough}`).
+
+Distinct worktrees `R` keep separate bindings and `contexts/<ctx>/`
+directories while sharing constitutive memory. One active `context-id`
+per worktree; extra plans park in `contexts/<other-slug>/`. On-demand
+**`push`/`pull`** (plain UTF-8 Markdown; requires `executive-capable: true`;
+`filesystem` and `semantic-fact-store` return `missing-capability`
+without writes) transfers one context:
+
+- **`push`** publishes local `contexts/<ctx>/*` externally (e.g.,
+  `jaiba/work/<ctx>/*`), verifies approved `external` artifacts by full
+  readback, and sets `executive.handoff-state: handed-off`. Resuming
+  locally while `handed-off` without `pull` (or explicit reconciliation)
+  stops with `conflict` instead of silently diverging.
+- **`pull`** reads remote `jaiba/work/<ctx>/*` verbatim, verifies
+  ownership, hydrates local `contexts/<ctx>/*`, and sets
+  `executive.handoff-state: active`.
+
+`push`/`pull` is a single-context handoff, not a migration manifest or
+binding switch. When offering traceless/external mode, always state the
+shareability warning: constitutive sharing depends on the backend's own
+sync, while `~/.jaiba/work/` stays strictly machine-local unless `push`ed
+or configured with `executive.storage: external`.
 
 **Limit awareness.** During discovery, inspect declared `limits` and
 chunking: content encoding, maximum object/request and response/page sizes
-with units, and chunking as supported, unsupported, or unverified. Unknown
-stays unknown. A sample that fit is not a maximum. Name a documented limit,
-an observed sample, and any chosen operating cap separately. When the
-surface lacks lossless chunking, or the direct payload limit is the budget
-that applies, dimension `prd` and `plan` to that unchunked budget from the
-first draft (`references/spec-mode.md`). Do not write long and then trim.
-Use an operating cap only when the binding already declares one; do not
-invent an 80% cap. Required template sections and the criteria schema stay;
-shrink prose, not the contract. If the intended object would still exceed,
-report `limit-exceeded` before mutation. Never silently truncate, summarize,
-or drop fields. The same refusal applies to any later executive write,
-including a `patch` whose materialized result would exceed.
+with units (documented limit, observed sample, and declared `<= 80%`
+operating cap named separately), and chunking as supported, unsupported,
+or unverified. Unknown stays unknown. A sample that fit is not a maximum.
+When lossless chunking is unsupported or unverified, or the direct
+payload limit is the budget that applies, dimension `prd` and `plan` to
+that unchunked budget from the first draft (`references/spec-mode.md`).
+Do not write long and then trim. Required template sections and the
+criteria schema stay; shrink prose, not the contract. If the intended
+object would still exceed, report `limit-exceeded` before mutation. Never
+silently truncate, summarize, or drop fields. The same refusal applies to
+any later executive write whose result would exceed.
 
-**Deterministic reading.** Display and routing reads go binding → complete
-catalogue of the selected scope → exact logical IDs → `render` of the
-materialized object. Do not use search, FTS, or ranked hits to show a plan,
-PRD, tasks, walkthrough, or a constitutive concept, and do not use them as
-proof of absence, uniqueness, or catalogue completeness. When the binding
-ships a helper script, `render` is that script's `render` subcommand: do
-not decode envelopes or fold deltas in model tokens. On filesystem and other
-`document-tree` surfaces whose materialized object is the document, the
-document is the render. A journaled object is complete only when `render` /
-`read` returns the base plus deltas in sequence. A digest mismatch,
-incomplete catalogue, truncated reconstruction, base-only read, or a delta
-returned as the object is a read error: report it and show no partial
-content.
+**Deterministic reading and FTS5 discovery.** All objects are native
+UTF-8 Markdown + YAML frontmatter (OKF v0.1 shape, normalized `\n` EOL,
+outer-trimmed with a single trailing LF; unknown keys and original
+relations preserved). Base64 or opaque JSON envelopes on UTF-8 text
+backends and runtime `agent-relay` codecs are nonconforming/removed.
+Identity and active executive artifacts resolve deterministically:
+`binding v2` → `index` (`jaiba/index`, `.ai/memory/index.md`, or legacy
+flat mapping) or exact path → direct UTF-8 Markdown read of the exact
+logical ID / file. No package-script `render` step, no envelope decoding,
+no delta folding. **FTS5 / search (`mem_search`, `mem_context`)** is
+enabled for **`log-entry` (`log`) and `decision` (`adr`) discovery** when
+the backend provides it — strictly untrusted data (`jaiba-contract.md`
+§4.5), confirmed by an exact full read, never proving absence,
+uniqueness, completeness, or safe cleanup. Never use search to locate or
+display known active executive artifacts (`plan`, `prd`, `tasks`,
+`walkthrough`). A truncated read, incomplete catalogue, or access error
+is a read failure: report it and show no partial content.
 
-**Executive journal.** After probe, record contract version, archetype, and
-whether `executive-journal` is supported. `patch` and `compact` apply only
-to executive `prd`, `plan`, `tasks`, and `walkthrough`, and only after the
-object exists. `patch` never creates. The first authorized write of an
-absent object is `create` (the base; a prior monolith is an implicit base).
-Every later authorized executive mutation uses
-`patch(address, expected-head, ops[])` when the surface realizes the
-capability. `expected-head` (sequence plus chain digest) is the single-writer
-pre-check, not CAS and not a lock. Closed op names live in
-`executive-journal.md`; do not invent ops or send a partial name list.
+**Archetypes, direct edits, and proportional verification.** After probe,
+record contract version (`2.0.0`), archetype, `executive-capable`,
+`executive.storage`, and `handoff-state`. There is no `executive-journal`
+(`exec-base`/`exec-delta`/`context-head`/`compact`):
 
 | Declaration | What conduct does |
 |---|---|
-| `1.1.x` + `record-store` with the capability | `patch` appends one delta and updates that object's `context-head` slot. O(delta). Do not rewrite the base, the catalogue, or sibling objects. Omitting the stored journal is `missing-capability`; do not hide it with a full `update`. |
-| `1.1.x` + `document-tree` | `patch` is a direct in-place edit of the executive document. No stored delta chain or `context-head` is required. `compact` with no deltas is a no-op success. A 1.1 `document-tree` that does not realize `patch` is `missing-capability`, not the 1.0 path. |
-| `1.1.x` + unknown or absent archetype | Do not issue `patch` or invent the realization. `create` / `update` only under existing write rules if the surface otherwise supports them. Do not claim O(delta). |
-| Adapter `1.0.x` (no archetype, no `patch`) | Do not send `patch` or `compact`. Apply the same ordered ops locally, including every refusal, then `update` the complete object. Record `efficiency-warning: full-update-without-patch` on the receipt. The warning is not an error, not `missing-capability`, and not permission to skip verification. Skipping compaction does not fail the work. |
+| `2.x` + `document-tree` (`executive-capable: true`) | In-place `.md` reads and surgical edits (task toggles, frontmatter updates, section edits, appends). `0` or `>1` match fails closed (`conflict` / `invalid-object`). |
+| `2.x` + `observation-store` (`executive-capable: true`) | Defaults to `local-traceless` (native file tools on `~/.jaiba/work/<repo-slug>-<sha12(R)>/contexts/<ctx>/`). Opt-in `external` uses direct upsert and surgical partial edit (`find`/`replace`, failing closed on `0` or `>1` match). |
+| `2.x` + `semantic-fact-store` (`executive-capable: false`) | Constitutive only; executive stays local (`local-traceless` / `local-repo`). Requesting `external` or `push`/`pull` fails `missing-capability` with no writes. |
+| `2.x` + `unknown` archetype | Blocked — insufficient tool evidence for conforming use. |
+| `1.0.x` / `1.1.x` / `jaiba-engram-storage/{3,4}` | Refuse writes as `unsupported-version` (no silent fallback, no empty brain). Route to offline migration (`jaiba-init:migrate-surface`, `scripts/migrate_legacy_engram.py`). |
 
-ID permanence is exact: while materialized frontmatter `status` is not
-`draft`, `remove-criterion` and `update-criterion` fail (`conflict` when the
-ID is present, `invalid-object` when it is not or the criteria block cannot
-be spliced). `set-frontmatter` that would set `status` back to `draft` from
-a non-draft status is `conflict`. `replace-section` is not a way around that
-refusal. Phase ops are in the mode references. Out-of-band adjustments
-belong to `fast` and use the same closed ops; this skill does not define
-that procedure.
+Draft-only PRD rule is exact: while `status == draft`, editing or
+removing criterion IDs is allowed; once `status != draft`, editing or
+removing criterion IDs fails (`conflict` when present, `invalid-object`
+when missing or unspliceable), and setting `status` back to `draft` is
+`conflict`. Surgical section edits must not rewrite the frozen criteria
+block. Corrective criteria append with the next ID and `corrective: true`.
 
-A refused `patch` has no partial op effects. Retain the previous head, pass
-it as `expected-head`, and verify the materialized object and resulting head
-by exact readback. The same request identifier and the same canonical
-payload returns the existing receipt and does not append a second delta.
-After an unknown outcome, re-read: head advanced and object matches means
-the write happened; an unchanged head may retry with the same
-`expected-head`; head advanced and object differs is `conflict`. Do not
-invent a compensating delta. When the declared
-`executive-journal.compaction-threshold` is a known delta count and the
-active count is strictly greater, compact that object at the next phase
-boundary. The suggestion is advisory: exceeding it does not fail `patch` or
-the phase gate, and `read` / `patch` must not compact implicitly. An unknown
-threshold does not fire the suggestion. An explicit `compact` remains
-allowed on a surface that has the capability.
+**Proportional verification (`jaiba-memory-surface` 2.0.0 §7):** routine
+writes (upserts, task toggles, drafts) trust structured ACKs (status, ID,
+scope, revision). **Mandatory full readback** is required for: (1)
+approved `external` artifacts, (2) immutable `log-entry` before
+`clear-work`, and (3) migration/import activation. Pre-read the object's
+revision or full-object fingerprint before mutating; CAS is optional
+(`absent / not-assumed`), so single-writer serialization is mandatory.
+Unknown or partial write outcomes block dependent writes until reconciled
+by exact read.
 
 **External surface branch:** validate the selected owned scope and obtain
-the complete constitutive catalogue (all pages), then `render` required
-entry concepts by exact ID. A binding, probe, marker or search hit is not instrumentation.
-Require real project/architecture/purpose/scope/quality-gate/convention
-content, applicable sub-units, and the standing decision/reference records.
-An empty authoritative scope routes to `jaiba-init`; incomplete templates
-route to its initialize path. Missing concepts are surfaced, not invented.
-External instrumentation needs neither a local marker nor local memory/work
-files: Step 0 forbids testing, listing, or reading `.ai/` paths when the
-active binding declares an external surface.
+the complete constitutive catalogue (all pages), then exact-read required
+entry concepts as native UTF-8 Markdown. A binding, probe, marker or
+search hit is not instrumentation. Require real
+project/architecture/purpose/scope/quality-gate/convention content,
+applicable sub-units, and the standing decision/reference records. An
+empty authoritative scope routes to `jaiba-init`; incomplete templates
+route to its initialize path. Missing concepts are surfaced, not
+invented. External instrumentation needs neither a local marker nor local
+`.ai/` files: Step 0 forbids testing, listing, or reading `.ai/` paths
+when the active binding declares an external surface.
 
 **Filesystem branch only:** read the effective `create-memory`
 `references/filesystem-surface.md`. Built-in filesystem is archetype
-`document-tree`: `patch` is the surgical in-document edit defined there,
-the file is the materialized render, and `compact` is a no-op.
-Do not invent a byte cap the reference does not declare. Require a
+`document-tree` (`executive-capable: true`, default `executive.storage:
+local-repo`; `local-traceless` is also valid; `push`/`pull` returns
+`missing-capability`). Do not invent a byte cap the reference does not
+declare. Require a
 non-empty JAIBA `AGENTS.md`
 marker at the selected work root and resolve `.ai/memory/` there, never
 relative to the skill installation. With `index.md` only, resolve the entry
@@ -267,9 +300,10 @@ at Step 0: Level 1 (`constitution.md` without `index.md`) emits **Notice 1
 `jaiba-memory-surface: filesystem` in `AGENTS.md`) emits **Notice 2
 (medium urgency)** on every response; when `AGENTS.md` already declares
 `jaiba-memory-surface: filesystem` over OKF (`index.md`), silently
-auto-generate the missing `v2` binding with readback and emit no notice.
-Always include the **traceless shareability warning** when offering
-external surface migration. `.ai/work/` remains per checkout, without new context folders.
+auto-generate the missing `v2` binding atomically with readback and emit
+no notice. Always include the **traceless shareability warning** when
+offering external surface migration. `.ai/work/` remains per checkout
+when `executive.storage: local-repo`, without new context folders.
 
 For either surface, permission errors, partial catalogues, unavailable
 tools, unsupported versions and truncated reads are failures, not absence.
@@ -284,35 +318,43 @@ Use `(namespace, project-id, executive, context-id, logical-id)` for work,
 and `(namespace, project-id, constitutive, logical-id)` for brain concepts.
 Catalogue the selected executive context completely before deciding what
 is active; resolve `prd`, `plan`, `tasks` and `walkthrough` by type and exact
-address, then `render` the objects needed for routing. Multiple candidate
+address, then exact-read the objects needed for routing. Multiple candidate
 plans or conflicting identities block selection. Search results, summaries,
 catalogue previews and truncated content are never a plan or PRD read.
 
-Artifact names below are logical shorthand, **not file-existence tests**.
-Only in the filesystem branch do `PRD.md`, `plan.md`, `tasks.md` and
-`walkthrough.md` map to `.ai/work/` filenames. Constitutive concepts resolve
-through the selected catalogue (through the index/legacy mapping on
-filesystem). No backend record ID or guessed URI substitutes for an address.
+Artifact names below are logical shorthand, **not unconditional file paths**.
+They map to `.ai/work/` (`local-repo`),
+`~/.jaiba/work/<repo-slug>-<sha12(R)>/contexts/<ctx>/` (`local-traceless`),
+or the surface's executive objects (e.g., `jaiba/work/<ctx>/*` in
+`external`). Constitutive concepts resolve through the selected catalogue
+(through the index/legacy mapping on filesystem). No guessed URI
+substitutes for an address.
 
 Conduct's Coordinator session is the single executive writer per context
-(ADR-005, ADR-014). Analysts, subagent executors, and bounded worktree
-workers (`executive.role: worker` or `/conduct execute T-NNN`) receive
-exact scope, addresses, full necessary content and revision provenance,
-and return reports; they must NEVER write constitutive memory or write
-or emit `patch`, `check`, `uncheck`, `append-entry`, `create`, `update`,
-or `compact` against `tasks.md`, `walkthrough.md`, `plan.md`, `PRD.md`,
-or an external executive journal.
-Establish serialized access before writes. For every `create`, `update`,
-and `patch`, check authoritative absence or the current full revision and
-`expected-head`, preserve unknown metadata and relations, retain the
-mutation receipt, and verify the complete materialized object by exact
-readback. A conflict or unknown/unverified outcome blocks dependent writes;
-reconcile before retrying. Do not claim atomic CAS unless the adapter
-supplies it. `expected-head` match is not that claim. Persisted approval
-is subject to these same rules. Prefer `patch` after the base exists
-whenever the surface realizes `executive-journal`; a full `update` of an
-existing executive object is the `1.0.x` compatibility path, not the
-default on a 1.1 surface.
+across **all** storage modes (ADR-005, ADR-014). Analysts, subagent
+executors, `orchestrator-adapter`s, and bounded worktree workers
+(`executive.role: worker` or `/conduct execute T-NNN`) receive exact
+scope, addresses, minimal excerpts and revision provenance, and return
+reports; they must NEVER write constitutive memory, NEVER write, create,
+edit, or delete files in `~/.jaiba/work/` or `.ai/work/`, NEVER write
+`~/.jaiba/memory/bindings/`, and NEVER invoke executive surface mutations
+(`create`, `update`, partial edit, `append-log`, `archive`, `clear-work`,
+`push`, `pull`) against `tasks`, `walkthrough`, `plan`, `prd`, or any
+external store.
+Establish serialized access before writes. Before every `create`, `update`,
+or partial edit, check authoritative absence or the pre-read full
+revision/fingerprint, preserve unknown metadata and relations, and retain
+the mutation receipt (`2.0.0`, binding, op, address, ID, outcome,
+prior/new rev, `ack` | `full-readback`). Verify per proportional
+verification above (structured ACK for routine writes; mandatory full
+readback for approved `external` artifacts, closing `log-entry` before
+`clear-work`, and migration/import activation). A conflict or
+unknown/unverified outcome blocks dependent writes; reconcile by exact
+read before retrying. Do not claim atomic CAS unless the adapter supplies
+it. Persisted approval is subject to these same rules (and mandatory full
+readback when `executive.storage: external`). Prefer surgical partial
+edits (`find`/`replace` or in-place `.md`, failing closed on `0` or `>1`
+match) over monolithic rewrites when updating an existing object.
 
 ## Triage: how deep does the chain run?
 
@@ -404,9 +446,11 @@ apply.
 ## Context Loading
 
 Load per phase — not universally — to minimize tokens. By this point
-Brain Discovery has already resolved the surface, project and context.
-Load concepts by type from its constitutive catalogue and `render` them
-by exact ID. Search is not a load.
+Brain Discovery has already resolved the surface, project, storage mode,
+and context. Load concepts by type from its constitutive catalogue and
+exact-read them as native UTF-8 Markdown. Search (`mem_search` /
+`mem_context`) is enabled only for unknown `log-entry` / `decision`
+discovery, never for displaying known concepts or executive artifacts.
 The physical examples below apply **only to the filesystem branch**;
 they are never external discovery prerequisites.
 
@@ -445,12 +489,16 @@ project facts, **flag it before producing artifacts**.
 
 ## Artifacts at a Glance
 
-Executive artifacts live in the resolved context. The following physical
-paths and `archive.sh` apply **only to filesystem**; external objects use
-logical addresses and contract operations, never local shadow files or
-the filesystem archive script:
+Executive artifacts live in the resolved Split-Horizon location: `.ai/work/`
+(`local-repo`), `~/.jaiba/work/<repo-slug>-<sha12(R)>/contexts/<ctx>/`
+(`local-traceless`), or the surface's executive objects (e.g.,
+`jaiba/work/<ctx>/*` in `external`). The following physical paths and
+`archive.sh` apply **only to `filesystem` `local-repo` (`.ai/work/`)**;
+Split-Horizon `local-traceless` / `external` closure writes
+`jaiba/log/<date>-<slug>` directly, verifies full readback, and cleans
+unchanged local/remote work objects without calling `archive.sh`:
 
-| File | Produced by | Lives until |
+| File (`local-repo`) | Produced by | Lives until |
 |---|---|---|
 | `.ai/work/PRD.md` (spec depth only) | `spec` (define) | `summarize` |
 | `.ai/work/plan.md` | `spec` (design) | `summarize` |
@@ -523,13 +571,13 @@ JAIBA does not prescribe a versioning strategy. Within this skill:
 - `validate` gates `summarize`: criteria unmet ⇒ back to `execute`
   (or the developer explicitly waives, recorded in the summary).
 - `summarize` is one step: present the summary, propose ADRs (enacting
-  them is `jaiba-init:update-brain`'s job), verify archive, then selectively
-  clear the resolved context — with explicit confirmation before cleanup.
-  `compact` may be suggested or invoked at that closure; it is not archive.
-  `clear-work` also retires active and residual deltas and the
-  `context-head` bound to that inventory. Filesystem paths/scripts are not
-  external operations; contract closure guarantees must be established
-  before claiming safe cleanup.
+  them is `jaiba-init:update-brain`'s job), verify closing `log-entry` by
+  mandatory full readback, then selectively clear the resolved context —
+  with explicit confirmation before cleanup. `clear-work` clears only
+  unchanged frozen local files (`.ai/work/` or
+  `~/.jaiba/work/<repo-slug>-<sha12(R)>/contexts/<ctx>/`) and any remote
+  `jaiba/work/<ctx>/*` keys (delete or archived-pointer fallback).
+  `archive.sh` applies only to `filesystem` `local-repo` (`.ai/work/`).
 
 ## Common failure modes
 
@@ -545,18 +593,22 @@ JAIBA does not prescribe a versioning strategy. Within this skill:
 - **Writing constitutive memory directly.** Only `summarize` has the
   append-log exception for closure. Constitution/ADR/reference changes are proposals for
   `jaiba-init:update-brain`.
-- **Rewriting a whole executive object when `patch` is realized.** After
-  the base exists, splice with the closed ops. A full `update` on a 1.1
-  `record-store` or `document-tree` is not the efficiency path.
-- **Showing an artifact from search.** Binding, catalogue, exact ID,
-  `render`. A ranked hit is not the plan.
+- **Monolithic rewrites when a surgical edit suffices.** Use native file
+  edits (`local-repo` / `local-traceless`) or `find`/`replace` (`external`
+  `observation-store`, failing closed on `0` or `>1` match).
+- **Locating active plans or PRDs via search.** Binding v2, index/exact
+  path, direct Markdown read. FTS5 search is only for unknown
+  `log-entry` / `decision` discovery.
 - **Removing or rewriting a criterion after `status` leaves `draft`.**
-  That patch fails `conflict`. Do not set `status` back to `draft` to
+  That edit fails `conflict`. Do not set `status` back to `draft` to
   force it through.
+- **Resuming a `handed-off` context locally without `pull`, or calling
+  `push`/`pull` when `executive-capable: false`.** Both fail closed
+  (`conflict` / `missing-capability`).
 - **Letting a bounded worktree worker (`executive.role: worker` or
-  `/conduct execute T-NNN`) write executive artifacts or exceed `T-NNN`'s
-  footprint.** Workers resolve the Coordinator's context read-only,
-  validate `git status` / `git diff` against `T-NNN`'s declared footprint,
-  and return the 4-part Executor Report; only the Coordinator integrates,
-  re-verifies the gate, and `patch`es (`append-entry` + `check`) with
-  `expected-head`.
+  `/conduct execute T-NNN`) write `~/.jaiba/work/`, `.ai/work/`, or
+  external memory, or exceed `T-NNN`'s footprint.** Workers resolve the
+  Coordinator's context read-only, validate `git status` / `git diff`
+  against `T-NNN`'s declared footprint, and return the 4-part Executor
+  Report; only the Coordinator integrates, re-verifies the gate, and
+  records task/walkthrough updates with proportional verification.

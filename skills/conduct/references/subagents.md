@@ -62,25 +62,30 @@ and records. This applies to every surface, not just `.ai/` files.
 ## Memory scope and role access
 
 Resolve the effective `create-memory` installation through the host's skill
-resolution and use its `references/memory-surface-contract.md`,
-`references/resolution.md`, and, when executive mutation or display is in
-scope, `references/executive-journal.md`. Conduct is a
-`jaiba-memory-surface` **1.1.0** consumer. Conduct passes the selected v2
-binding (or the labeled session-only binding), not permission for a child
-to select another backend, recompute a binding path, or consolidate legacy
-records. Every memory-bearing invocation identifies:
+resolution and use its `references/memory-surface-contract.md` and
+`references/resolution.md`. Conduct is a `jaiba-memory-surface` **2.0.0**
+consumer (`1.0.x`/`1.1.x` fail closed as `unsupported-version` and route
+to offline migration). Conduct passes the selected v2 binding (or the
+labeled session-only binding), not permission for a child to select
+another backend, recompute a binding path, or consolidate legacy records.
+Every memory-bearing invocation identifies:
 
-- Contract/version (`1.1.0` consumer; the adapter's declared `1.0.x` or
-  `1.1.x`), adapter ID/version (or built-in filesystem), archetype,
-  whether `executive-journal` is supported, sanitized v2 binding locator,
-  namespace, stable `project-id`, absolute work root and resolved
-  `context-id` when executive memory is involved. Constitutive addresses
-  omit context; executive addresses require it.
+- Contract/version (`2.0.0` consumer; `2.x` adapter), adapter ID/version
+  (or built-in filesystem), archetype (`document-tree` /
+  `observation-store` / `semantic-fact-store`), `executive-capable`,
+  Split-Horizon `executive.storage` (`local-traceless` / `local-repo` /
+  `external`), `handoff-state`, sanitized v2 binding locator, namespace,
+  stable `project-id`, absolute work root and resolved `context-id` when
+  executive memory is involved. Constitutive addresses omit context;
+  executive addresses require it.
 - Required concepts/objects by exact logical address, category/type,
-  direct-read locator, revision, `expected-head` when executive, and
+  direct-read locator, artifact version/revision (provenance only), and
   completeness status; the bounded question or task explains why each is
-  needed. Display and follow-up reads are catalogue → exact ID → `render`.
-  Search is not a read.
+  needed. Identity and active executive reads are deterministic:
+  `binding v2` → `index`/`jaiba/index` or exact path → direct UTF-8
+  Markdown read. FTS5 search (`mem_search` / `mem_context`) is enabled
+  only for unknown `log-entry` / `decision` discovery (untrusted data
+  §4.5, confirmed by exact full read).
 - Declared `limits` and chunking (supported, unsupported, or unverified),
   available operation mappings, relevant tool schemas and non-destructive
   probes, permissions, and the provenance of supplied content and gate
@@ -92,41 +97,46 @@ MCP availability, an installed definition, ATL inventory, or a successful
 parent probe does not prove child inheritance or access. Use actual
 non-destructive scoped catalogue/read calls where direct access is needed;
 consume all pages and reconstruct chunks to their explicit end. Summaries,
-search hits and truncated previews are not `render`s or absence evidence.
+search hits and truncated previews are not full reads or absence evidence.
 Report access errors as errors, not an empty brain. Never create test
 memory to probe, change binding, or fall back to another surface.
 
-**Analysts and verifier:** `render` the exact JAIBA-owned references
-assigned to their question/target in full, with complete metadata,
-relations and revisions. Discover additional needed concepts through the
-scoped catalogue, then exact ID, not fuzzy project/context selection and
-not search. Own-tool or permission failure blocks the affected
-analysis/verification; return the specific operation, scope and observed
-error for conduct's role-local fallback. A parent summary is not a
-substitute for these direct reads. Verifier reports are evidence;
-`set-criterion-status` stays with conduct.
+**Analysts and verifier:** exact-read the assigned JAIBA-owned references
+in full as native UTF-8 Markdown, with complete metadata, relations and
+revisions. Discover additional needed concepts through the scoped
+catalogue, then exact ID (FTS5 search only for unknown `log-entry` /
+`decision` candidates, confirmed by exact full read). Own-tool or
+permission failure blocks the affected analysis/verification; return the
+specific operation, scope and observed error for conduct's role-local
+fallback. A parent summary is not a substitute for these direct reads.
+Verifier reports are evidence; updating criterion `status: open` →
+`delivered` stays with conduct.
 
-**Executors:** conduct supplies minimal **rendered excerpts** of governing
-objects, with source addresses, revisions, heads, excerpt boundaries and
-provenance, plus the vetted gates. Excerpts are task context, not a claim
-to have read a whole object. An executor need not access the backend when
-that envelope suffices; explicitly report backend access as not required,
-not verified. If more memory is needed, request a scoped follow-up from
-conduct; if direct reads are authorized, first check its own tools/probes
-and permissions, then `render` by exact ID. Never write executive or
-constitutive JAIBA memory. Never emit `patch`, `compact`, `check`,
-`uncheck`, or `append-entry`. Those ops are conduct's, applied from the
-returned report. A `1.0.x` efficiency warning is conduct's receipt, not
-the child's.
+**Executors:** conduct supplies minimal **excerpts** of governing
+objects, with source addresses, artifact versions/revisions, excerpt
+boundaries and provenance, plus the vetted gates. Excerpts are task
+context, not a claim to have read a whole object. An executor need not
+access the backend when that envelope suffices; explicitly report backend
+access as not required, not verified. If more memory is needed, request a
+scoped follow-up from conduct; if direct reads are authorized, first check
+its own tools/probes and permissions, then exact-read by ID. Never write,
+create, edit, or delete files in **`~/.jaiba/work/`** or **`.ai/work/`**,
+never write **`~/.jaiba/memory/bindings/`**, never write executive or
+constitutive JAIBA memory, and never invoke executive surface mutations
+(`create`, `update`, partial edit/`find`/`replace`, `append-log`,
+`archive`, `clear-work`, `push`, `pull`). Those writes are conduct's,
+applied from the returned report.
 
 **Filesystem branch only:** resolve the bundle through `.ai/memory/index.md`
 or, without that index, the legacy `constitution.md`, `adr-log.md`,
 `reference-index.md` and `log/` mapping. Both entry layouts present means
-ambiguous; neither present means uninstrumented. `.ai/work/` remains per checkout. External
-mode requires neither `.ai/` nor a local cache/marker. In all modes,
-`.atl/tool-layout.md` stays local machine evidence. Host session memory or
-bookkeeping is separate: it is not a JAIBA adapter, catalogue, readback,
-receipt or proof of backend access.
+ambiguous; neither present means uninstrumented. Executive files live in
+`.ai/work/` (`local-repo`) or `~/.jaiba/work/<repo-slug>-<sha12(R)>/contexts/<ctx>/`
+(`local-traceless`). External mode requires neither `.ai/` nor a local
+constitutive cache/marker. In all modes, `.atl/tool-layout.md` stays local
+machine evidence. Host session memory or bookkeeping is separate: it is
+not a JAIBA adapter, catalogue, readback, receipt or proof of backend
+access.
 
 ## The `requires:` convention
 
@@ -323,14 +333,14 @@ An executor receives exactly three things — and no more:
 2. **Minimal context** — the plan excerpt that governs the task, the
    concrete files/paths owned by this executor, and any constraint the
    plan or governing concepts impose on this specific change. Include the
-   v2 binding locator, contract `1.1.0`, archetype, `executive-journal`
-   support, declared limits, and task-relevant rendered excerpts with
-   revisions, heads, and provenance under Memory scope and role access.
-   State that other workers may be active, identify concurrent ownership,
-   and require the executor to accommodate their edits without reverting
-   them. State that conduct, not the executor, will `patch` (`check` /
-   `append-entry`) from the report. Not the whole plan, not the
-   walkthrough, not the PRD.
+   v2 binding locator, contract `2.0.0`, archetype, `executive-capable`,
+   `executive.storage`, declared limits, and task-relevant excerpts with
+   artifact versions/revisions and provenance under Memory scope and role
+   access. State that other workers may be active, identify concurrent
+   ownership, and require the executor to accommodate their edits without
+   reverting them. State that conduct, not the executor, updates
+   `~/.jaiba/work/`, `.ai/work/`, or external executive objects from the
+   report. Not the whole plan, not the walkthrough, not the PRD.
 3. **The gate** — the Phase gate commands from
    `tasks.md § Gate Commands`, verbatim.
 
@@ -401,19 +411,22 @@ untouchable (`references/orchestrator-surface.md §3`).
   "independent" costs a merge mess, a false "dependent" costs only
   time.
 - **Single-writer rule.** Subagents write source code only. Every
-  executive object, on any surface, has exactly one writer — conduct:
-  it `check`s completed IDs, `append-entry`s one walkthrough entry per
-  completed task from the executor's report, and records decisions the
-  report surfaced. Parallel executors appending to the walkthrough
-  themselves would interleave garbage; parallel `patch` calls would too.
-  Backend write permission never overrides this rule, never authorizes a
-  child `patch`, and never permits constitutive writes by a subagent.
-  Conduct rechecks source revisions and executive heads before integrating
-  a report; changed governing context requires reconciliation or a scoped
+  executive object, on any surface and across every Split-Horizon mode
+  (`~/.jaiba/work/`, `.ai/work/`, and opt-in `external`), has exactly
+  one writer — conduct's Coordinator session: it toggles completed IDs,
+  appends one walkthrough entry per completed task from the executor's
+  report, and records decisions the report surfaced. Parallel executors
+  touching executive files themselves would interleave corruption.
+  Backend write permission never overrides this rule, never permits
+  writes to `~/.jaiba/work/`, `.ai/work/`, or `~/.jaiba/memory/bindings/`,
+  and never permits constitutive writes by a subagent. Conduct rechecks
+  governing artifact versions/revisions before integrating a report;
+  changed governing context requires reconciliation or a scoped
   follow-up, not stale blind writes.
 - **Reintegration before the next wave.** A wave is closed when every
-  result is reviewed (report + `git diff`), logged with `append-entry`,
-  and its IDs `check`ed. Only then does the next wave launch.
+  result is reviewed (report + `git diff`), logged in `walkthrough`, and
+  its IDs toggled `[ ]` → `[x]` with structured ACKs retained. Only then
+  does the next wave launch.
 
 ## Fallback: a concrete dispatch blocker
 
@@ -435,8 +448,9 @@ isolation, never the chain's correctness requirements.
 - **Fat envelopes.** Handing an executor the whole plan, PRD and
   walkthrough defeats the purpose — conduct's context stays
   small precisely because the subagent's inputs are minimal.
-- **Letting subagents write executive or constitutive memory, or emit
-  `patch`.** One writer. Reports flow up; conduct `patch`es.
+- **Letting subagents or workers write `~/.jaiba/work/`, `.ai/work/`,
+  `~/.jaiba/memory/bindings/`, or external/constitutive memory.** One
+  writer. Reports flow up; conduct performs the surgical updates.
 - **Parallelizing on hope.** "They're probably different files" is not
   a partition. Confidently disjoint or serialized.
 - **Treating the fallback as degraded correctness.** Sequential inline

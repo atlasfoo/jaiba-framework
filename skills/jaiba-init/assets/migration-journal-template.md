@@ -1,4 +1,4 @@
-# Surface migration journal — contract `jaiba-memory-surface` `1.1.0`
+# Surface migration journal — contract `jaiba-memory-surface` `2.0.0`
 
 Finite recovery artifact for `jaiba-init:migrate-surface`, not an OKF concept,
 binding file, memory mirror or synchronization service. Persist it automatically
@@ -21,14 +21,15 @@ If `<tx-id>` is empty, ambiguous, or not a single segment (separator, `..`,
 or empty), stop. If `<project-id>` is empty and the source is not
 `filesystem-unbound`, stop. Do not encode any other substitute path, and do
 not ask for another location. Do not rename the directory when staging later
-records the real `project-id`. This directory is outside source and target catalogues,
-`.ai/`, `.atl/` and `~/.jaiba/memory/`.
+records the real `project-id`. This directory is outside source and target
+catalogues, `.ai/`, `.atl/` and `~/.jaiba/memory/`.
 
-| File | Required | Holds |
+| Path | Required | Holds |
 |---|---|---|
 | `journal.yaml` | yes | This journal: state, binding `v2` locators, `filesystem-unbound` source authority, cutover decisions, attempt history. No payloads. |
-| `snapshot.json` | yes | Complete source snapshot for the approved scope. Full bodies, not summaries. |
-| `staging-manifest.json` | yes | Staged target inventory, protocol-conversion rows, receipts and verification evidence. |
+| `snapshot.json` | yes | Complete plain UTF-8 Markdown source snapshot for the approved scope (or read-only input metadata for offline §6 runs). Full bodies, not summaries. |
+| `staging-manifest.json` | yes | Staged target inventory, receipts, full-readback and verification evidence. |
+| `staged/` | §6 only | Output emitted by `scripts/migrate_legacy_engram.py` (`objects/` or `.ai/memory/` + `.ai/work/`, optional `engram-import.json`, and `manifest.json`). |
 
 Additional payload parts, if one JSON file cannot hold the snapshot, stay inside
 this same directory and are named by the procedure, never by the operator.
@@ -37,17 +38,18 @@ stops the transaction before mutation.
 
 ## `journal.yaml`
 
-Contract version on the file is `1.1.0`. Routing locators are binding `v2`
+Contract version on the file is `2.0.0`. Routing locators are binding `v2`
 only: `~/.jaiba/memory/bindings/<sha256(canonical-work-root)>.yaml`
-(`binding-format-version: "2"`). The digest is the effective `resolution.md`
+(`binding-format-version: "2"`). The digest is the effective `resolution.md` §3
 formula (SHA-256 of the UTF-8 canonical work root, 64 lowercase hex). No
-`~/.jaiba/memory/<host-agent-id>/` path. No payloads, credentials, or receipts
-that contain payloads.
+`~/.jaiba/memory/<host-agent-id>/` path. No payloads, credentials,
+`conformance-status`, `active-procedure-reference`, `procedure-provenance`,
+install paths, or receipts that contain payloads.
 
 ```yaml
 contract:
   id: jaiba-memory-surface
-  version: "1.1.0"
+  version: "2.0.0"
 transaction-id: "<stable-tx-id>"
 created-at: "<UTC>"
 coordinator: "<host-agent-id>"
@@ -69,43 +71,48 @@ current-state: preflight
 # blocked | outcome-unknown
 last-verified-state: pending
 protocol:
-  # JAIBA3-to-JAIBA4 | none
+  # legacy-offline-to-v2 | none
   conversion: none
-  source-wire: pending          # JAIBA3 | JAIBA4 | filesystem | other
-  target-wire: pending          # JAIBA4 | filesystem | other
-  source-storage-profile: pending   # jaiba-engram-storage/3 when JAIBA3
-  target-storage-profile: pending   # jaiba-engram-storage/4 only after activation
-  source-namespace: pending     # jaiba/v3/<ns16> when JAIBA3
-  target-namespace: pending     # jaiba/v4/<ns16> when JAIBA4
-  context-heads: pending        # locators created at seq 0; none if conversion is none
-  roundtrip: pending            # pending | verified | failed | not-applicable
+  source-wire: pending               # JAIBA3 | JAIBA4 | filesystem | markdown-v2 | other
+  target-wire: pending               # markdown-v2 | filesystem | other
+  source-storage-profile: pending    # jaiba-engram-storage/3 | jaiba-engram-storage/4 | none
+  target-contract-version: "2.0.0"   # never jaiba-engram-storage/{3,4}
+  source-namespace: pending          # jaiba/v3/<ns16> | jaiba/v4/<ns16> | jaiba | filesystem | other
+  target-namespace: pending          # jaiba | filesystem | other
+  target-backend-project: pending    # mem_current_project(R) for unified-project external targets
+  target-executive-storage: pending  # local-traceless | local-repo | external
+  offline-migrator-manifest: pending # ~/.jaiba/migrations/<project-id>/<tx-id>/staged/manifest.json
+  offline-migrator-sha256: pending
+  offline-migrator-status: pending   # pending | verified | failed | not-applicable
 source-authority: pending
 # binding-v2 | session-only | filesystem-unbound
-# filesystem-unbound only after a named authoritative-miss whose calls
-# completed. not-enumerated is not that miss. Do not write a filesystem
-# binding to fill the v2 locator.
+# filesystem-unbound only after a completed scoped lookup on the
+# surface-resolved project returned authoritative-miss.
 filesystem-unbound:
-  locator: pending              # .ai/
-  layout: pending               # bundle | legacy
-  path-segment: pending         # fs-<first 16 hex of sha256(canonical work root)>
-  unseen-namespace: pending     # not-applicable on a true miss. not-enumerated is blocked; do not stage
+  locator: pending                   # .ai/
+  layout: pending                    # bundle | legacy
+  path-segment: pending              # fs-<first 16 hex of sha256(canonical work root)>
+  lookup-scope: pending              # surface-resolved-project-only
+  lookup-result: pending             # authoritative-miss | hit | blocked | not-applicable
 cutover-gate:
   # Single questionnaire after staging-verified. Two decisions, one turn.
   presented-at: pending
   activation-decision:
-    state: pending              # pending | authorized | declined
+    state: pending                   # pending | authorized | declined
     human: pending
     verified-manifest-revision: pending
     binding-locator: "~/.jaiba/memory/bindings/<sha256(canonical-work-root)>.yaml"
     binding-format-version: "2"
+    contract-version: "2.0.0"
     time: pending
   retirement-decision:
-    state: pending              # pending | authorized | declined | not-applicable
+    state: pending                   # pending | authorized | declined | not-applicable
     human: pending
-    # external-traceless | other-source-store | not-applicable
+    # external-traceless | legacy-engram-store | other-source-store | not-applicable
     applies-to: pending
-    ai-dir: pending             # retain | remove-after-active-verified | not-applicable
-    agents-md: pending          # retain | strip-jaiba-preserve-user | remove-pure-marker | not-applicable
+    ai-dir: pending                  # retain | remove-after-active-verified | not-applicable
+    agents-md: pending               # retain | strip-jaiba-preserve-user | remove-pure-marker | not-applicable
+    legacy-obs-scope: pending        # retain | exact-frozen-jaiba-v3-v4-ids | not-applicable
     time: pending
 ```
 
@@ -123,15 +130,17 @@ Binding locator is the binding `v2` path above, an explicit session-only
 consent that is not that file, or `filesystem-unbound` with locator `.ai/`
 and layout `bundle` or `legacy`. Do not write a filesystem binding to fill
 this cell. The `fs-` plus 16-hex segment is source-local and is not a
-registry `project-id`. For a `JAIBA3` → `JAIBA4` transfer, staging
-keeps `storage-profile` unset or still `jaiba-engram-storage/3` until the
-activation decision writes `jaiba-engram-storage/4`.
+registry `project-id`. For offline legacy `JAIBA3`/`JAIBA4` → `2.0.0`
+transfers, staging leaves the existing `1.x` binding untouched until the
+activation decision writes `contract.version: "2.0.0"`, removes
+`storage-profile`, and records `backend.project` (if external) plus
+`executive.{storage,context-id,work-dir?,context-locator?,handoff-state: active}`.
 
-| Role | Host/agent and exact absolute work roots | Adapter ID/version, representation/layout, wire protocol | Contract/version | Namespace/project ID and registry locator/ownership | Sanitized identity/approved aliases | Context IDs | Binding `v2` locator, session-only consent, or `filesystem-unbound` |
+| Role | Host/agent and exact absolute work roots | Adapter ID/version, archetype, `executive-capable`, layout/wire | Contract/version | `backend.project` (external) / namespace / `project-id` / registry locator | `executive.storage` / `context-id` / `handoff-state` | Sanitized identity / approved aliases | Binding `v2` locator, session-only consent, or `filesystem-unbound` |
 |---|---|---|---|---|---|---|---|
-| Source | | | `jaiba-memory-surface` `1.1.0` | | | | `filesystem-unbound` locator `.ai/`, or the v2 path when a binding exists |
-| Staging | | | `jaiba-memory-surface` `1.1.0` | | | | not active |
-| Proposed active target | | | `jaiba-memory-surface` `1.1.0` | | | | same v2 locator, written only if activation is authorized |
+| Source | | | `jaiba-memory-surface` `2.0.0` (or legacy `1.x`) | | | | `filesystem-unbound` locator `.ai/`, or the v2 path when a binding exists |
+| Staging | | | `jaiba-memory-surface` `2.0.0` | | | | not active |
+| Proposed active target | | | `jaiba-memory-surface` `2.0.0` | | | | same v2 locator, written only if activation is authorized |
 
 - Complete declared context registry inventory, including empty contexts:
 - Included categories/contexts/roots:
@@ -139,60 +148,69 @@ activation decision writes `jaiba-engram-storage/4`.
 - Full-project or requested smaller scope / manifest completeness:
 - Excluded-context routing and shared constitutive authority reconciliation:
 - Logical ID/project/context/locator remap table (only remaps named in the request):
-- Filesystem destination root per executive context (distinct roots required):
+- Executive storage (`local-traceless` / `local-repo` / `external`) and distinct destination root per context:
 - Constitutive replica/root authority and writer policy (no implicit sync):
-- Selection precedence/candidate set / override changes / target resolution proof:
+- Selection precedence / override changes / target resolution proof (no unrelated-project iteration):
 - Capabilities, actual tool/permission probes, consistency and limits evidence:
 - Source/target complete preflight inventories and collision blocks:
 - Known affected writers, pause acknowledgements, handoff owner and guarantees:
+- Split-Horizon shareability warning shown (when target is `local-traceless` or `external`):
 
 ## `snapshot.json` and `staging-manifest.json`
 
 Both files record `contract.id: jaiba-memory-surface` and
-`contract.version: "1.1.0"`, plus `transaction-id`. `snapshot.json` is the
-canonical interchange envelope for the captured scope: all catalogue pages,
-full bodies, metadata including unknown keys, relations, original
-representations, registry/aliases, empty contexts, revisions and close IDs.
-`staging-manifest.json` is not authority. It lists each staged address,
+`contract.version: "2.0.0"`, plus `transaction-id`. `snapshot.json` is the
+canonical plain UTF-8 Markdown interchange envelope for the captured scope: all
+catalogue pages, full bodies, metadata including unknown keys, relations,
+original representations, registry/aliases, empty contexts, revisions and close
+IDs (or read-only input metadata referencing `--export-file`/`--db-path` for
+§6). `staging-manifest.json` is not authority. It lists each staged address,
 previous absence, stable request ID, mutation receipt, target revision and
-full readback. When `protocol.conversion` is `JAIBA3-to-JAIBA4`, the manifest
-also lists each `exec-base` at `seq: 0`, each initial `context-head` locator,
-and the `JAIBA4.<sha256>.<base64>` wire digest. Neither file stores
-credentials. Neither file is a binding.
+**full readback**. When `protocol.conversion` is `legacy-offline-to-v2`,
+reference `staged/manifest.json` (`schema_version:
+"jaiba-legacy-migration-manifest/1"`), `staged/engram-import.json` (native
+`engram export` `version: "0.2.0"` with `sessions`, `observations` carrying
+`session_id` and `sync_id`, and empty `prompts`/`relations`, loadable by
+`engram import`, if `--target engram`; migration metadata lives in
+`manifest.json`, including `index_synthesized` and `ids_resolved_post_import`),
+SHA-256 digests, `orphan_chunk_obs_ids`, `findings`, and `security` summary. Neither
+file stores credentials. Neither file is a binding.
 
 ## Complete inventory rows
 
 One row per logical object, with complete manifests linked rather than summaries.
-Journal rows point at `snapshot.json` / `staging-manifest.json`; they do not
-replace those files.
+Journal rows point at `snapshot.json` / `staging-manifest.json` / `staged/manifest.json`;
+they do not replace those files.
 
-| Source full logical address and locator | Source revision and full payload evidence | Approved target address/locator | Previous target absence/revision | Stable request ID | Mutation receipt and outcome | Target revision and full readback evidence | Pending/failed/unknown residual and exact retry checks |
+| Source full logical address and locator | Source revision and full payload evidence | Approved target address/locator (`topic_key` or path) | Previous target absence/revision | Stable request ID | Mutation receipt and outcome | Target revision and full readback evidence | Pending/failed/unknown residual and exact retry checks |
 |---|---|---|---|---|---|---|---|
 | | | | | | | | |
 
 ## Verification barrier
 
 For each item record pending/failed/verified/not-applicable, exact evidence
-and verifier/time. The `JAIBA3` → `JAIBA4` rows are `not-applicable` when
-`protocol.conversion` is `none`, and required when it is `JAIBA3-to-JAIBA4`.
+and verifier/time. The §6 legacy-offline rows are `not-applicable` when
+`protocol.conversion` is `none`, and required when it is `legacy-offline-to-v2`.
 
 | Check | State | Evidence |
 |---|---|---|
 | Complete target inventory equality; no missing/extra/duplicate objects or contexts | pending | |
-| Every object's full content/type/metadata including unknown fields | pending | |
+| Every object's full UTF-8 Markdown content/type/metadata including unknown fields | pending | |
 | Original representations and lossless legacy reconstruction | pending | |
 | Stable logical IDs, relations/unknown relation fields and internal resolution | pending | |
 | External/source-unresolved link preservation and explicit findings | pending | |
 | Historical logs and stable close IDs; no duplicate appends | pending | |
-| Receipts, target revisions, complete chunk reconstruction/readback | pending | |
+| Receipts, target revisions, complete **full readback** (no truncation markers) | pending | |
 | Source full inventory/revisions unchanged after snapshot and before activation | pending | |
 | Staging full inventory/revisions unchanged before activation | pending | |
 | Writer serialization still established and scope request current | pending | |
-| `JAIBA3.` decoded read-only; no in-place relabel; source `jaiba/v3/` unwritten | pending | |
-| Monoliths are `exec-base` at `seq: 0`; no invented deltas | pending | |
-| Re-encoded `JAIBA4.<sha256>.<base64>` under `jaiba/v4/<ns16>/` only | pending | |
-| Initial `context-head` slots match those seq-0 bases | pending | |
-| Lossless roundtrip of every converted object | pending | |
+| `JAIBA3.`/`JAIBA4.` read strictly read-only (`--export-file` or SQLite `mode=ro`); `JAIBA1.`/`JAIBA2.` rejected undecoded; source `jaiba/v3/`/`jaiba/v4/` unwritten | pending | |
+| Offline migrator `scripts/migrate_legacy_engram.py` verified (`manifest.json` `complete: true`, SHA-256 readback, chunks + deltas materialized, zero partial writes) | pending | |
+| Native `staged/engram-import.json` verified (`version: "0.2.0"`, `sessions`, `observations` with `session_id`/`sync_id`, empty `prompts`/`relations`, migration metadata only in `manifest.json`, `jaiba/index` included or synthesized) | pending | |
+| Post-import `jaiba/index` numeric observation IDs resolved (after `engram import`, via `mem_search(query="jaiba/index")` + `mem_get_observation` confirming exact `Topic: jaiba/index`; read header/trailer stripped during parity check) | pending | |
+| Staged outputs contain zero `JAIBA1.`–`JAIBA4.` wire lines or Base64 envelopes, respect Engram caps (`<= 40,000` B, `topic_key <= 60` chars), and carry `jaiba_managed: true` | pending | |
+| Security summary reviewed (`security.directives` quarantined per §4.5, secrets redacted, `orphan_chunk_obs_ids`/`findings` disposed) | pending | |
+| Lossless parity of every migrated constitutive and executive object (distinct contexts preserved) | pending | |
 
 ## Cutover decisions
 
@@ -202,9 +220,10 @@ activation leaves the source authoritative and skips retirement execution.
 
 - Activation decision: human / authorized or declined / verified manifest revision / time:
 - Activation binding `v2` locator (written only when authorized):
-- Proposed routing change, including `storage-profile: jaiba-engram-storage/4` when conversion is `JAIBA3-to-JAIBA4`:
+- Proposed routing change (`contract.version: "2.0.0"`, `backend.project`, `surface.namespace`, `executive.{storage,context-id,work-dir?,context-locator?,handoff-state: active}`, removing legacy `storage-profile`):
+- Split-Horizon shareability warning acknowledged (constitutive backend-dependent vs machine-local `~/.jaiba/work/`):
 - Retirement decision: human / authorized, declined, or not-applicable / time:
-- Retirement scope: `.ai/` disposition and `AGENTS.md` disposition (strip JAIBA frontmatter/blocks and preserve other content, or remove a pure marker):
+- Retirement scope: `.ai/` and `AGENTS.md` disposition (strip JAIBA frontmatter/blocks and preserve other content, or remove a pure marker), or exact frozen legacy `jaiba/v3/` / `jaiba/v4/` observation IDs (default: retain):
 - Retirement not executed until `active-verified`, and not executed if activation was declined:
 
 ## Activation intent and confirmed authority
@@ -213,8 +232,8 @@ activation leaves the source authoritative and skips retirement execution.
 - Exact previous routing fields/registry revisions and authority per root/scope:
 - Exact proposed routing/registry/override changes and approved manifest revision:
 - Activation mutation receipts / partial effects / unknown outcomes:
-- Actual host re-resolution and persisted/session binding `v2` readback:
-- Active ownership, full catalogue/entry reads and revision verification:
+- Actual host re-resolution and persisted/session binding `v2` readback (`contract.version: "2.0.0"`):
+- Active ownership, `engram import` receipt (if `--target engram`), post-import `jaiba/index` ID resolution, full catalogue/entry reads (`jaiba/index` or `.ai/memory/index.md`) and revision verification:
 - Confirmed authority per category/context/root (only after verified activation):
 - Source retained at / source no longer writable as authority after confirmation:
 - Writer resume/handoff acknowledgement / effective time:
@@ -238,7 +257,9 @@ Reopen this directory; do not allocate a new `<tx-id>` for a retry.
 - `.ai/` deletions authorized/completed/unknown/remaining and final readback:
 - `AGENTS.md`: JAIBA frontmatter/blocks removed; user content preserved; pure
   marker removed only when that disposition was the recorded retirement decision:
-- Protected exclusions: unrelated objects, other contexts, `.atl/`, historical
+- Legacy `jaiba/v3/` / `jaiba/v4/` deletions (if separately authorized; never touch ordinary notes outside `jaiba/`):
+- Protected exclusions: unrelated objects, other contexts, `.atl/`,
+  `~/.jaiba/work/` contexts belonging to active/other worktrees, historical
   target logs, this transaction directory, `~/.jaiba/memory/`, and the only
   verified snapshot. No blanket purge or hidden mirror.
 - Final report: last verified state, authority, limitations, retained artifacts,

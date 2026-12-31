@@ -1,6 +1,6 @@
 {
   "fixture_kind": "binding_v2_discovery_and_consolidation",
-  "purpose": "Verify binding v2 resolution, canonical work root formula, Step 0 discovery, legacy consolidation, and conflict blocking (MSV-002).",
+  "purpose": "Verify binding v2 resolution at contract 2.0.0, canonical work root formula, Step 0 discovery, legacy consolidation, conflict blocking, and Split-Horizon executive storage (MSV2-003).",
   "canonical_work_root_vectors": [
     {
       "input_root": "/srv/checkouts/App",
@@ -36,7 +36,7 @@
         "surface": {
           "adapter-id": "jaiba-mock-storage",
           "adapter-version": "1.0.0",
-          "contract-version": "1.1.0",
+          "contract-version": "2.0.0",
           "category": "memory-surface",
           "namespace": "org-core"
         },
@@ -44,7 +44,9 @@
           "project-id": "prj-12345"
         },
         "executive": {
-          "context-id": "ctx-98765"
+          "context-id": "ctx-98765",
+          "storage": "local-traceless",
+          "handoff-state": "active"
         }
       },
       "expected_action": "reuse-binding-o1",
@@ -74,7 +76,11 @@
             "namespace": "mock-ns",
             "project-id": "prj-alpha",
             "context-id": "ctx-shared-root",
-            "candidate-identity": {"kind": "git-remote", "host": "code.example", "path": "Team/App"},
+            "candidate-identity": {
+              "kind": "git-remote",
+              "host": "code.example",
+              "path": "Team/App"
+            },
             "contract-version": "1.0.0",
             "last-verified-by": "claude"
           }
@@ -87,7 +93,11 @@
             "namespace": "mock-ns",
             "project-id": "prj-alpha",
             "context-id": "ctx-shared-root",
-            "candidate-identity": {"kind": "git-remote", "host": "code.example", "path": "Team/App"},
+            "candidate-identity": {
+              "kind": "git-remote",
+              "host": "code.example",
+              "path": "Team/App"
+            },
             "contract-version": "1.0.0",
             "last-verified-by": "opencode"
           }
@@ -109,11 +119,21 @@
       "legacy_records": [
         {
           "locator": "~/.jaiba/memory/claude/4c0e89ce280a2f213662e9e260df1380403db27e2096fedba7db3bc5c530ec63.yaml",
-          "content": {"project-id": "prj-alpha", "context-id": "ctx-1", "adapter-id": "mock-adapter", "namespace": "ns-1"}
+          "content": {
+            "project-id": "prj-alpha",
+            "context-id": "ctx-1",
+            "adapter-id": "mock-adapter",
+            "namespace": "ns-1"
+          }
         },
         {
           "locator": "~/.jaiba/memory/codex/4c0e89ce280a2f213662e9e260df1380403db27e2096fedba7db3bc5c530ec63.yaml",
-          "content": {"project-id": "prj-beta", "context-id": "ctx-1", "adapter-id": "mock-adapter", "namespace": "ns-1"}
+          "content": {
+            "project-id": "prj-beta",
+            "context-id": "ctx-1",
+            "adapter-id": "mock-adapter",
+            "namespace": "ns-1"
+          }
         }
       ],
       "expected_outcome": "stop:conflicting-legacy-records",
@@ -128,11 +148,21 @@
       "legacy_records": [
         {
           "locator": "~/.jaiba/memory/claude/4c0e89ce280a2f213662e9e260df1380403db27e2096fedba7db3bc5c530ec63.yaml",
-          "content": {"project-id": "prj-alpha", "context-id": "ctx-main", "adapter-id": "mock-adapter", "namespace": "ns-1"}
+          "content": {
+            "project-id": "prj-alpha",
+            "context-id": "ctx-main",
+            "adapter-id": "mock-adapter",
+            "namespace": "ns-1"
+          }
         },
         {
           "locator": "~/.jaiba/memory/opencode/4c0e89ce280a2f213662e9e260df1380403db27e2096fedba7db3bc5c530ec63.yaml",
-          "content": {"project-id": "prj-alpha", "context-id": "ctx-worktree", "adapter-id": "mock-adapter", "namespace": "ns-1"}
+          "content": {
+            "project-id": "prj-alpha",
+            "context-id": "ctx-worktree",
+            "adapter-id": "mock-adapter",
+            "namespace": "ns-1"
+          }
         }
       ],
       "expected_outcome": "stop:conflicting-legacy-records",
@@ -140,5 +170,7 @@
       "write_v2": false,
       "require_human_choice": true
     }
-  ]
+  ],
+  "contract_version": "2.0.0",
+  "contract_id": "jaiba-memory-surface"
 }

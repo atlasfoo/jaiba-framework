@@ -1,46 +1,62 @@
 {
   "fixture_kind": "archetype_classification_cases",
-  "purpose": "Verify classification of document-tree vs record-store archetypes, patch obligations, and unknown blocking (MSV-004).",
+  "contract_version": "2.0.0",
+  "contract_id": "jaiba-memory-surface",
+  "purpose": "Verify the 2.0.0 taxonomy of 3 archetypes plus blocked unknown (MSV2-002). Archetype comes from evidenced behavior, never from a product name.",
   "archetypes": [
     {
       "archetype": "document-tree",
-      "definition": "Executive artifacts are structured documents in a directory or hierarchy (e.g., POSIX filesystem).",
-      "patch_realization": "In-place document edits of the executive document.",
-      "context_head_required": false,
-      "compact_behavior": "No-op success when no deltas exist.",
+      "executive_capable": true,
+      "pattern": "In-place UTF-8 Markdown document edits (e.g. filesystem).",
+      "patch_realization": "In-place document edits; no journal, context-head, or codec.",
+      "executive_storage_defaults": ["local-repo", "local-traceless", "external"],
       "conforming_scenarios": [
         "Editing specific sections or criteria of an executive document in-place.",
         "Preserving unaffected documents within the executive context untouched."
       ],
       "nonconforming_scenarios": [
         "Rewriting unaffected documents across the context.",
-        "Introducing quadratic write amplification or full context directory rewrites."
+        "Introducing an executive journal or agent-relay codec around plain Markdown."
       ]
     },
     {
-      "archetype": "record-store",
-      "definition": "Discrete observations, items, or records storing memory (e.g., Engram MCP, KV store, SQLite record table).",
-      "patch_realization": "Executive journal: base record + ordered deltas + context-head slot.",
-      "context_head_required": true,
-      "context_head_cardinality": "Exactly one context-head per executive context.",
-      "compact_behavior": "Rolls up deltas into a new base and updates context-head.",
+      "archetype": "observation-store",
+      "executive_capable": true,
+      "pattern": "UTF-8 keyed notes with upsert plus native partial edit (find/replace).",
+      "patch_realization": "Keyed upsert and native partial edit that scales with the delta; no exec-base/exec-delta journal.",
+      "executive_storage_defaults": ["local-traceless"],
+      "executive_storage_opt_in": ["external"],
       "conforming_scenarios": [
-        "Appending a single delta record to the journal and updating the context-head pointer slot.",
-        "Leaving base record, catalogue, other contexts, and other executive bodies unchanged during patch."
+        "Applying a native partial edit for a single executive change.",
+        "Defaulting executive state to local-traceless while constitutive objects live on the backend."
       ],
       "nonconforming_scenarios": [
-        "Monolithic full-object overwrites of executive artifacts on spec draft iterations or execute task updates.",
-        "Rewriting the patched object's base record on every patch operation.",
-        "Relying on contract 1.0.x full-update compatibility path to evade journal requirements in a 1.1.0 package."
+        "Monolithic full-object overwrites of executive artifacts where a native partial edit applies.",
+        "Reintroducing a base+delta+context-head journal in 2.0.0."
+      ]
+    },
+    {
+      "archetype": "semantic-fact-store",
+      "executive_capable": false,
+      "pattern": "Extracted facts/vectors; no editable UTF-8 Markdown unit.",
+      "patch_realization": "Constitutive facts only; executive state stays local.",
+      "executive_storage_defaults": ["local-traceless", "local-repo"],
+      "conforming_scenarios": [
+        "Storing constitutive facts on the backend and keeping executive artifacts local."
+      ],
+      "nonconforming_scenarios": [
+        "Selecting external executive storage.",
+        "Calling push/pull for executive state (expected error: missing-capability)."
       ]
     },
     {
       "archetype": "unknown",
-      "definition": "Unclassified, contradictory, or absent archetype in a 1.1.0 package.",
-      "handling": "Stop immediately; no conforming mapping can be generated.",
+      "executive_capable": null,
+      "pattern": "Insufficient, contradictory, or absent evidence.",
+      "handling": "blocked: no conforming generation and no guessed archetype from a product name",
       "rules": [
-        "Do not infer document-tree or record-store from backend name, tool server name, or vendor.",
-        "Pre-dimension 1.0.x packages must be explicitly classified during upgrade; unknown blocks 1.1.0 certification."
+        "Do not infer an archetype from a backend, tool server, or vendor name.",
+        "unknown blocks conforming generation; a nonconforming draft stays unselectable."
       ]
     }
   ]

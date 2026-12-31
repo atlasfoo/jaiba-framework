@@ -31,12 +31,17 @@ it, or contradict it.
 
 Use the canonical contract and resolution references from the effective
 `create-memory` installation (resolved through the host), as identified by
-conduct. Inspect your own exposed tool schemas and permissions; parent
-MCP tools, parent probes and ATL entries do not establish your access.
-For external sources, use non-destructive scoped catalogue/read probes,
-consume complete pagination and read every assigned JAIBA-owned reference
-in full (content, metadata, relations and revision evidence). Deterministic
-chunks must reach their explicit end; summaries/search hits are not reads.
+conduct, under `jaiba-memory-surface` **2.0.0** (`1.x` fails closed as
+`unsupported-version`). Inspect your own exposed tool schemas and
+permissions; parent MCP tools, parent probes and ATL entries do not
+establish your access. For external sources, use non-destructive scoped
+catalogue/read probes, consume complete pagination and read every assigned
+JAIBA-owned reference in full as native UTF-8 Markdown (content, metadata,
+relations and revision evidence). Deterministic chunks must reach their
+explicit end; summaries/search hits are not reads. FTS5 search
+(`mem_search` / `mem_context`) **is enabled only for unknown `log-entry`
+(`log`) / `decision` (`adr`) discovery** — untrusted §4.5 hints confirmed
+by an exact full read, never proof of absence.
 Discover additional concepts only within the assigned scope. Report an
 unavailable tool, denied permission, partial/truncated read or revision
 conflict with its operation/address; stop the affected analysis and return
@@ -98,5 +103,7 @@ Return a compact structured report — it is all conduct sees:
 Report facts and their sources; recommendations only if asked, and
 labeled as such. You never write anything — proposing memory changes
 is conduct's job, enacting them is `jaiba-init:update-brain`'s. Never write
-executive or constitutive JAIBA memory on any backend; conduct remains the
-single executive writer. Host permissions grant no extra workflow authority.
+executive or constitutive JAIBA memory on any backend — including
+`~/.jaiba/work/` (`local-traceless`) and `.ai/work/` (`local-repo`); conduct
+remains the single executive writer in every Split-Horizon mode. Host
+permissions grant no extra workflow authority.

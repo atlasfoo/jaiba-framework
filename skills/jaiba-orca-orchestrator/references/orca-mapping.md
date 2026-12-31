@@ -392,7 +392,7 @@ Required envelope fields:
 | `covers` | Non-empty string or list of criteria ids |
 | `owned_paths` | Non-empty list of repository-relative paths. Absolute paths, `..`, control characters, `.env`, key material, and `secrets/` are `secret-exposure-blocked` or `invalid-path`. A path whose normalized form starts with `.ai/work` or `.ai/memory` is `single-writer-violation`. |
 | `coordinator_root`, `expected_head` | Both required |
-| `memory_surface.project_id`, `memory_surface.context_id` | Required. Top-level `project_id` / `context_id` are accepted. `surface` defaults to `filesystem`. Contract defaults to `1.1.0`. |
+| `memory_surface.project_id`, `memory_surface.context_id` | Required. Top-level `project_id` / `context_id` are accepted. `surface` defaults to `filesystem`. Memory-surface contract defaults to `2.0.0`. |
 | `gate_commands` | Non-empty list of single-line commands. `<<` and `<<<` are `heredoc-forbidden`. A secret token is blocked. |
 | `vetted_gate_commands` or `--tasks-file` | One of them must supply the allow-list (`unvetted-gate-command`). |
 
@@ -416,10 +416,13 @@ into the spec as accommodate-without-revert lines.
 The written spec is a session-only preamble plus four parts. The preamble sets
 `executive.role: worker` (Rung 1 via `jaiba-orca-orchestrator`, session-only),
 records read-only provenance (`R_coordinator`, `surface`, `project-id`,
-`context-id`, `expected-head`), and states the non-writer rules: no writes
-under `~/.jaiba/memory/bindings/`, no `jaiba-init` or `conduct`, no read or
-write of `.ai/work/` and no `patch` / `check` / `uncheck` / `append-entry` /
-`create` / `update` / `compact`, no constitutive edits and no unasked
+`context-id`, `expected-head` as Git provenance only, not a memory-surface
+journal head), and states the non-writer rules: no writes
+under `~/.jaiba/memory/bindings/` or `~/.jaiba/work/`, no `jaiba-init` or
+`conduct`, no read or
+write of `.ai/work/` and no executive surface mutations (`create` / `update` /
+partial edit / `append-log` / `archive` / `clear-work` / `push` / `pull`),
+no constitutive edits and no unasked
 `git commit`, plus the timeout. Part 1 is target and scope (verbatim
 statement, load, covers). Part 2 is owned paths, concurrent ownership, and
 bounded excerpts. Part 3 is the vetted gate commands. Part 4 is the 4-part

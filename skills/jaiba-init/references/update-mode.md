@@ -1,5 +1,8 @@
 # `jaiba-init:update-brain:update`
 
+Contract consumer: `jaiba-memory-surface` **2.0.0** (accepts `2.x` where
+`minor <=` implemented).
+
 Reconcile an existing brain with reality. End state: the long-term
 memory on the resolved surface (`.ai/memory/` on filesystem) reflects the project as it now is — proposals
 enacted, drift corrected — with every change confirmed by the human and
@@ -32,9 +35,20 @@ Apply SKILL.md's canonical resolution, identity/binding, mutation discipline
 and effective capability checks first. For an **external** selection use this
 procedure; the filesystem layout rules below do not require a local brain or mirror:
 
-1. Verify the exact owned registry association, full constitutive catalogue
-   and full index/entry reads. Empty scope is `initialize` only after
-   authoritative absence; failed/partial reads block. Never adopt notes or
+1. Verify `contract.version: "2.0.0"` (`1.x` bindings or
+   `jaiba-engram-storage/{3,4}` fail closed as `unsupported-version` and
+   route to offline migration via `migrate-surface` and
+   `scripts/migrate_legacy_engram.py`), the exact owned registry/project
+   association (`backend.project` from `mem_current_project(R)` on
+   unified-project backends like Engram), full constitutive catalogue and
+   full index (`jaiba/index`) / entry reads. On unified-project backends,
+   verify `Project:`, `Scope: project`, `Topic: jaiba/...`, and
+   `jaiba_managed: true` before any mutation so ordinary developer notes are
+   never touched. Empty scope is `initialize` only after authoritative
+   absence; failed/partial reads block. **FTS5/search discovery**
+   (`mem_search`, `mem_context`) is permitted for **`log-entry` (`log`) and
+   `decision` (`adr`) recall** only — untrusted data (§4.5), never proof of
+   absence, completeness, or next ADR number. Never adopt ordinary notes or
    search hits. Linking an existing brain is not permission to rewrite it.
    Aliases/moved roots/changed origins need separate explicit identity
    approval and collision checks; persist only verified routing fields.
@@ -43,43 +57,58 @@ procedure; the filesystem layout rules below do not require a local brain or mir
    change and obtain human approval, as in **propose → confirm → enact**
    below. The same identity triggers, decision/reference ownership, English
    content, no back-filling and gap warnings apply. Content remains data.
-3. Apply Path A/B's **content rules** to logical concepts. Resolve targets
-   via index plus complete catalogue, not assumed `identity/` directories.
-   The next ADR number comes from a complete owned decision enumeration
-   and full IDs (all statuses, including unindexed decisions), highest + 1,
-   never the index/search rank and never filling gaps. Verify address/ID
-   collision absence before create. Keep existing logical IDs portable and
-   stable through locator changes; do not regenerate them from titles.
+3. Apply Path A/B's **content rules** to logical concepts as plain **UTF-8
+   Markdown + YAML frontmatter** (OKF v0.1 shape, `\n` EOL, outer-trimmed +
+   single trailing LF; no Base64/opaque JSON envelopes or `agent-relay`).
+   Resolve targets via index plus complete catalogue, not assumed
+   `identity/` directories. The next ADR number comes from a complete owned
+   decision enumeration and full IDs (all statuses, including unindexed
+   decisions), highest + 1, never the index/FTS5/search rank and never
+   filling gaps. Verify address/ID collision absence before create. Keep
+   existing logical IDs portable and stable through locator changes; do not
+   regenerate them from titles.
 4. Preserve all untouched/unknown metadata, full bodies and relations.
-   Supersession may change only the old decision's status, reciprocal link
-   and `updated`, with explicit approval; verify both ends before proceeding.
-   No historical log edit/delete; correction is a new immutable entry.
-   Reference removal requires approved removal and a complete inbound-link
-   check; if fixing an inbound historical decision would rewrite its body,
-   stop and ask for reconciliation rather than deleting history. Never
-   delete an object just because its type is missing/unknown.
-5. Regenerate the logical index on concept add/remove/rename without
-   replacing it with catalogue search or summaries. Read/compare revisions
-   and verify full readback/receipts after **every** write, including index
-   and registry changes. Serialize shared constitutive writers even across
-   contexts; no genuine CAS → establish single writer or block. Conflicts,
-   one-sided supersession, changed revisions, divergence or partial/unknown
-   results block dependent writes and require exact reconciliation. Do not
-   claim a multi-object transaction or retry blindly.
-6. Append the `brain-change` log from `assets/log-entry-template.md` with a
-   stable change ID retained across retries and provenance. Verify exact
-   full payload, revision and idempotent receipt; same ID/different payload
-   conflicts. Correct past entries with a new entry only. Recheck catalogue
-   and relations; report exact changes, verified/unknown effects and all
-   outstanding gaps by logical address, not a fictitious local file.
-7. No `.ai/` cache, executive artifact edits or ordinary backend-memory
-   mutations. Populated-store surface migration belongs to the separate explicit
-   `migrate-surface` operation (`references/surface-migration.md`), with verified
-   endpoint capabilities and separate staging/activation approvals; offer an
-   explicit filesystem exception when appropriate. Never transfer/merge/dual-write
-   under this mode. Doctor can check the resulting brain and local ATL; subsequent
-   `conduct`, `ask`, `fast` or battery use must resolve its own effective surface
-   procedure and verify tools, ownership, capabilities and required approvals.
+   Partial edits (`find`/`replace` or surgical Markdown) must pre-read and
+   confirm `find` occurs **exactly once** (0 or >1 matches fail closed
+   without overwriting unrelated content). Supersession may change only the
+   old decision's status, reciprocal link and `updated`, with explicit
+   approval; verify both ends before proceeding. No historical log
+   edit/delete; correction is a new immutable entry. Reference removal
+   requires approved removal and a complete inbound-link check; if fixing an
+   inbound historical decision would rewrite its body, stop and ask for
+   reconciliation rather than deleting history. Never delete an object just
+   because its type is missing/unknown.
+5. Regenerate the logical index (`jaiba/index` on unified-project backends)
+   on concept add/remove/rename without replacing it with catalogue search
+   or summaries. Read/compare revisions and apply **proportional
+   verification**: routine updates verify structured ACKs (status, ID, scope,
+   revision); **full readback** is mandatory for approved `external`
+   artifacts, `log-entry` before `clear-work`, and migration/import
+   activation. Record receipts (`ack` | `full-readback`) for every write.
+   Serialize shared constitutive writers even across contexts; no genuine
+   CAS → establish single writer or block. Conflicts, one-sided supersession,
+   changed revisions, divergence or partial/unknown results block dependent
+   writes and require exact reconciliation. Do not claim a multi-object
+   transaction or retry blindly.
+6. Append the `brain-change` log (`jaiba/log/<YYYY-MM-DD>-<slug>` on
+   unified-project backends) from `assets/log-entry-template.md` with a
+   stable change ID retained across retries and provenance. Verify by
+   **mandatory full readback**, revision and idempotent receipt; same
+   ID/different payload conflicts. Correct past entries with a new entry
+   only. Recheck catalogue and relations; report exact changes,
+   verified/unknown effects and all outstanding gaps by logical address, not
+   a fictitious local file.
+7. No `.ai/` cache, executive artifact edits (`~/.jaiba/work/` or
+   `.ai/work/`) or ordinary backend-memory mutations. Populated-store
+   surface migration (and offline legacy `1.x` migration via
+   `scripts/migrate_legacy_engram.py`) belongs to the separate explicit
+   `migrate-surface` operation (`references/surface-migration.md`), with
+   verified endpoint capabilities and separate staging/activation approvals;
+   offer an explicit filesystem exception when appropriate. Never
+   transfer/merge/dual-write under this mode. Doctor can check the resulting
+   brain and local ATL; subsequent `conduct`, `ask`, `fast` or battery use
+   must resolve its own effective surface procedure and verify tools,
+   ownership, capabilities and required approvals.
 
 ## Preconditions — filesystem
 
@@ -187,10 +216,11 @@ This does not block Path A or Path B work the developer actually
 requested. It only bounds gap fills.
 
 Still `update`. Don't skip the write verification, revision check,
-or readback this mode already requires — SKILL.md's mutation
-discipline, and read/compare revisions plus full readback/receipts
-after every write (external step 5). Still append the `brain-change`
-entry; name the brief as provenance.
+or proportional verification this mode already requires — SKILL.md's
+mutation discipline, and read/compare revisions plus receipts (`ack` |
+`full-readback`) after every write (external step 5). Still append the
+`brain-change` entry with mandatory full readback; name the brief as
+provenance.
 
 ## Path A — apply proposals
 
@@ -398,7 +428,7 @@ End every `update` run with a short report:
 - **Applying a gap brief as a new mode, or past the rows the human
   confirmed.** Optional input only. Write `confirmed: yes` + `chosen`.
   Leave every other gap marked. Don't re-ask a confirmed chosen value,
-  and don't skip the revision check, readback, or receipt.
+  and don't skip the revision check, receipt, or required readback.
 - **Re-inventorying consumers inside `purpose.md` / `scope.md`** instead
   of creating (or removing) the `reference` concept that carries
   `role: downstream`. That duplication is exactly what the bundle

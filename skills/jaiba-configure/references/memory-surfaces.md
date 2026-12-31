@@ -2,7 +2,7 @@
 
 This is machine setup guidance, not a second surface contract. Resolve the
 current host's effective `create-memory` installation and read its canonical
-`references/memory-surface-contract.md` (`jaiba-memory-surface` 1.1.0),
+`references/memory-surface-contract.md` (`jaiba-memory-surface` 2.0.0),
 `resolution.md` and `filesystem-surface.md`. Use its interchange reference
 only to explain transfer requirements, not to perform migration here.
 Missing, ambiguous or unsupported definitions block dependent work. Never
@@ -27,16 +27,19 @@ resolve by sibling paths, a source checkout or another host's installation.
 - Report `memory-surface-draft` separately: a package is selectable only
   when `category: memory-surface`. `memory-surface-draft` is not a
   conforming selectable mutable adapter. The first-party Engram package
-  `jaiba-engram-memory` is `memory-surface` with verified conformance on
-  finite trial evidence (T-086/T-087). That certification is package-scoped:
-  another host does not re-run it or edit the package. Bounded trial evidence
-  still does not certify production scopes beyond the trial.
+  `jaiba-engram-memory` is `memory-surface` with `2.0.0`
+  `conformance-status: unverified`: it is not conformant nor certified
+  until an isolated run passes the Efficiency Gate.
 - Separate package conformance from session readiness. Conformance is certified
   once on the package: the claim envelope covers backend, tool versions,
-  physical protocol and contract (`jaiba-memory-surface` 1.1.0). The certifying
+  physical protocol and contract (`jaiba-memory-surface` 2.0.0). The certifying
   host is provenance, not scope. Session readiness is this host's non-destructive
   preflight: map `mcp:<server>` plus the published tool name to this host's
-  exposure, then probe and read the exact catalogue. A missing canonical tool is
+  exposure, then probe and read the exact catalogue. Objects are native
+  UTF-8 Markdown (no Base64/opaque envelopes or runtime codec); FTS5 search
+  (`mem_search`/`mem_context`) is enabled only for unknown `log-entry`
+  (`log`) / `decision` (`adr`) discovery — untrusted §4.5 hints confirmed by
+  exact full read, never proof of absence. A missing canonical tool is
   `missing-capability` for this host and tool; it does not change conformance
   and is not a fallback. An incompatible contract major is `unsupported-version`.
   Do not persist a host exposure prefix in the package or the binding.
@@ -86,7 +89,11 @@ the independently resolved effective `jaiba-init:migrate-surface` operation
 shareability warning**: switching to a memory surface with traceless mode
 enabled (omitting `.ai/` and `AGENTS.md` from the repository) means JAIBA
 cannot guarantee the brain is shareable across developers, machines, or
-clones, as shareability depends exclusively on the surface backend itself.
+clones: constitutive memory is shareable only through the surface backend's
+own operation and synchronization, while `local-traceless` executive memory
+(`~/.jaiba/work/<repo-slug>-<sha12(R)>/contexts/<ctx>/`) remains strictly
+machine-local unless explicitly `push`ed or switched to
+`executive.storage: external` (when `executive-capable: true`).
 If local and external stores are both populated, stop for an explicit
 authority/collision decision; never prefer timestamps, merge, ignore, retire
 or dual-write stores. An unreadable store is not empty. Configure reports
@@ -183,12 +190,24 @@ no trailing `/` unless the path is exactly `/`. `host-agent-id` is not a
 directory or file key. Legacy `~/.jaiba/memory/<host-agent-id>/` records are
 compatibility inputs: consolidate agreeing blocking fields into v2 with
 readback and keep the originals; disagreement needs an explicit human choice,
-not host order. A pending executive journal or unverified mutation blocks
-dependent writes until reconciled. Apply the canonical root/origin, exact
+not host order. A `handed-off` executive context
+(`executive.handoff-state: handed-off`) or unverified mutation blocks local
+executive writes until `pull`/reconcile. Apply the canonical root/origin, exact
 registry lookup and stable project/context rules; do not guess IDs from a
 basename, branch, session or latest search result. That separate authorization
 must name the routing fields/diff and verify readback; no payloads, raw remote
 URLs, credentials or `.ai/` mirror/cache. No implicit binding writes here.
+
+**Split-Horizon work-dir, outside `jaiba_ssot.py`.** Executive storage is
+selected per binding (`executive.storage`): `local-repo` → `.ai/work/`
+(filesystem default); `local-traceless` →
+`~/.jaiba/work/<repo-slug>-<sha12(R)>/contexts/<ctx>/` (zero repo files);
+opt-in `external` → the surface when `executive-capable: true`. Configure
+documents this layout only: no `jaiba_ssot.py` subcommand creates, projects,
+migrates or deletes `~/.jaiba/work/` (orphan reporting is `jaiba-doctor`'s,
+without deleting), `conduct` is its sole writer across every mode, and
+workers never write `~/.jaiba/work/`, `.ai/work/` or bindings. On-demand
+`push`/`pull` is a single-context handoff, not a machine-setup operation.
 
 A binding, package install or successful probe is not instrumentation:
 external instrumentation requires the valid binding **and** real complete,
@@ -203,9 +222,9 @@ scope, but installation is not consumer activation. Each external `conduct`,
 `ask`, `fast` or battery call requires its effective surface procedure, actual
 callable tools, exact ownership, verified required capabilities and applicable
 approval. Missing/unverified requirements block dependent operations; never
-substitute filesystem consumers to bypass them. Draft Engram remains nonselectable
-until required operational conformance; install, authoring, probe and fixture
-success never promote it.
+substitute filesystem consumers to bypass them. Unverified
+`jaiba-engram-memory` remains nonselectable until required operational
+conformance; install, authoring, probe and fixture success never promote it.
 
 Migration involving populated stores requires the separately resolved effective
 init's explicit `migrate-surface` procedure and canonical neutral interchange,

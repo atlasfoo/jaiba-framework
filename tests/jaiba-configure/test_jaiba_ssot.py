@@ -544,11 +544,11 @@ class HarvestLegacyTests(unittest.TestCase):
                 "---\n"
                 "name: jaiba-engram-memory\n"
                 "description: Engram MCP memory-surface adapter.\n"
-                "version: 1.1.0\n"
+                "version: 2.0.0\n"
                 "category: memory-surface\n"
                 "adapter-id: jaiba-engram-memory\n"
                 "contract-id: jaiba-memory-surface\n"
-                "contract-version: 1.1.0\n"
+                "contract-version: 2.0.0\n"
                 "---\n"
                 "# jaiba-engram-memory\n",
                 encoding="utf-8",
@@ -568,9 +568,9 @@ class HarvestLegacyTests(unittest.TestCase):
                 "adapter-id": "jaiba-engram-memory",
                 "name": "jaiba-engram-memory",
                 "category": "memory-surface",
-                "version": "1.1.0",
+                "version": "2.0.0",
                 "contract-id": "jaiba-memory-surface",
-                "contract-version": "1.1.0",
+                "contract-version": "2.0.0",
                 "source-host": "claude-code",
                 "source-path": "~/.claude/skills/jaiba-engram-memory",
             }
@@ -2718,6 +2718,43 @@ class SchemaUrlPinLockstepTests(unittest.TestCase):
                         ),
                         f"{backup}: $id must stay a raw GitHub schema URL",
                     )
+
+
+class MemorySurface2AgentTemplateTests(unittest.TestCase):
+    """MSV2: every projected base agent template is a 2.0.0 consumer.
+
+    Each template must name `jaiba-memory-surface` 2.0.0, fail closed on
+    legacy 1.x as `unsupported-version`, and ban writes under
+    `~/.jaiba/work/` (Split-Horizon local-traceless executive storage,
+    conduct-owned) alongside the local-repo `.ai/work/` ban.
+    """
+
+    EXPECTED_TEMPLATES = {
+        "business-analyst.md",
+        "code-analyst.md",
+        "executor-high.md",
+        "executor-low.md",
+        "executor-medium.md",
+        "researcher.md",
+        "verify.md",
+    }
+
+    def test_agent_templates_declare_2_0_0_and_ban_jaiba_work(self):
+        templates = sorted(BASE_AGENTS_DIR.glob("*.md"))
+        self.assertEqual(
+            {path.name for path in templates},
+            self.EXPECTED_TEMPLATES,
+            "base agent template set drifted; update the 2.0.0 lockstep list",
+        )
+        for path in templates:
+            text = path.read_text(encoding="utf-8")
+            with self.subTest(template=path.name):
+                self.assertIn("jaiba-memory-surface", text)
+                self.assertIn("2.0.0", text)
+                self.assertIn("unsupported-version", text)
+                self.assertIn("~/.jaiba/work/", text)
+                self.assertNotIn("jaiba-memory-surface 1.1.0", text)
+                self.assertNotIn("(jaiba-memory-surface 1.1.0)", text)
 
 
 if __name__ == "__main__":

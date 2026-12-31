@@ -10,12 +10,14 @@ shortcut. Amendments require re-presentation and renewed confirmation.
 
 - `validate` passed (gate green; criteria delivered or waivers recorded).
   Otherwise return to validate; summarize never substitutes for it.
-- Use conduct's resolved v2 binding, namespace, stable project ID and
-  exact executive context. Resolve the effective `create-memory`
-  installation through host skill resolution and read its canonical
-  `references/memory-surface-contract.md` (§7 governs closure),
-  `references/executive-journal.md` (§12 binds journal retirement), and
-  the selected binding instructions. Never assume sibling installations.
+- Use conduct's resolved v2 binding (`contract.version: "2.0.0"`; `1.x`
+  fails closed as `unsupported-version`), namespace, stable project ID,
+  Split-Horizon `executive.storage` / `handoff-state`, and exact
+  executive context. Resolve the effective `create-memory` installation
+  through host skill resolution and read its canonical
+  `references/memory-surface-contract.md` (§5 Split-Horizon, §7 closure),
+  `references/filesystem-surface.md` (when filesystem), and the selected
+  binding instructions. Never assume sibling installations.
 - Require complete catalogue, full reads, revisions, immutable idempotent
   append-log, archive evidence and selective clear-work. Establish actual
   serialized executive and shared constitutive writers. Missing capability,
@@ -24,32 +26,35 @@ shortcut. Amendments require re-presentation and renewed confirmation.
 - A plan and completed task evidence must be available, except on recovery
   from an already verified log with partially cleared work. Recover the
   original frozen inventory and close ID, not a new summary or close ID.
+- If `executive.handoff-state: handed-off` on a Split-Horizon context,
+  reconcile via `pull` (or confirm exact remote inventory when closing
+  remotely) before deleting local files.
 
 Filesystem keeps both supported layouts: resolve the concept bundle
 through `index.md`, or the legacy flat brain when only `constitution.md`
 exists (emitting Level 1 Notice 1 or Level 2 Notice 2 per
 `jaiba-contract.md` §1 without blocking closure). Both markers or neither
 block mutation. Do not migrate to close.
-Filesystem locators below are examples, not logical addresses for external
-surfaces. No constitutive editing is authorized beyond append-log.
+Filesystem locators below are examples for `local-repo` (`.ai/work/`),
+not logical addresses for external or `local-traceless` contexts. No
+constitutive editing is authorized beyond append-log.
 
 ## Flow
 
-1. **Catalogue and `render` the exact executive context.** Read the
-   entire materialized plan, tasks, walkthrough and PRD when present,
-   with completion evidence; binding → catalogue → exact IDs → `render`,
-   not search snippets or a truncated preview. On filesystem the document
-   is that render. Include malformed/unexpected logical objects in
-   enumeration; surface them and stop cleanup. Deltas and `context-head`
-   are not extra logical objects and are not unexpected objects to ignore.
-   Freeze known addresses, full source payload/revision/head evidence,
+1. **Catalogue and exact-read the exact executive context.** Read the
+   entire materialized `plan`, `tasks`, `walkthrough` and `prd` (when
+   present) as native UTF-8 Markdown with completion evidence; binding v2
+   → catalogue / exact path → direct full read, not search snippets or a
+   truncated preview. Include malformed/unexpected files or logical
+   objects in enumeration; surface them and stop cleanup. Freeze known
+   addresses, full source payload/revision evidence, `executive.storage`,
    and the scope. Filesystem `.gitignore` is a preserved control file,
    not an executive concept.
 2. **Draft the closing summary** using conduct's
-   `assets/plan-summary-template.md`. A filesystem draft is
-   `.ai/work/<slug>-summary.md`; an external draft may remain in the
-   conversation until append, not a fabricated executive type or local
-   durable mirror. Hard rules:
+   `assets/plan-summary-template.md`. A `local-repo` filesystem draft is
+   `.ai/work/<slug>-summary.md`; a `local-traceless` or `external` draft
+   may remain in the conversation until `append-log`, not a fabricated
+   executive type or `.ai/work/` shadow mirror. Hard rules:
    - **English, always**, even when executive artifacts use another language.
    - **Concise**: one screen of outcomes, not the walkthrough's narrative.
    - Record delivered criteria (flag corrective ones), deviations and why,
@@ -74,67 +79,67 @@ surfaces. No constitutive editing is authorized beyond append-log.
    unasked. Assign a stable close ID before the first append attempt and
    bind the prepared payload to the exact project/context and inventory.
 5. **Present and confirm.** Show the summary and its recoverable proposed
-   log address, close ID, scope and exact cleanup inventory. Ask:
+   log address, close ID, scope and exact cleanup inventory (local work
+   files and any remote `jaiba/work/<ctx>/*` keys). Ask:
    *"Append this closing entry to <resolved log address>, verify its full
-   readback, then clear only this unchanged work inventory in <context>,
-   including journal bases, active and residual deltas, and the
-   context-head bound to it? Proceed?"* One yes authorizes that payload
-   and inventory only. After
+   readback, then clear only this unchanged work inventory in <context>?
+   Proceed?"* One yes authorizes that payload and inventory only. After
    changes, freeze again and re-present; never reuse a previously appended
    close ID for a changed payload.
-6. **Optionally `compact`, then append, verify, then clear-work**, in
-   that order. `compact` may be suggested or invoked at this closure for
-   each frozen executive object whose declared
-   `executive-journal.compaction-threshold` is a known count and whose
-   active delta count is strictly greater. It is advisory: declining it,
-   or an unknown threshold, does not block archive. `compact` is not
-   archive and is not required before `clear-work`. A `document-tree`
-   with no deltas returns no-op success. A `1.0.x` adapter has no
-   `compact`; skip it, note that on the receipt, and do not fail closure
-   for that absence. Do not send `compact` to a 1.1 surface that lacks
-   the capability — that is `missing-capability`. Then:
-   - Append-log uses the stable close ID as idempotency key. Same ID and
+6. **Append, verify by mandatory full readback, then clear-work**, in
+   that exact order:
+   - `append-log` uses the stable close ID as idempotency key (e.g.,
+     `.ai/memory/log/<YYYY-MM-DD>-<slug>.md` on `filesystem`, or
+     `jaiba/log/<YYYY-MM-DD>-<slug>` on an external surface). Same ID and
      identical complete payload reuses the verified receipt. Different
      payload is a conflict, never overwrite or automatic `-2` suffix.
-   - Read the log **in full by exact address**, verifying the entire
+   - Read the log **in full by exact address** (**mandatory full
+     readback**, `jaiba-memory-surface` `2.0.0` §7), verifying the entire
      payload, close ID, scope and revision against the intended object.
      A write acknowledgement, search hit or preview is insufficient.
-     Missing/mismatched readback leaves all executive work intact.
-   - Retain the recoverable receipt: binding/version, project/context,
-     close ID, log address/revision and exact frozen inventory/revisions.
-     Evidence may be in the log and tool/conversation results; do not add
-     a hidden durable cache or second memory copy.
+     Missing/mismatched readback leaves all local and remote executive
+     work intact.
+   - Retain the recoverable receipt (`2.0.0`, binding, op, address,
+     close ID, outcome, log revision, `full-readback`, and exact frozen
+     inventory/revisions). Evidence may be in the log and
+     tool/conversation results; do not add a hidden durable cache or
+     second memory copy.
    - Re-enumerate the complete context and reread known revisions before
-     clear-work. Unexpected files/objects, directories, symlinks, changed
-     revisions or ownership block cleanup **even if the log exists**.
-   - `clear-work` removes only those known, unchanged logical objects
-     under serialized access, checking revisions at deletion, and retires
-     the journal state bound to them: each frozen object's base, active
-     deltas, residual retired deltas the binding can still enumerate,
-     and, on `record-store`, the context's `context-head` when no
-     executive object of that context remains. Unknown journal state
-     blocks cleanup the same way an unexpected logical object does. Do
-     not catalogue deltas as a seventeenth type, and do not erase the
-     verified constitutive log. On `document-tree` with no stored
-     journal, retirement is the document removal itself (filesystem:
-     the helper's selective file delete). Verify absence with exact
-     reads and complete enumeration, not search. No project/category-wide
-     purge. A verified log with retained journal state is recoverable;
-     do not report a clean clear when residuals cannot be enumerated.
+     `clear-work`. Unexpected files/objects, directories, symlinks,
+     changed revisions or ownership block cleanup **even if the log
+     exists**.
+   - `clear-work` removes only those known, unchanged frozen objects
+     under serialized access, checking revisions at deletion, across
+     **both** any local work directory (`.ai/work/` in `local-repo`, or
+     `~/.jaiba/work/<repo-slug>-<sha12(R)>/contexts/<ctx>/` in
+     `local-traceless`) and any remote `jaiba/work/<ctx>/*` keys (delete
+     tool such as `mem_delete` when callable, else archived-pointer
+     fallback with `status: archived` linking to
+     `jaiba/log/<YYYY-MM-DD>-<slug>`). Do not erase the verified
+     constitutive log, other contexts, or ordinary notes. Verify absence
+     (or archived-pointer readback) with exact reads and complete
+     enumeration, not search. No project/category-wide purge.
 7. **Report and hand off.** Give the verified log's recoverable address,
    close ID/revision and exact cleanup outcome. Work is ready for the next
    task only after verified clearing; preserved control files are fine.
    If brain changes were proposed, hand off to `jaiba-init:update-brain`.
 
-## Filesystem helper (only the resolved default filesystem context)
+## Filesystem helper (`local-repo` `.ai/work/` only)
 
 Resolve conduct's effective installation and read `scripts/archive.sh`
-before use. It is a bounded local implementation, **not** a resolver or a
-general memory backend. Never run it for external memory, another context,
-mounted/symlinked scopes or another selected root. Do not create local
-`.ai/work/` just to run it. Unsupported identifiers or a request to keep
-executive objects require an explicitly reviewed surface operation (or a
-stop), not an improvised recursive removal.
+before use. It is a bounded local implementation for `filesystem`
+`local-repo` (`.ai/work/`), **not** a resolver or a general memory
+backend. Never run it for external memory, `local-traceless`
+(`~/.jaiba/work/...`), another context, mounted/symlinked scopes or
+another selected root. Do not create local `.ai/work/` just to run it.
+Split-Horizon external closure writes `jaiba/log/<date>-<slug>` directly,
+verifies mandatory full readback, and cleans unchanged local
+`~/.jaiba/work/.../contexts/<ctx>/` plus any remote `jaiba/work/<ctx>/*`
+keys (step 6 above); `filesystem` with `local-traceless` writes
+`.ai/memory/log/<close-id>.md` with full readback and cleans unchanged
+files in `executive.work-dir`. Unsupported identifiers or a request to
+keep executive objects require an explicitly reviewed surface operation
+(or a stop), not an improvised recursive removal.
 
 From the selected repository root, after resolving the stable IDs and
 establishing serialized writers, prepare **before presenting**:
@@ -160,12 +165,15 @@ Empty IDs and any CR/LF are rejected before mutation. Shell arguments cannot
 carry NUL. Pass the same exact IDs on retries; do not normalize identity in
 this helper. The old single-slug invocation fails safely.
 
-Prepare appends a visible, versioned receipt to the draft, naming the
-contract/version, filesystem binding and project/context IDs, and freezing
-the root/project/context fingerprint, close ID, full summary body fingerprint,
-and byte fingerprints/absence for the four executive files and preserved
-`.gitignore`. Git blob fingerprints use all bytes without filters, including
-serialized metadata/relations; OS attributes are not logical revisions.
+Prepare appends a visible, versioned receipt to the draft, emitting
+`contract jaiba-memory-surface 2.0.0`, filesystem binding and
+project/context IDs, and freezing the root/project/context fingerprint,
+close ID, full summary body fingerprint, and byte fingerprints/absence
+for the four executive files and preserved `.gitignore`. On retry or
+resume, `archive` accepts `contract jaiba-memory-surface 1.0.0`, `1.1.0`,
+or `2.0.0` receipts. Git blob fingerprints use all bytes without filters,
+including serialized metadata/relations; OS attributes are not logical
+revisions.
 The close ID is `<YYYY-MM-DD>-<slug>` using plan `created:` (else UTC today).
 The draft filename stays `<slug>-summary.md`; the eventual log is
 `.ai/memory/log/<close-id>.md`. This receipt is closure evidence in the
@@ -185,10 +193,9 @@ prepared payload, rechecks the frozen inventory, and removes only unchanged
 `.gitignore`. Any other entry (including a directory or symlink under a
 known name) blocks the operation. It supports bundle and legacy markers
 without editing either. It does not establish portable logical identity,
-resolve backend declarations, validate acceptance criteria, retire a
-`record-store` delta chain, or replace conduct's full catalogue/`render`/
-confirmation obligations. On filesystem, `compact` is a no-op and the
-files are the journal; do not invent delta files for the helper to delete.
+resolve backend declarations, validate acceptance criteria, clean
+`~/.jaiba/work/` or remote `jaiba/work/<ctx>/*`, or replace conduct's
+full catalogue/confirmation obligations.
 
 ## Recovery and limits
 
@@ -204,8 +211,9 @@ files are the journal; do not invent delta files for the helper to delete.
 - **Uncertain append or deletion:** reconcile the exact original request first.
   Partition the original inventory into verified cleared/retired by this close,
   unchanged residuals, changed/new objects and unknown outcomes. Residuals
-  include journal bases, active deltas, residual retired deltas, and the
-  `context-head` when the binding still enumerates them. Verify the same
+  include unchanged local work files (`.ai/work/` or
+  `~/.jaiba/work/.../contexts/<ctx>/`) and any remote `jaiba/work/<ctx>/*`
+  keys. Verify the same
   log in full and re-enumerate before clearing only unchanged residuals under
   the existing confirmation. Unknown outcomes remain pending; neither an ACK nor
   a prior partial enumeration establishes clearance. Report each set, retaining

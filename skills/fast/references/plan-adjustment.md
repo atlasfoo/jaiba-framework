@@ -5,9 +5,11 @@ selected executive context and the work wasn't contemplated by the plan,
 it is **out-of-band**. With an active plan, a change outside the current
 tasks enters `fast` even if the message does not say `fast`. `continue` /
 `next` / `go` do not enter `fast`; they stay on `conduct` execute.
-For filesystem this plan is `.ai/work/plan.md`; for
-an external surface, resolve standard binding `v2` (`~/.jaiba/memory/bindings/<sha256(canonical-work-root)>.yaml`, with legacy fallback to `~/.jaiba/memory/<host>/...` when present), exact context, and use the complete
-owned executive catalogue and full logical reads under `jaiba-memory-surface` contract version **1.1.0**. What
+Locally this plan is `plan.md` in the binding's Split-Horizon work-dir
+(`local-repo` → `.ai/work/`; `local-traceless` →
+`~/.jaiba/work/<repo-slug>-<sha12(R)>/contexts/<ctx>/`); for
+an external surface, resolve standard binding `v2` (`~/.jaiba/memory/bindings/<sha256(canonical-work-root)>.yaml`; legacy host-keyed records only when `v2` is absent, `1.x` → `unsupported-version`), exact context, and use the complete
+owned executive catalogue and full logical reads (direct native UTF-8 Markdown, no codec) under `jaiba-memory-surface` contract version **2.0.0**. What
 happens next depends on the size the shared triage measured
 (`conduct/references/triage.md`, consumed with default/floor
 `inline`):
@@ -23,8 +25,8 @@ happens next depends on the size the shared triage measured
   park-and-replan. See "The big out-of-band change" below.
 
 Either way, one prohibition is absolute: **never create a second plan
-silently.** `.ai/work/` holds one plan; anything that would need
-another one goes through the developer, in the open.
+silently.** One active plan per context in the selected Split-Horizon
+work-dir; anything that would need another one goes through the developer, in the open.
 
 ---
 
@@ -44,11 +46,12 @@ human stays in the loop on every scope change (`AGENTS.md` §2.4, §2.8).
 ### Preconditions
 
 - The selected context's plan exists and is approved/executing, established
-  by authoritative reads (filesystem: `.ai/work/plan.md`; external:
+  by authoritative reads (local: `plan.md` in the Split-Horizon work-dir; external:
   resolved standard binding `v2` at `~/.jaiba/memory/bindings/<sha256(canonical-work-root)>.yaml`
-  with legacy fallback to `~/.jaiba/memory/<host>/...` when present, exact context,
+  — legacy host-keyed records only when `v2` is absent, `1.x` → `unsupported-version` —
+  exact context including `executive.{storage,context-id,handoff-state}`,
   complete executive catalogue, and exact full reads of plan/tasks and relevant
-  walkthrough objects under contract `jaiba-memory-surface` **1.1.0**).
+  walkthrough objects under contract `jaiba-memory-surface` **2.0.0**).
 - The change triaged `inline` (shared triage).
 - The change falls inside or adjacent to the plan's scope. If it's
   unrelated to the plan, treat it as **free-standing** instead — don't
@@ -56,17 +59,21 @@ human stays in the loop on every scope change (`AGENTS.md` §2.4, §2.8).
 
 For an external surface, do not interpret an unavailable binding, incomplete
 catalogue, partial/truncated read, permission failure, ambiguous context or
-missing revision/head evidence as an absent plan. Stop plan-dependent work; make
+missing revision evidence as an absent plan. Stop plan-dependent work; make
 no memory changes and do not route around the selected surface. Before an
-approved adjustment is recorded, retain full-read revision and head baseline evidence (`expected-head`) for the
-plan, tasks and walkthrough objects to be changed. `fast` is not the
-executive writer: after the developer confirms the completed change,
-handoff the proposed amendment operations and baseline evidence to `conduct`. Conduct must
-establish its single-writer authority/handoff, compare current revisions/heads to
-the recorded pre-read revisions/heads, perform the authorized write or patch, then exact-
-read and verify complete content, relations and receipt/revision evidence.
-If any check or verification fails, stop with no further memory writes and
-report the known outcome; never claim an unverified update succeeded.
+approved adjustment is recorded, retain full-read revision / full-object
+fingerprint baseline evidence for the plan, tasks and walkthrough objects to
+be changed. `fast` is not the external executive writer: after the developer
+confirms the completed change, hand off the proposed surgical edits and
+baseline evidence to `conduct`. Conduct must establish its single-writer
+authority/handoff, recheck current revisions/fingerprints against the
+recorded pre-read evidence, perform the authorized **direct surgical edit**
+(local `.md` text edit, or native `mem_update(find, replace)` on an
+observation-store after confirming `find` occurs exactly once — 0 or >1
+matches fail closed), then verify per contract §7 (structured ACK for routine
+edits; full readback of approved `external` artifacts). If any check or
+verification fails, stop with no further memory writes and report the known
+outcome; never claim an unverified update succeeded.
 
 ### Procedure
 
@@ -95,13 +102,14 @@ report the known outcome; never claim an unverified update succeeded.
    > test passes. Shall I confirm it in the plan (tasks + amendment + walkthrough)?
 
 3. **On confirmation, record the amendment.** Keep edits surgical —
-   you're annotating, not rewriting. The filesystem procedure below is for
-   its local work artifacts. For an external context, hand off the proposed
-   amendment operations and baseline evidence to conduct under the preceding
+   you're annotating, not rewriting. The local procedure below is for
+   the Split-Horizon work-dir's artifacts. For an external context, hand off the
+   proposed surgical edits and baseline evidence to conduct under the preceding
    revision-check and verification requirements; `fast` does not write
    executive memory directly.
 
-   **Filesystem layout:**
+   **Local layout (Split-Horizon work-dir — `local-repo` `.ai/work/` or
+   `local-traceless` `~/.jaiba/work/<repo-slug>-<sha12(R)>/contexts/<ctx>/`):**
    - **`tasks.md`** — append the new task to the phase it belongs to,
      already checked, with the next free `T-NNN` ID (never renumber
      existing tasks) and tagged so it's traceable as an out-of-band
@@ -134,21 +142,27 @@ report the known outcome; never claim an unverified update succeeded.
      **Gate.** Pass.
      ```
 
-   **External memory surface (`MSV-005`):**
-   When recording an approved unplanned adjustment to an active plan:
-   - **Surfaces with `executive-journal` capability:**
-     Emit targeted `patch` operations rather than requesting a monolithic full rewrite:
-     - **Task changes:**
-       - Adding a task: `add-task{after: "<anchor>", block: "<task-block>"}`. The anchor `after` is an existing task ID (e.g. `T-013`) or heading. The block contains the checked task line with next free `T-NNN` ID.
-       - Modifying an existing planned task: `amend-task{id: "<T-NNN>", block: "<modified-block>"}`.
-     - **Plan amendments:**
-       - Appending to existing section: `append-to-section{heading: "Plan amendments", content: "..."}` with the dated amendment bullet.
-       - Inserting the section if absent: `append-section{after: "<anchor-heading>", heading: "Plan amendments", content: "..."}`.
-     - **Walkthrough:**
-       - `append-entry{content: "<Out-of-band change block>"}`.
-   - **Surfaces lacking `patch` (legacy 1.0.x adapters):**
-     If the resolved surface lacks `patch`, hand off the full updated object to conduct's single-writer update path with:
-     `efficiency-warning: full-update-without-patch`.
+   **External memory surface:**
+   There is no legacy journal, no delta chain, and no codec. After the
+   developer confirms, `fast` hands `conduct` the approved amendment as
+   proposed **direct surgical edits** plus the pre-read revision/fingerprint
+   baseline; conduct (sole executive writer) applies them:
+   - **Task changes:** insert the new checked task in place in the tasks
+     object — locally a surgical `.md` insertion after its anchor task line;
+     on an external `observation-store`, `mem_update(find, replace)` whose
+     `find` is the unique anchor line and whose `replace` re-emits it plus the
+     new task block (fails closed unless `find` occurs exactly once). The block
+     contains the checked task line with the next free `T-NNN` ID.
+   - **Modify an existing planned task:** same exactly-once partial edit
+     against that task's current block.
+   - **Plan amendments:** append the dated amendment bullet (creating the
+     section if absent) to the plan object by the same partial-edit route.
+   - **Walkthrough:** append the Out-of-band change block to the walkthrough
+     object by the same route.
+   Conduct verifies per contract §7 (structured ACK for routine edits; full
+   readback for approved `external` artifacts) and never performs a monolithic
+   rewrite when a surgical edit expresses the change. A `1.x` surface refuses
+   writes as `unsupported-version` and routes to offline migration.
 
 4. **Suggest a commit.** A `fast` adjustment mid-plan usually folds
    into the current phase's WIP commit. Suggest either amending the
@@ -189,12 +203,11 @@ spin up a parallel plan around it. Instead:
 
    - **Fold it into the active plan as a new phase.** The work joins
      the plan explicitly: hand off to the `conduct` chain scoped
-     to the addition — it designs the phase, appends tasks to `tasks`
-     (on `executive-journal` surfaces, using `add-task` ops; on filesystem,
-     to `tasks.md`; new `T-NNN` tasks, `depends on:` the appropriate phases), and
-     records a dated bullet via `append-to-section{heading: "Plan amendments", content: "..."}`
-     (or `append-section{after, heading, content}`) describing
-     the scope extension. The developer approves the amended design
+     to the addition — it designs the phase and appends tasks to `tasks`
+     by direct surgical edits (locally in the work-dir's `tasks.md`; on an
+     external observation-store via native partial `find`/`replace`; new
+     `T-NNN` tasks, `depends on:` the appropriate phases), and records a
+     dated Plan amendments bullet describing the scope extension. The developer approves the amended design
      before any of it executes. Choose this when the new work shares
      the plan's subject and can ride its checkpoints.
 

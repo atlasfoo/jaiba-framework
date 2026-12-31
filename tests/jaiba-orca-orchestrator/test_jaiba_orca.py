@@ -369,7 +369,7 @@ class OrcaCliTestCase(unittest.TestCase):
             "expected_head": "31d44ca",
             "memory_surface": {
                 "surface": "filesystem",
-                "contract_version": "1.1.0",
+                "contract_version": "2.0.0",
                 "project_id": "prj-c4e91b7a2d06",
                 "context_id": "ctx-8f2a71e04c3b",
             },
@@ -856,6 +856,10 @@ class BuildSpecTests(OrcaCliTestCase):
             "project-id",
             "context-id",
             "~/.jaiba/memory/bindings/",
+            "~/.jaiba/work/",
+            "Coordinator-owned executive storage",
+            "contract: jaiba-memory-surface 2.0.0",
+            "Git provenance only; not a memory-surface journal head",
             "jaiba-init",
             "conduct",
             ".ai/work/",
@@ -870,6 +874,55 @@ class BuildSpecTests(OrcaCliTestCase):
             "Placement: this machine (local), the user named it.",
         ):
             self.assertIn(snippet, spec)
+
+    def test_memory_surface_contract_defaults_to_2_0_0_and_bans_jaiba_work(self) -> None:
+        """Omitted contract_version defaults to 2.0.0; the preamble bans ~/.jaiba/work/ writes."""
+        base_surface = {
+            "surface": "filesystem",
+            "project_id": "prj-c4e91b7a2d06",
+            "context_id": "ctx-8f2a71e04c3b",
+        }
+        envelope = self.write_envelope(memory_surface=dict(base_surface))
+        output = self.root / "spec-default.md"
+        self.assert_ok(
+            [
+                "build-spec",
+                "--envelope",
+                str(envelope),
+                "--output",
+                str(output),
+                "--tasks-file",
+                str(self.write_tasks()),
+            ]
+        )
+        spec = output.read_text(encoding="utf-8")
+        self.assertIn("contract: jaiba-memory-surface 2.0.0", spec)
+        self.assertIn("~/.jaiba/work/", spec)
+        self.assertIn("Coordinator-owned executive storage", spec)
+        self.assertIn("Git provenance only; not a memory-surface journal head", spec)
+        self.assertNotIn("jaiba-memory-surface 1.1.0", spec)
+
+        # An explicit contract_version is preserved verbatim (no silent rewrite).
+        legacy = self.write_envelope(
+            name="envelope-explicit.json",
+            memory_surface={**base_surface, "contract_version": "2.1.0"},
+        )
+        legacy_output = self.root / "spec-explicit.md"
+        self.assert_ok(
+            [
+                "build-spec",
+                "--envelope",
+                str(legacy),
+                "--output",
+                str(legacy_output),
+                "--tasks-file",
+                str(self.write_tasks()),
+            ]
+        )
+        self.assertIn(
+            "contract: jaiba-memory-surface 2.1.0",
+            legacy_output.read_text(encoding="utf-8"),
+        )
 
     def test_secret_owned_path_is_blocked(self) -> None:
         envelope = self.write_envelope(owned_paths=[".env"])

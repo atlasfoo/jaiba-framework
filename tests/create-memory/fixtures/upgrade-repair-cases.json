@@ -1,6 +1,6 @@
 {
   "fixture_kind": "upgrade_repair_cases",
-  "purpose": "Test audit, profile preservation, dropping host locks, stdlib scripts/journal generation, incremental conformance, and multi-host reinstall in upgrade/repair mode (MSV-009).",
+  "purpose": "Test the 1.x -> 2.0.0 upgrade/repair: alien gate, contrasted-profile preservation, removal of executive-journal/agent-relay/Base64 wrappers and host locks, contract-version 2.0.0 (never verified), isolated re-verification and confirmed multi-host reinstall (MSV2-002).",
   "steps": [
     {
       "step": 1,
@@ -66,41 +66,71 @@
       "name": "diff_and_patch",
       "actions": [
         {
+          "action": "remove_executive_journal_and_codec",
+          "remove": [
+            "executive-journal (exec-base/exec-delta/context-head)",
+            "agent-relay codecs",
+            "Base64/JSON wrappers on UTF-8 backends",
+            "host-prefixed tool names",
+            "active-procedure-reference"
+          ],
+          "rule": "2.0.0 patch removes the 1.x journal and codec; plain UTF-8 Markdown only"
+        },
+        {
           "action": "drop_host_locks",
-          "remove_fields": ["active-procedure-reference", "persisted_absolute_install_path"],
-          "retain_fields": ["procedure-provenance"],
+          "remove_fields": [
+            "active-procedure-reference",
+            "persisted_absolute_install_path"
+          ],
+          "retain_fields": [
+            "procedure-provenance"
+          ],
           "rule": "Do not persist active-procedure-reference or session install path; retain procedure-provenance as historical record"
         },
         {
           "action": "canonical_mcp_tools",
-          "transform_requires": {"before": "mcp__engram__mem_save", "after": "mcp:engram"},
-          "transform_mapping": {"published_tool_name": "mem_save"}
-        },
-        {
-          "action": "archetype_and_scripts",
-          "archetype": "record-store",
-          "scripts_generation": {
-            "language": "Python 3 stdlib only",
-            "pip_packages": 0,
-            "transport_mode": "agent-relay",
-            "canonical_subcommands": ["encode", "decode", "delta", "materialize", "render", "binding-path", "cost", "batch-prepare", "batch-verify"]
+          "transform_requires": {
+            "before": "mcp__engram__mem_save",
+            "after": "mcp:engram"
+          },
+          "transform_mapping": {
+            "published_tool_name": "mem_save"
           }
         },
         {
+          "action": "archetype_and_scripts",
+          "archetype": "observation-store",
+          "scripts_generation": {
+            "language": "Python 3 stdlib only",
+            "pip_packages": 0,
+            "transport_mode": null,
+            "agent_relay": 0,
+            "base64_wrapping": false,
+            "note": "No agent-relay codec and no Base64/JSON envelope on UTF-8 backends; pure local or local-cli/local-http I/O only"
+          },
+          "executive_capable": true,
+          "executive_storage_default": "local-traceless"
+        },
+        {
           "action": "contract_bump",
-          "contract_version": "1.1.0",
+          "contract_version": "2.0.0",
           "conformance_status": "unverified",
-          "rule": "Bump to 1.1.0 does not automatically certify; incremental conformance must pass"
+          "rule": "Bump to 2.0.0 never sets conformance-status verified; isolated 2.0.0 conformance and the Efficiency Gate must pass"
         }
       ]
     },
     {
       "step": 4,
-      "name": "incremental_conformance",
+      "name": "isolated_conformance_2_0_0",
       "checks": [
-        {"name": "patch_atomic_semantics", "status": "verified"},
-        {"name": "codec_determinism", "status": "verified"},
-        {"name": "efficiency_gate_5_sdd_scenarios", "status": "verified"}
+        {
+          "name": "plain_markdown_no_codec",
+          "status": "verified"
+        },
+        {
+          "name": "efficiency_gate_orientation_task_edit_closure",
+          "status": "verified"
+        }
       ],
       "overall_conformance_status": "verified"
     },
@@ -108,9 +138,18 @@
       "step": 5,
       "name": "multi_host_reinstallation",
       "ssot_root": "~/.jaiba",
-      "discover_hosts": ["~/.jaiba", "~/.claude", "~/.config/opencode"],
-      "disabled_hosts_untouched": ["~/.cursor"],
-      "user_selection": ["~/.jaiba", "~/.claude"],
+      "discover_hosts": [
+        "~/.jaiba",
+        "~/.claude",
+        "~/.config/opencode"
+      ],
+      "disabled_hosts_untouched": [
+        "~/.cursor"
+      ],
+      "user_selection": [
+        "~/.jaiba",
+        "~/.claude"
+      ],
       "expected_targets": [
         "~/.jaiba/skills/mock-kv-adapter",
         "~/.claude/skills/mock-kv-adapter"
@@ -118,5 +157,7 @@
       "collision_handling": "move to mock-kv-adapter.bak-20261107T150000",
       "readback": "verified"
     }
-  ]
+  ],
+  "contract_version": "2.0.0",
+  "target_contract_version": "2.0.0"
 }

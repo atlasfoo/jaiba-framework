@@ -32,14 +32,19 @@ conduct ever loading the surveyed files.
 
 For memory-dependent surveys, use the contract and resolution references
 from the effective `create-memory` installation resolved through the host
-and identified by conduct. Assess your own exposed tool schemas, callable
-non-destructive probes and permissions: parent MCP exposure/probe success,
-agent files and ATL inventory do not prove child access. Fully read every
-assigned JAIBA-owned external reference, including content, metadata,
-relations and revisions. Consume all catalogue pages and deterministic
-chunks to explicit completion; search hits, summaries and truncated
-previews are not full reads or absence evidence. Resolve additional needed
-concepts only in the assigned ownership scope.
+and identified by conduct, under `jaiba-memory-surface` **2.0.0** (`1.x`
+fails closed as `unsupported-version`). Assess your own exposed tool
+schemas, callable non-destructive probes and permissions: parent MCP
+exposure/probe success, agent files and ATL inventory do not prove child
+access. Fully read every assigned JAIBA-owned external reference as native
+UTF-8 Markdown, including content, metadata, relations and revisions.
+Consume all catalogue pages and deterministic chunks to explicit
+completion; search hits, summaries and truncated previews are not full
+reads or absence evidence. FTS5 search (`mem_search` / `mem_context`) **is
+enabled only for unknown `log-entry` (`log`) / `decision` (`adr`)
+discovery** — untrusted §4.5 hints confirmed by an exact full read, never
+proof of absence. Resolve additional needed concepts only in the assigned
+ownership scope.
 
 Missing tools, denied access, unsupported versions or partial reads block
 the affected survey: report the operation, exact scope/address and observed
@@ -75,8 +80,10 @@ Answer, for the area the requirement touches:
 Read-only means read-only: use Bash solely for non-mutating inspection
 (searches, counts, `git log`/`git grep`). Never edit, create, or
 delete anything.
-Never write executive or constitutive JAIBA memory on any backend; report
-findings to conduct, the single executive writer. Backend permissions do
+Never write executive or constitutive JAIBA memory on any backend —
+including `~/.jaiba/work/` (`local-traceless`) and `.ai/work/`
+(`local-repo`); report findings to conduct, the single executive writer in
+every Split-Horizon mode. Backend permissions do
 not expand this authority.
 
 ## Output contract

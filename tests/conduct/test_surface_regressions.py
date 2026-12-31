@@ -94,6 +94,7 @@ class SurfaceRegressionTests(unittest.TestCase):
                 (work / "tasks.md").write_text("- [x] T-001\n")
                 (work / "walkthrough.md").write_text("evidence\n")
                 (work / "demo-summary.md").write_text("English summary\n")
+                (work / ".gitignore").write_text("*\n!.gitignore\n")
                 env = dict(os.environ, JAIBA_ARCHIVE_FILESYSTEM="1", JAIBA_ARCHIVE_SERIALIZED="1")
                 for mode in ("prepare", "archive"):
                     result = subprocess.run(
@@ -101,13 +102,124 @@ class SurfaceRegressionTests(unittest.TestCase):
                         cwd=root, env=env, capture_output=True, text=True,
                     )
                     self.assertEqual(result.returncode, 0, result.stderr)
+                    if mode == "prepare":
+                        prepared = (work / "demo-summary.md").read_text()
+                        self.assertIn("contract jaiba-memory-surface 2.0.0", prepared)
+                        self.assertNotIn("contract jaiba-memory-surface 1.1.0", prepared)
+                        self.assertNotIn("contract jaiba-memory-surface 1.0.0", prepared)
                     TRACE.append({"scenario": "filesystem-archive", "layout": marker, "operation": mode,
                                   "argv": [mode, "demo", "project-fixture", "context-fixture"],
                                   "result": result.stdout.strip()})
                 log = root / ".ai/memory/log/2026-10-01-demo.md"
                 self.assertTrue(log.is_file())
-                self.assertIn("English summary", log.read_text())
+                log_text = log.read_text()
+                self.assertIn("English summary", log_text)
+                self.assertIn("contract jaiba-memory-surface 2.0.0", log_text)
+                self.assertFalse((work / "plan.md").exists())
                 self.assertFalse((work / "tasks.md").exists())
+                self.assertFalse((work / "walkthrough.md").exists())
+                self.assertFalse((work / "demo-summary.md").exists())
+                self.assertTrue((work / ".gitignore").is_file())
+
+    def _seed_and_prepare_archive(self, root: Path, env: dict[str, str]) -> tuple[Path, Path]:
+        work = root / ".ai/work"
+        work.mkdir(parents=True)
+        (root / ".ai/memory").mkdir()
+        (root / ".ai/memory/index.md").write_text("fixture\n")
+        (work / "plan.md").write_text("created: 2026-10-01\n")
+        (work / "tasks.md").write_text("- [x] T-001\n")
+        (work / "walkthrough.md").write_text("evidence\n")
+        (work / "demo-summary.md").write_text("English summary\n")
+        (work / ".gitignore").write_text("*\n!.gitignore\n")
+        result = subprocess.run(
+            ["bash", str(ARCHIVE), "prepare", "demo", "project-fixture", "context-fixture"],
+            cwd=root, env=env, capture_output=True, text=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        summary = work / "demo-summary.md"
+        self.assertIn("contract jaiba-memory-surface 2.0.0", summary.read_text())
+        return work, summary
+
+    def test_archive_resumes_1_1_0_receipt_and_validates_contract_versions(self):
+        env = dict(os.environ, JAIBA_ARCHIVE_FILESYSTEM="1", JAIBA_ARCHIVE_SERIALIZED="1")
+
+        for version in ("1.1.0", "1.0.0"):
+            with self.subTest(case=f"resume-{version}-summary"), tempfile.TemporaryDirectory(prefix="jaiba-archive-", dir=SCRATCH) as td:
+                root = Path(td)
+                work, summary = self._seed_and_prepare_archive(root, env)
+                original = summary.read_text()
+                self.assertEqual(original.count("contract jaiba-memory-surface 2.0.0"), 1)
+                summary.write_text(original.replace("contract jaiba-memory-surface 2.0.0",
+                                                    f"contract jaiba-memory-surface {version}", 1))
+                result = subprocess.run(
+                    ["bash", str(ARCHIVE), "archive", "demo", "project-fixture", "context-fixture"],
+                    cwd=root, env=env, capture_output=True, text=True,
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                log = root / ".ai/memory/log/2026-10-01-demo.md"
+                self.assertTrue(log.is_file())
+                self.assertIn(f"contract jaiba-memory-surface {version}", log.read_text())
+                self.assertFalse((work / "plan.md").exists())
+                self.assertFalse((work / "tasks.md").exists())
+                self.assertFalse((work / "walkthrough.md").exists())
+                self.assertFalse(summary.exists())
+                self.assertTrue((work / ".gitignore").is_file())
+                TRACE.append({"scenario": "filesystem-archive-resume", "receipt_contract": version,
+                              "mode": "summary", "result": result.stdout.strip()})
+
+        with self.subTest(case="resume-1.1.0-interrupted-from-log"), tempfile.TemporaryDirectory(prefix="jaiba-archive-", dir=SCRATCH) as td:
+            root = Path(td)
+            work, summary = self._seed_and_prepare_archive(root, env)
+            legacy_payload = summary.read_text().replace("contract jaiba-memory-surface 2.0.0",
+                                                         "contract jaiba-memory-surface 1.1.0", 1)
+            log = root / ".ai/memory/log/2026-10-01-demo.md"
+            log.parent.mkdir(parents=True, exist_ok=True)
+            log.write_text(legacy_payload)
+            (work / "plan.md").unlink()
+            summary.unlink()
+            result = subprocess.run(
+                ["bash", str(ARCHIVE), "archive", "demo", "project-fixture", "context-fixture"],
+                cwd=root, env=env, capture_output=True, text=True,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("contract jaiba-memory-surface 1.1.0", log.read_text())
+            self.assertFalse((work / "tasks.md").exists())
+            self.assertFalse((work / "walkthrough.md").exists())
+            self.assertTrue((work / ".gitignore").is_file())
+            TRACE.append({"scenario": "filesystem-archive-resume", "receipt_contract": "1.1.0",
+                          "mode": "interrupted-log-recovery", "result": result.stdout.strip()})
+
+        for bad_version in ("1.2.0", "2.1.0", "3.0.0"):
+            with self.subTest(case=f"reject-{bad_version}"), tempfile.TemporaryDirectory(prefix="jaiba-archive-", dir=SCRATCH) as td:
+                root = Path(td)
+                work, summary = self._seed_and_prepare_archive(root, env)
+                summary.write_text(summary.read_text().replace("contract jaiba-memory-surface 2.0.0",
+                                                               f"contract jaiba-memory-surface {bad_version}", 1))
+                result = subprocess.run(
+                    ["bash", str(ARCHIVE), "archive", "demo", "project-fixture", "context-fixture"],
+                    cwd=root, env=env, capture_output=True, text=True,
+                )
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("invalid receipt contract/binding", result.stderr)
+                self.assertFalse((root / ".ai/memory/log/2026-10-01-demo.md").exists())
+                for retained in ("plan.md", "tasks.md", "walkthrough.md", "demo-summary.md", ".gitignore"):
+                    self.assertTrue((work / retained).is_file(), retained)
+
+        with self.subTest(case="reject-2.0.0-vs-1.1.0-existing-log"), tempfile.TemporaryDirectory(prefix="jaiba-archive-", dir=SCRATCH) as td:
+            root = Path(td)
+            work, summary = self._seed_and_prepare_archive(root, env)
+            log = root / ".ai/memory/log/2026-10-01-demo.md"
+            log.parent.mkdir(parents=True, exist_ok=True)
+            log.write_text(summary.read_text().replace("contract jaiba-memory-surface 2.0.0",
+                                                       "contract jaiba-memory-surface 1.1.0", 1))
+            result = subprocess.run(
+                ["bash", str(ARCHIVE), "archive", "demo", "project-fixture", "context-fixture"],
+                cwd=root, env=env, capture_output=True, text=True,
+            )
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("closing receipt changed: .ai/memory/log/2026-10-01-demo.md", result.stderr)
+            for retained in ("plan.md", "tasks.md", "walkthrough.md", "demo-summary.md", ".gitignore"):
+                self.assertTrue((work / retained).is_file(), retained)
 
     def test_external_context_reads_update_and_revision_conflict(self):
         store = ExternalStore()

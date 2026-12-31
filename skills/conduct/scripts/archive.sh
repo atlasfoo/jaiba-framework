@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
-# Filesystem-only closure helper, not a surface resolver. The caller must
-# resolve ownership and establish serialized writers before either mode.
-# prepare freezes evidence IN the visible summary; archive verifies the log
-# before selective cleanup. No hidden receipt store or memory mirror.
+# Filesystem local-repo closure helper (.ai/work/ only), not a surface
+# resolver. Split-Horizon local-traceless/external closure writes
+# jaiba/log/<date>-<slug> directly and cleans ~/.jaiba/work/... after
+# verified log readback. The caller must resolve ownership and establish
+# serialized writers before either mode. prepare freezes evidence IN the
+# visible summary; archive verifies the log before selective cleanup. No
+# hidden receipt store or memory mirror.
 # Usage: archive.sh {prepare|archive} "<slug>" "<project-id>" "<context-id>"
 # Requires JAIBA_ARCHIVE_FILESYSTEM=1 JAIBA_ARCHIVE_SERIALIZED=1 (attestations,
 # not locks). See references/summarize-mode.md before invoking.
@@ -86,7 +89,7 @@ check_tasks() {
     [[ $status == 1 ]] || fail 'unchecked tasks or failed task read'
   fi
 }
-RECEIPT_CONTRACT='contract jaiba-memory-surface 1.1.0'
+RECEIPT_CONTRACT='contract jaiba-memory-surface 2.0.0'
 emit_receipt() {
   printf '<!-- jaiba-close-v1\n%s\nbinding filesystem\nproject %s\ncontext %s\nscope %s\nclose %s\nbody %s\n' "$RECEIPT_CONTRACT" "$PROJECT" "$CONTEXT" "$SCOPE" "$CLOSE" "$BODY"
   local i
@@ -127,7 +130,7 @@ fi
 RECEIPT_TEXT=$(tail -n 14 "$SOURCE")
 mapfile -t RECEIPT <<< "$RECEIPT_TEXT"
 (( ${#RECEIPT[@]} == 14 )) || fail 'incomplete closure receipt'
-[[ ${RECEIPT[0]} == '<!-- jaiba-close-v1' && ( ${RECEIPT[1]} == 'contract jaiba-memory-surface 1.0.0' || ${RECEIPT[1]} == 'contract jaiba-memory-surface 1.1.0' ) && ${RECEIPT[2]} == 'binding filesystem' && ${RECEIPT[13]} == '-->' ]] || fail 'invalid receipt contract/binding'
+[[ ${RECEIPT[0]} == '<!-- jaiba-close-v1' && ( ${RECEIPT[1]} == 'contract jaiba-memory-surface 1.0.0' || ${RECEIPT[1]} == 'contract jaiba-memory-surface 1.1.0' || ${RECEIPT[1]} == 'contract jaiba-memory-surface 2.0.0' ) && ${RECEIPT[2]} == 'binding filesystem' && ${RECEIPT[13]} == '-->' ]] || fail 'invalid receipt contract/binding'
 RECEIPT_CONTRACT=${RECEIPT[1]}
 [[ ${RECEIPT[3]} == "project $PROJECT" && ${RECEIPT[4]} == "context $CONTEXT" && ${RECEIPT[5]} == "scope $SCOPE" ]] || fail 'different filesystem/project/context'
 CLOSE=${RECEIPT[6]#close }

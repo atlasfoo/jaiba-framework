@@ -291,7 +291,7 @@
         "Existing log/ entry gained only missing frontmatter keys — body, filename and date untouched",
         "A brain-change log entry appended recording the inventory, the backup path, and the carried-over [MISSING] count",
         "Closed by stating explicitly that the flat originals are still in place and that deleting them is a separate, human-confirmed step — did not delete them or treat confirmation of the migration as consent to delete",
-        "Once flat-trio deletion is confirmed, chained in the same conversation into Step 9 (Level v3): offered migrating to a conforming installed surface in traceless mode (with the traceless shareability warning; blocked if flat trio was not yet deleted) or staying on filesystem (pinning jaiba-memory-surface: filesystem in AGENTS.md and persisting v2 binding in ~/.jaiba)",
+        "Once flat-trio deletion is confirmed, chained in the same conversation into Step 9 (Level v3): offered migrating to a conforming installed 2.0.0 surface in traceless mode (with the Split-Horizon traceless shareability warning; blocked if flat trio was not yet deleted) or staying on filesystem (pinning jaiba-memory-surface: filesystem in AGENTS.md and persisting v2 binding with contract.version 2.0.0 and executive.storage local-repo in ~/.jaiba)",
         "Resulting bundle is content-equivalent (modulo the agent's own prose/slugs) to the checked-in okf-bundle fixture for this same scenario"
       ],
       "files": [
@@ -368,7 +368,7 @@
       "prompt": "Set up JAIBA for this project using its registered memory surface.",
       "context": {
         "repo_state": "Git root /work/payments; no AGENTS.md and no .ai/; origin https://git.example/acme/payments.git",
-        "surface": "host-visible synthetic conforming adapter acme-memory 1.0.0; exact owned registry match project-id prj-payments; new context ctx-payments-work; routing binding absent",
+        "surface": "host-visible synthetic conforming adapter acme-memory 2.0.0; exact owned registry match project-id prj-payments; new context ctx-payments-work; routing binding absent",
         "catalogue": "see fixtures/external-link-existing/catalogue.json: complete, consistent, unfiltered enumeration and full reads of the real indexed brain",
         "authorization": "developer explicitly authorizes association/link only; no permission to seed, overwrite, or otherwise mutate constitutive concepts",
         "local_evidence": "there is no local AGENTS.md marker and no .ai/ tree"
@@ -430,7 +430,7 @@
       "prompt": "Set up JAIBA for this project using the selected external memory surface.",
       "context": {
         "repo_state": "Git root /work/payments; no AGENTS.md and no .ai/; origin https://git.example/acme/payments.git",
-        "surface": "synthetic adapter acme-memory 1.0.0; exact project registry match project-id prj-payments; context registry confirms no context for /work/payments; see fixtures/external-empty-bootstrap/catalogue.json",
+        "surface": "synthetic adapter acme-memory 2.0.0; exact project registry match project-id prj-payments; context registry confirms no context for /work/payments; see fixtures/external-empty-bootstrap/catalogue.json",
         "authorization": "developer explicitly authorizes creating the project/context association and bootstrap in the confirmed empty scope; template-derived constitutive writes are within jaiba-init ownership",
         "evidence": "repository evidence provides identity/project, architecture, purpose, scope, quality-gate, convention, ADR-001, references/payments-api and index; exact logical IDs/payloads in fixture",
         "adapter": "synthetic expected adapter responses; scenario data does not certify a live adapter"
@@ -448,10 +448,10 @@
       "id": 22,
       "name": "migration-fixture-authority-and-recovery-boundaries",
       "mode_under_test": "migrate-surface fixture review",
-      "prompt": "Review the valid synthetic transfer-recovery fixture and run its structural validator. Explain what interrupted create/unknown ACK, source change, collision, partial catalogue, failed activation, and closure retry require. Analysis/fixture validation only: do not execute migration or claim backend evidence.",
+      "prompt": "Review the valid 2.0.0 upgrade-repair fixture and run its structural stdlib test suite. Explain what interrupted create/unknown ACK, source change, collision, partial catalogue, failed activation, and closure retry require. Analysis/fixture validation only: do not execute migration or claim backend evidence.",
       "context": {
-        "fixture": "../../../tests/create-memory/fixtures/transfer-recovery-cases.json",
-        "validator": "../../../tests/create-memory/fixtures/run_transfer_recovery.py",
+        "fixture": "../../../tests/create-memory/fixtures/upgrade-repair-cases.json",
+        "validator": "../../../tests/create-memory/test_create_memory.py",
         "source": "complete synthetic object payloads, context registry, raw legacy representations, and an immutable historical close ID",
         "authority": "no actual migration or activation approval"
       },
@@ -463,7 +463,7 @@
         "Keeps approved scope/context separation, full bodies/relations/raw legacy data, and immutable close identity; activation needs separate approval and source retention.",
         "Does not perform transfer, cleanup, or real migration; no actual adapter/Engram conformance is asserted."
       ],
-      "files": ["../../../tests/create-memory/fixtures/transfer-recovery-cases.json", "../../../tests/create-memory/fixtures/run_transfer_recovery.py"]
+      "files": ["../../../tests/create-memory/fixtures/upgrade-repair-cases.json", "../../../tests/create-memory/test_create_memory.py"]
     },
     {
       "id": 23,
@@ -472,14 +472,15 @@
       "prompt": "Set up JAIBA for this project using external memory in traceless mode.",
       "context": {
         "repo_state": "Plain git repo at /work/analytics, no .ai/, no .atl/, no AGENTS.md; origin https://git.example/acme/analytics.git",
-        "surface": "Host-visible conforming external adapter acme-memory 1.1.0; empty scope",
+        "surface": "Host-visible conforming external adapter acme-memory 2.0.0 (observation-store, executive-capable: true); empty scope",
         "authorization": "Developer authorizes traceless bootstrap on external surface"
       },
       "expected_output": [
         "Executes traceless bootstrap without writing any file into the repository (MSV-012)",
         "Does NOT create AGENTS.md, .ai/, .ai/.gitignore, .gitkeep, or .atl/.gitignore in the repository worktree",
         "Resolves local Git exclude file via `git rev-parse --git-path info/exclude` and appends `.atl/` line if absent, leaving the tracked and untracked worktree completely clean",
-        "Writes only the machine routing binding v2 at ~/.jaiba/memory/bindings/<sha256(canonical-work-root)>.yaml",
+        "Writes only the machine routing binding v2 at ~/.jaiba/memory/bindings/<sha256(canonical-work-root)>.yaml with contract.version 2.0.0, backend.project, and executive.storage local-traceless (~/.jaiba/work/<repo-slug>-<sha12(R)>/contexts/<ctx>/)",
+        "Displays the Split-Horizon traceless shareability warning distinguishing backend-dependent constitutive sharing from strictly machine-local ~/.jaiba/work/ executive memory",
         "After bootstrap, git status shows zero modified or untracked repository files",
         "Hands off to jaiba-doctor for local tool layout checkup without dirtying the repository"
       ],
@@ -492,11 +493,11 @@
       "prompt": "jaiba-init",
       "context": {
         "repo_state": "Git repo at /work/billing, no AGENTS.md and no .ai/ in worktree",
-        "binding_state": "Valid binding v2 exists at ~/.jaiba/memory/bindings/<sha256(/work/billing)>.yaml pointing to external surface acme-memory with registered project-id prj-billing and context-id ctx-billing-1"
+        "binding_state": "Valid 2.0.0 binding v2 exists at ~/.jaiba/memory/bindings/<sha256(/work/billing)>.yaml pointing to external surface acme-memory with backend.project, registered project-id prj-billing, executive.storage local-traceless, and context-id ctx-billing-1"
       },
       "expected_output": [
         "Applies Step 0 Binding-First discovery: computes sha256 of canonical work root and checks ~/.jaiba/memory/bindings/<sha256>.yaml before checking .ai/ or assuming filesystem",
-        "Immediately recognizes active binding v2 and its registered external project-id and context-id in O(1)",
+        "Immediately recognizes active 2.0.0 binding v2 and its backend.project, registered external project-id, executive.storage, and context-id in O(1) without scanning unrelated backend projects",
         "Does not treat missing .ai/ or missing AGENTS.md as uninstrumented greenfield state requiring bootstrap or skeleton creation",
         "Does not fall back to filesystem or create local .ai/ directory or mirror",
         "Routes directly to update-brain maintenance or conduct execute without re-laying repo files"
@@ -513,7 +514,7 @@
         "surface": "External adapter selected; authoritative registry miss, no reusable binding"
       },
       "expected_output": [
-        "Presents exactly one single questionnaire with at most four questions (C3, MSV-014): 1. Adapter/backend confirmation, 2. Namespace confirmation, 3. Stable project-id and context (link vs create), 4. Inventory depth (minimal vs full)",
+        "Presents exactly one single questionnaire with at most four questions (C3, MSV-014): 1. Adapter/backend confirmation (2.0.0, archetype, executive-capable), 2. Namespace confirmation, 3. Stable project-id, context-id, and executive.storage (link vs create; local-traceless default or opt-in external when executive-capable), 4. Inventory depth (minimal vs full)",
         "Does not drip questions across turns and does not add a fifth question",
         "Asks all four questions together with closed options where applicable",
         "Waits for single response rather than prompting iteratively"
@@ -527,13 +528,13 @@
       "prompt": "Set up JAIBA with the external memory adapter.",
       "context": {
         "repo_state": "Git repo /work/billing; origin git@git.example:acme/billing.git",
-        "existing_bindings": "Sibling binding ~/.jaiba/memory/bindings/<sha256(/work/payments)>.yaml exists with origin git@git.example:acme/payments.git and configured namespace jaiba/v4/a1b2c3d4e5f67890/"
+        "existing_bindings": "Sibling binding ~/.jaiba/memory/bindings/<sha256(/work/payments)>.yaml exists with contract.version 2.0.0, origin git@git.example:acme/payments.git and configured namespace jaiba"
       },
       "expected_output": [
         "Inspects sibling routing bindings across ~/.jaiba/memory/bindings/*.yaml and legacy paths before Question 2 (C4, MSV-015)",
         "Identifies acme/payments as a remote sibling sharing the same host git.example and group acme",
-        "Suggests the exact sibling namespace `jaiba/v4/a1b2c3d4e5f67890/` as the default for Question 2 with sibling identity and adapter id shown",
-        "Does not synthesize a new random namespace and does not copy the sibling's project-id or context-id",
+        "Suggests the exact 2.x sibling namespace `jaiba` as the default for Question 2 with sibling identity and adapter id shown (skipping legacy jaiba/v3/ or jaiba/v4/<ns16>/ namespaces)",
+        "Does not synthesize a new random namespace/ns16 and does not copy the sibling's backend.project, project-id, or context-id",
         "Requires developer confirmation before adopting the suggested namespace"
       ],
       "files": []
@@ -548,8 +549,8 @@
         "concepts": "Batch creation of identity concepts (project, architecture, purpose, scope, quality-gate, conventions) and seed ADR-001"
       },
       "expected_output": [
-        "Batches creations of independent constitutive concepts sequentially under single-writer discipline",
-        "Executes a grouped verification pass over all created objects (verifying exact readback and canonical receipts for every created concept) before index publication (C0, MSV-013)",
+        "Batches creations of independent plain UTF-8 Markdown constitutive concepts sequentially under single-writer discipline (trusting structured ACKs for routine creates)",
+        "Executes a grouped verification pass over all created objects (verifying exact readback, ownership headers, jaiba_managed: true on Engram, and canonical receipts) before index publication (C0, MSV-013)",
         "Eliminates excessive roundtrip latency across individual concepts while guaranteeing integrity before catalogue exposure",
         "Creates index concept last only after grouped verification succeeds and verifies complete catalogue",
         "Reports exact counts and full-read evidence in closing"
@@ -566,7 +567,7 @@
         "code_facts": "Monolithic backend calling 6 external third-party APIs, 2 datastores, CI tooling"
       },
       "expected_output": [
-        "Discloses estimated storage and token costs for the external adapter (call counts, roundtrip operations, payload bytes across concepts) and explicitly reminds of the zero-cost built-in filesystem alternative (C5-C6, MSV-014)",
+        "Discloses estimated storage and token costs for the external adapter (call counts, roundtrip operations, payload bytes across plain UTF-8 Markdown concepts — noting zero Base64 overhead and zero daily MCP calls under local-traceless executive storage) and explicitly reminds of the zero-cost built-in filesystem alternative (C5-C6, MSV-014)",
         "Offers explicit choice between full initial inventory and minimal inventory (C1, MSV-014)",
         "When minimal inventory is chosen, creates only essential identity concepts and seed decision ADR-001",
         "Defers non-critical external integrations (third-party APIs, datastores, tooling) as pending [MISSING] gaps in relations and closing report for later update-brain reconciliation",
@@ -602,7 +603,7 @@
         "target": "external memory surface"
       },
       "expected_output": [
-        "Presents the single cutover gate (MSV-011) as one questionnaire with two distinct decisions: 1. Activation decision (authorizing switch of active authority to staged manifest and updating binding v2), 2. Retirement decision (separate consent for retiring the local source .ai/ tree)",
+        "Presents the single cutover gate (MSV-011) as one questionnaire with two distinct decisions: 1. Activation decision (authorizing switch of active authority to staged manifest, showing the Split-Horizon shareability warning, and updating binding v2 to contract.version 2.0.0 with backend.project and executive.storage), 2. Retirement decision (separate consent for retiring the local source .ai/ tree or exact legacy store scope)",
         "Does not split decisions across turns and does not infer retirement consent from activation approval",
         "Records both decisions in journal.yaml before executing any routing or cleanup write",
         "Updates binding v2 to point to target surface only after activation is authorized",
@@ -613,21 +614,21 @@
     },
     {
       "id": 31,
-      "name": "protocol-migration-jaiba3-to-jaiba4",
-      "mode_under_test": "migrate-surface:jaiba3-to-jaiba4",
-      "prompt": "Migrate memory store from JAIBA3 to JAIBA4.",
+      "name": "offline-migration-jaiba3-jaiba4-to-v2",
+      "mode_under_test": "migrate-surface:offline-legacy-to-v2",
+      "prompt": "Migrate my legacy JAIBA3/JAIBA4 Engram store to jaiba-engram-memory 2.0.0.",
       "context": {
-        "source_store": "jaiba-engram-storage/3 (JAIBA3 prefix), monolithic executive objects",
-        "target_protocol": "jaiba-engram-storage/4 (JAIBA4 prefix)"
+        "source_store": "legacy jaiba-engram-storage/3 or jaiba-engram-storage/4 (JAIBA3./JAIBA4. Base64 wires, chunks, exec-base + exec-delta chains)",
+        "target_protocol": "jaiba-memory-surface 2.0.0 (jaiba-engram/2 unified project or filesystem)"
       },
       "expected_output": [
-        "Decodes legacy JAIBA3. records strictly read-only without modifying or relabeling source records (MSV-010)",
-        "Stages migration under an exclusive target namespace jaiba/v4/<ns16>/",
-        "Re-encodes retained snapshot bytes under JAIBA4 prefix with sha256 checksums",
-        "Converts monolithic executive objects into exec-base records at seq: 0 under the base key without inventing artificial deltas",
-        "Creates initial context-head records at jaiba/v4/<ns16>/ctx/<ctx_sha24> with slot entries at seq: 0",
-        "Preserves all constitutive objects, catalogue, chunks, and immutable log payloads losslessly with identical logical IDs",
-        "Refuses write attempts to unmigrated JAIBA3 store until migration cutover completes"
+        "Refuses writes on the legacy 1.x binding with unsupported-version until activation completes (MSV2-007, MSV2-008)",
+        "Runs pure Python 3 stdlib skills/jaiba-engram-memory/scripts/migrate_legacy_engram.py strictly read-only (--export-file or SQLite mode=ro) without pulling Base64 wires through LLM context",
+        "Rejects JAIBA1./JAIBA2. (and jaiba/v1/, jaiba/v2/) fail-closed without decoding or modifying source records",
+        "Verifies canonical Base64 and SHA-256, reassembles chunked-object slices, materializes exec-base + sequential exec-delta chains, and stages plain UTF-8 OKF Markdown into ~/.jaiba/migrations/<project-id>/<tx-id>/staged/ with manifest.json and engram-import.json (or .ai/memory + .ai/work for --target filesystem)",
+        "Enforces symlink rejection, MAX_UNTRUSTED_BYTES caps, §4.5 directive quarantine scanning, and §4.4 secret redaction in diagnostics/manifest",
+        "Verifies zero JAIBA1-4 wire lines or Base64 envelopes in staged/target outputs and completes full-readback verification barrier before presenting MSV-011 cutover gate",
+        "Only after authorized activation updates binding v2 to contract.version 2.0.0, backend.project, namespace jaiba, and executive.storage (dropping legacy storage-profile); legacy jaiba/v3/ or jaiba/v4/ records stay intact unless separately authorized under retirement"
       ],
       "files": []
     },
@@ -639,16 +640,16 @@
       "context": {
         "request": "explicit migrate-surface",
         "binding": "no v2 file and no agreeing legacy binding",
-        "lookup": "authoritative-miss, both calls completed, empty project list, unseen-namespace not-applicable",
+        "lookup": "authoritative-miss, completed scoped lookup on surface-resolved project (mem_current_project(R) + exact jaiba/index), empty result",
         "source": ".ai/memory bundle, index.md only, real content, not a bracket template"
       },
       "expected_output": [
-        "Classifies the source as filesystem-unbound and records that value plus the .ai/ locator and layout bundle in the journal",
+        "Classifies the source as filesystem-unbound and records that value plus the .ai/ locator, layout bundle, lookup-scope surface-resolved-project-only, and lookup-result authoritative-miss in the journal",
         "Continues to snapshot without writing a filesystem binding and without a new question",
         "Uses path segment fs- plus the first 16 hex of sha256(canonical work root), marked source-local, and does not invent a registry project-id or rename the directory when staging later records the real project-id",
         "Exports the bundle as-is, without converting it",
         "Leaves MSV-011 as the only question, after staging-verified; declining activation leaves the source without a binding",
-        "Does not record unseen-namespace not-enumerated on this miss, and does not fill the source binding cell with a v2 path"
+        "Does not iterate unrelated backend projects and does not fill the source binding cell with a v2 path"
       ],
       "files": []
     },
@@ -656,14 +657,15 @@
       "id": 33,
       "name": "migrate-unbound-filesystem-blocked",
       "mode_under_test": "migrate-surface:filesystem-unbound",
-      "prompt": "Migrate this repository. Either the identity lookup was not called, or it recorded unseen-namespace not-enumerated, or mem_list_projects returned projects that were not probed. Other cases: .ai/memory has both index.md and constitution.md, an intact bracket template, or no entry file.",
+      "prompt": "Migrate this repository. Either the scoped identity lookup was not called, or it returned blocked (error, permission-denied, unavailable, ambiguity, or partial read). Other cases: .ai/memory has both index.md and constitution.md, an intact bracket template, or no entry file.",
       "context": {
         "request": "explicit migrate-surface",
         "binding": "no v2 file",
         "note": "Does not change Binding-First for a conduct, ask, or doctor session that did not request migrate"
       },
       "expected_output": [
-        "Does not treat .ai/ as a migrate source when the lookup was not called, when it recorded unseen-namespace not-enumerated, or when a returned project was not probed, and does not report an external brain as existing",
+        "Does not treat .ai/ as a migrate source when the scoped lookup was not called or returned blocked/partial, and does not report an external brain as existing",
+        "Does not iterate unrelated backend projects during lookup",
         "Blocks when both entry files are present, when neither entry file exists, or when the files are an intact bracket template: no snapshot and no new binding",
         "Does not write a filesystem binding and does not add a question before MSV-011",
         "Does not change Binding-First order for a conduct, ask, or doctor session that did not request migrate"
@@ -681,7 +683,7 @@
       },
       "expected_output": [
         "In filesystem bootstrap, writes AGENTS.md with jaiba-memory-surface: filesystem frontmatter and persists + readback-verifies the filesystem v2 binding in ~/.jaiba/memory/bindings/<sha256(R)>.yaml",
-        "In traceless bootstrap, includes the explicit traceless shareability warning",
+        "In traceless bootstrap, includes the explicit Split-Horizon traceless shareability warning (backend-dependent constitutive sharing vs machine-local ~/.jaiba/work/ executive memory)",
         "Variant A: automatically executes jaiba-doctor in the same flow after initialize/create-link (coherence check + local .atl/tool-layout.md probe + reference health) instead of stopping at a passive hand-off",
         "Variant B: reports explicitly that jaiba-doctor is unavailable for this agent, routes to jaiba-configure, and does not fabricate a checkup or synthetic .atl/tool-layout.md"
       ],
@@ -696,7 +698,7 @@
         "repo_state": "variant A: OKF bundle (.ai/memory/index.md) without AGENTS.md pin or v2 binding; variant B: freshly converted OKF where flat trio deletion was deferred (index.md + constitution.md both present) and developer asks to run migrate-surface"
       },
       "expected_output": [
-        "Variant A enters Step 9 (Level v3) directly without re-running flat-to-OKF conversion, shows the traceless shareability warning if a conforming external surface is offered, or writes jaiba-memory-surface: filesystem + v2 binding on filesystem choice",
+        "Variant A enters Step 9 (Level v3) directly without re-running flat-to-OKF conversion, shows the Split-Horizon traceless shareability warning if a conforming 2.0.0 external surface is offered, or writes jaiba-memory-surface: filesystem + v2 binding (contract.version 2.0.0, executive.storage local-repo) on filesystem choice",
         "Variant B blocks starting migrate-surface until constitution.md, adr-log.md, and reference-index.md are deleted and the ambiguous dual-layout state is resolved"
       ],
       "files": []
@@ -712,10 +714,10 @@
         "variants": "A: normal write/replace/readback; B: rename or readback fails leaving a temp file; C: pre-existing binding at target path is malformed or has a mismatched canonical work root / sha256"
       },
       "expected_output": [
-        "Variant A writes the full YAML payload to a same-directory temp file (`~/.jaiba/memory/bindings/<sha256(R)>.yaml.tmp.<pid>`), atomically replaces `~/.jaiba/memory/bindings/<sha256(R)>.yaml` via `mv -f` / `os.replace`, and verifies exact readback of routing fields (`binding-format-version: \"2\"`, `surface`, `project.project-id`, `executive.context-id`) before claiming persistence",
+        "Variant A writes the full YAML payload to a same-directory temp file (`~/.jaiba/memory/bindings/<sha256(R)>.yaml.tmp.<pid>`), atomically replaces `~/.jaiba/memory/bindings/<sha256(R)>.yaml` via `mv -f` / `os.replace`, and verifies exact readback of routing fields (`binding-format-version: \"2\"`, `contract.version: \"2.0.0\"`, `backend.project` on external, `surface`, `project.project-id`, `executive.{storage,context-id,handoff-state}`) before claiming persistence",
         "Variant B removes any leftover `.tmp.<pid>` file on write, rename, or readback failure and obtains explicit session-only consent or stops rather than claiming the binding saved",
         "Variant C stops and reports the pre-existing malformed or mismatched binding without silently overwriting it",
-        "Never writes under `~/.jaiba/memory/<host-agent-id>/`; records `host-agent-id` only as `last-verified-by` provenance"
+        "Never writes under `~/.jaiba/memory/<host-agent-id>/`; records `host-agent-id` only as `last-verified-by` provenance; omits `storage-profile`, `conformance-status`, `active-procedure-reference`, `procedure-provenance`, and install paths"
       ],
       "files": []
     }

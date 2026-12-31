@@ -1,0 +1,66 @@
+{
+  "fixture_kind": "split_horizon_cases",
+  "contract_version": "2.0.0",
+  "contract_id": "jaiba-memory-surface",
+  "purpose": "Verify Split-Horizon executive storage (contract section 5) and the optional push/pull handoff (MSV2-003).",
+  "modes": [
+    {
+      "storage": "local-traceless",
+      "locator": "~/.jaiba/work/<repo-slug>-<sha12(R)>/contexts/<ctx>/",
+      "repo_files": 0,
+      "default_for": ["observation-store"],
+      "notes": "Zero repository files; distinct worktrees keep separate contexts sharing constitutive memory."
+    },
+    {
+      "storage": "local-repo",
+      "locator": ".ai/work/",
+      "default_for": ["filesystem (document-tree)"],
+      "notes": "Filesystem surface default."
+    },
+    {
+      "storage": "external",
+      "locator": "jaiba/work/<ctx>/{prd,plan,tasks,walkthrough}",
+      "requires": "executive-capable: true",
+      "opt_in_only": true,
+      "notes": "Opt-in only; executive-capable false fails with missing-capability and no write."
+    }
+  ],
+  "archetype_defaults": [
+    {"archetype": "document-tree", "executive_capable": true, "default_storage": "local-repo", "allowed": ["local-repo", "local-traceless", "external"]},
+    {"archetype": "observation-store", "executive_capable": true, "default_storage": "local-traceless", "allowed": ["local-traceless", "local-repo", "external"]},
+    {"archetype": "semantic-fact-store", "executive_capable": false, "default_storage": "local", "allowed": ["local-traceless", "local-repo"]},
+    {"archetype": "unknown", "executive_capable": null, "default_storage": null, "allowed": [], "expected": "blocked"}
+  ],
+  "handoff_cases": [
+    {
+      "id": "push-then-local-resume-without-pull",
+      "archetype": "observation-store",
+      "steps": ["push contexts/<ctx>/* externally", "handoff-state: handed-off"],
+      "resume_without_pull_expected": "conflict"
+    },
+    {
+      "id": "push-then-pull",
+      "archetype": "document-tree",
+      "steps": ["push", "handoff-state: handed-off", "pull hydrates verbatim", "handoff-state: active"],
+      "expected_handoff_state": "active",
+      "payload": "plain UTF-8 Markdown, verbatim, no codec transforms"
+    },
+    {
+      "id": "push-semantic-fact-store",
+      "archetype": "semantic-fact-store",
+      "executive_capable": false,
+      "expected": "missing-capability",
+      "expected_write": false
+    },
+    {
+      "id": "multi-worktree-contexts",
+      "steps": ["worktree A binds context ctx-a", "worktree B binds context ctx-b"],
+      "expected": "separate contexts/<ctx>/ roots sharing constitutive memory; one active context-id per worktree"
+    },
+    {
+      "id": "traceless-not-synced",
+      "storage": "local-traceless",
+      "expected": "no cross-machine sync guarantee; ~/.jaiba/work/ stays local until push"
+    }
+  ]
+}

@@ -4,22 +4,29 @@ Decompose the approved design into an executable work graph. End
 state: the selected executive context holds full `tasks` and a
 `walkthrough` stub from `assets/tasks-template.md` and
 `assets/walkthrough-template.md`, and `execute` can start. Filenames below
-are shorthand for those logical objects; only filesystem maps them into
-`.ai/work/`.
+are shorthand for those logical objects, mapped by `executive.storage` in
+binding v2: `.ai/work/` (`local-repo`),
+`~/.jaiba/work/<repo-slug>-<sha12(R)>/contexts/<ctx>/` (`local-traceless`),
+or opt-in `external` executive objects (e.g., `jaiba/work/<ctx>/*`).
 
 ## Preconditions
 
-- Resolve the v2 binding and complete executive catalogue, then `render`
-  the selected `plan` with persisted `status: approved` (and full `prd` at
-  spec depth, with its original criteria YAML). No approved plan ⇒ back to
-  `spec`. A search hit, summary, truncated preview or chat approval is not
-  an approved plan. Ambiguity, failed reads or an unresolved context block
-  this phase; do not inspect a local plan as external fallback.
+- Resolve the v2 binding (`contract.version: "2.0.0"`; `1.x` fails closed
+  as `unsupported-version`), confirm `executive.handoff-state` is not
+  `handed-off` (which stops with `conflict` until `pull`), and complete
+  the executive catalogue, then exact-read the selected `plan` with
+  persisted `status: approved` (and full `prd` at spec depth, with its
+  original criteria YAML) as native UTF-8 Markdown. No approved plan ⇒
+  back to `spec`. A search hit, summary, truncated preview or chat
+  approval is not an approved plan. Ambiguity, failed reads or an
+  unresolved context block this phase; do not inspect a local plan as
+  external fallback.
 - The **`quality-gate`** and **`convention`** concepts resolve and are
   readable — this is the phase that copies gate commands and TDD
   posture into `tasks.md`, so `execute` never needs the brain for
   them again. Resolve exact addresses from the selected constitutive
-  catalogue and `render` the concepts. Do not search for them.
+  catalogue and exact-read the concepts as Markdown. Do not search for
+  them.
   **Filesystem only:** use the bundle index or supported legacy flat
   mapping without migration, per the effective `create-memory` filesystem
   reference, preserving Level 1 / Level 2 migration notices (`jaiba-contract.md` §1).
@@ -101,10 +108,10 @@ chronology. Each phase:
 
 ## Flow
 
-1. **`render` `plan`** (and `prd` when present) by exact address and
-   retain revisions and heads. Verify approval and citation targets using
-   `spec-mode.md § Citing the brain`; no search hit or preview substitutes
-   for content.
+1. **Exact-read `plan`** (and `prd` when present) by exact address as
+   native UTF-8 Markdown and retain revisions. Verify approval and
+   citation targets using `spec-mode.md § Citing the brain`; no search hit
+   or preview substitutes for content.
 2. **Read the `quality-gate` and `convention` concepts** (resolved as
    in the preconditions); copy the Phase Gate and Plan Gate commands
    **verbatim** into `tasks.md § Gate Commands` (the actual CLI
@@ -142,26 +149,28 @@ chronology. Each phase:
    coverage without inventing PRD criteria or changing the `covers: —`
    convention.
 5. **Create `tasks`** from the template; **create the walkthrough stub**
-   from its template in this context only. Those first writes are `create`:
-   they are the bases. Check exact authoritative absence first; existing
-   work is not overwritten or regenerated. Conduct remains the single
-   executive writer; delegates only report and do not `patch`. Apply
-   canonical pre-read/revision checks, mutation receipts and exact complete
-   `render` readback, preserving unknown metadata/relations. Partial or
-   unknown outcomes block handoff: reconcile exact addresses before
-   retrying, never recreate an already-created object or switch contexts
-   to bypass a clash. Keep the complete template body, frontmatter and
-   task/criteria schemas; only citations/locators vary by surface. Record
-   gate source addresses and revisions alongside copied commands without
-   altering the commands.
-   Later amendments of an existing `tasks` object use `patch`, not a
-   regenerated file: `add-task` to append a new `T-NNN` block, `amend-task`
-   to replace one existing block in place. There is no `remove-task`. Do
-   not renumber, and do not drop another ID inside an `amend-task` block.
-   `check` / `uncheck` belong to `execute`, not to this phase's graph
-   edit. On `1.0.x`, apply those ops locally and `update` the complete
-   object with `efficiency-warning: full-update-without-patch`. A 1.1
-   surface that should `patch` and does not is `missing-capability`.
+   from its template in this context only. Those first writes are
+   `create`. Check exact authoritative absence first; existing work is not
+   overwritten or regenerated. Conduct remains the single executive writer
+   across all storage modes (`local-repo` `.ai/work/`, `local-traceless`
+   `~/.jaiba/work/<repo-slug>-<sha12(R)>/contexts/<ctx>/`, and opt-in
+   `external`); delegates only report and never write executive files or
+   invoke surface mutations. Apply pre-read revision checks and retain
+   mutation receipts (`ack` for routine creates; mandatory full readback
+   for approved `external` artifacts), preserving unknown metadata and
+   relations. Partial or unknown outcomes block handoff: reconcile exact
+   addresses before retrying, never recreate an already-created object or
+   switch contexts to bypass a clash. Keep the complete template body,
+   frontmatter and task/criteria schemas; only citations/locators vary by
+   surface. Record gate source addresses and revisions alongside copied
+   commands without altering the commands.
+   Later amendments of an existing `tasks` object use surgical partial
+   edits (native file edits locally, or `find`/`replace` on opt-in
+   `external` `observation-store`, failing closed on `0` or `>1` match),
+   not a regenerated file: append a new `T-NNN` block or amend one
+   existing block in place. Never remove a task ID, renumber, or drop
+   another ID inside an edit. Checkbox toggles belong to `execute`, not to
+   this phase's graph edit.
 6. **Show the graph summary** (phases, task count, any long
    dependency chains) and confirm the developer is ready to execute.
    This is a light confirmation, not a second approval gate — the
@@ -183,5 +192,5 @@ chronology. Each phase:
 - **Uncovered criteria.** A PRD criterion no task covers will fail
   `validate` at the end — catch it here where it's cheap.
 - **Regenerating tasks for an amended plan from scratch.** Amend the
-  graph with `add-task` and `amend-task`: keep completed task IDs, append
-  new ones, adjust edges. Never renumber.
+  graph surgically: keep completed task IDs, append new `T-NNN` blocks,
+  adjust edges. Never renumber.
