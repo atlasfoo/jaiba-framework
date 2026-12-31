@@ -1,7 +1,7 @@
 ---
 name: jaiba-init
 description: "Project-scoped JAIBA setup and constitutive memory maintenance on the resolved surface (jaiba-memory-surface 2.0.0). Preserves filesystem bootstrap, legacy layouts, and Split-Horizon executive storage. Traceless onboarding omits AGENTS.md and .ai/, saving only binding v2. Links verified brains, populates concepts, applies approved ADRs, migrates legacy 1.x stores offline, and fixes drift; machine setup belongs to jaiba-configure."
-version: 4.1.1
+version: 4.2.0
 author: atlasfoo<iscomejia15@outlook.com>
 requires:
   - git

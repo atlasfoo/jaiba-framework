@@ -1,5 +1,18 @@
 # CHANGELOG
 
+## v4.2.0 (2026-12-31)
+
+### Feat
+
+- **memory**: jaiba-memory-surface 2.0.0 with native Markdown and Split-Horizon
+
+### Fix
+
+- **memory**: close adversarial review findings
+- **ask,fast**: read local work without a catalogue and flag handed-off copies
+- **ask,fast**: locate executive artifacts by executive.storage
+- **ask**: look up the active PRD in the Split-Horizon work-dir
+
 ## v4.1.1 (2026-12-13)
 
 ### Fix

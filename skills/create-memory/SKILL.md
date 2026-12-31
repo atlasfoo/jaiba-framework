@@ -1,7 +1,7 @@
 ---
 name: create-memory
 description: Create a JAIBA memory-surface adapter skill for a user-selected backend and its real tools, or upgrade/repair an existing 1.x adapter to jaiba-memory-surface 2.0.0. Use when the user asks to build, adapt, or modernize a memory adapter, connect JAIBA memory to a backend, or generate and install a memory-surface skill. Interviews an authorized scope, contrasts a backend profile by finite experiment, classifies its archetype, derives the minimal UTF-8 Markdown mapping, generates the package, grades conformance with a measured Efficiency Gate, and installs only on confirmation. Not ordinary memory saving, data migration, service setup, or backend activation.
-version: 4.1.1
+version: 4.2.0
 author: atlasfoo<iscomejia15@outlook.com>
 requires:
   - git

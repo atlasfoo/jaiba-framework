@@ -1,7 +1,7 @@
 ---
 name: jaiba-engram-memory
 description: "Optional first-party JAIBA memory-surface adapter for Engram MCP using direct UTF-8 Markdown observations (no Python runtime codec, no Base64, no executive journal). Consult when explicitly reviewing, validating, or operating a selected jaiba-engram-memory surface: mem_current_project + mem_session_start resolution, semantic jaiba/* topic keys with title=topic_key, topic_key-only jaiba/index with {host,path} identity, compact mem_search exact topic_key lookup, legacy jaiba/v3|v4 detection, mem_update(find, replace) partial edits, Split-Horizon storage (default local-traceless) with hash-checked jaiba/work/registry push/pull, immutable logs, and selective closure. Not ordinary Engram bookkeeping, auto-install, migration, or activation. Contract jaiba-memory-surface 2.0.0; archetype observation-store; executive-capable true."
-version: 4.1.1
+version: 4.2.0
 author: atlasfoo<iscomejia15@outlook.com>
 category: memory-surface
 adapter-id: jaiba-engram-memory
