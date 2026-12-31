@@ -102,16 +102,18 @@ relations block confident claims; surface them as such.
 
 ### Active PRD
 
-On filesystem, the PRD, when it exists, is an executive artifact next to the plan:
+On a local surface, the PRD, when it exists, is an executive artifact next to
+the plan, in the same Split-Horizon work-dir (`local-repo` → `.ai/work/`;
+`local-traceless` → `~/.jaiba/work/<repo-slug>-<sha12(R)>/contexts/<ctx>/`):
 
-1. **`.ai/work/PRD.md` exists?** Read it — its acceptance criteria
+1. **`PRD.md` exists in the work-dir?** Read it — its acceptance criteria
    schema (`<PREFIX>-NNN`, happy/sad) is what "coverage" questions are
    really about. Cross-check `plan.md § Covered criteria` and the
    `covers:` fields in `tasks.md` when the question is "is this
    covered?".
 2. **No `PRD.md` but a plan exists?** The work is at `design` depth —
    deliberately no PRD. Say so; the plan's Objective carries the why.
-3. **Neither?** There is no active work in this checkout. For *past* work, the
+3. **Neither in the work-dir?** There is no active work in this context. For *past* work, the
     `.ai/memory/log/` entries are the record.
 
 On an external surface, locate the PRD via the deterministic path (binding `v2` → catalogue → exact logical ID `prd` → direct Markdown read; never via `mem_search`). Report no PRD only when a complete catalogue/read
