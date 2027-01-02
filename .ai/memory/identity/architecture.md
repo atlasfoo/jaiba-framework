@@ -3,7 +3,7 @@ type: architecture
 title: "Architecture"
 description: "Skill-based agentic framework: declarative Markdown skills, no traditional application layers or runtime service."
 tags: [identity, architecture, stack]
-updated: "2026-11-08"
+updated: "2027-01-01"
 ---
 
 # Architecture
@@ -17,25 +17,30 @@ updated: "2026-11-08"
 - **Architecture style:** Skill-based agentic framework. The unit of
   delivery is a `SKILL.md` (frontmatter + instructions) plus its
   `assets/` (templates), `references/` (loaded on demand), `scripts/`
-  (verification shell scripts and stdlib helpers) and `evals/` (eval fixtures).
+  (verification shell scripts and stdlib helpers) and a declarative
+  `evals/evals.json`. Python suites and fixtures are not distributed: they
+  live in `tests/<skill>/`
+  ([ADR-023](../decisions/023-distribution-verification-split.md)).
   There is no running service and no traditional layering (MVC/hexagonal/clean) —
   the "runtime" is the AI coding agent interpreting the skill at
   invocation time.
 - **Primary language:** Agent Skills (Markdown) for the skills
   themselves; Bash for verification/toolchain scripts
-  (`skills/*/scripts/*.sh`); Python 3 (standard library only) for package
-  codecs and surface helper CLIs (`skills/*/scripts/*.py`).
+  (`skills/*/scripts/*.sh`); Python 3 (standard library only) for
+  helper CLIs and the offline memory migrator (`skills/*/scripts/*.py`) and
+  for the test suites.
 - **Primary framework:** The Agent Skills convention (`SKILL.md` +
   `requires:`/`tags:` frontmatter). Built and dogfooded against Claude
   Code; the shipped subagent battery is deliberately model-agnostic
   (no hardcoded `model:` — see
   [ADR-007](../decisions/007-global-repo-local-setup-split.md)) so the
   framework is not tied to one vendor.
-- **Persistence:** Local repository files (`.ai/memory/` constitutive,
-  `.ai/work/` executive) or external pluggable memory surfaces governed by
-  `jaiba-memory-surface` 1.1.0 ([ADR-013](../decisions/013-pluggable-memory-surfaces-architecture.md),
-  [ADR-014](../decisions/014-pluggable-memory-surfaces-v1-1-architecture.md))
-  supporting document-tree or record-store archetypes and traceless operation.
+- **Persistence:** Plain Markdown governed by `jaiba-memory-surface` 2.0.0
+  ([ADR-013](../decisions/013-pluggable-memory-surfaces-architecture.md),
+  [ADR-024](../decisions/024-native-markdown-split-horizon-memory.md)).
+  Constitutive memory lives in `.ai/memory/` or on an external surface;
+  executive work lives in `.ai/work/`, in `~/.jaiba/work/` on the machine, or,
+  opt-in, on the surface.
 - **Key packages:** None — no traditional package manifest. The one
   external skill dependency this repo vendors (`skill-creator`) is
   tracked in `skills-lock.json` and installed via the `npx skills`

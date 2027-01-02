@@ -1,13 +1,13 @@
 ---
 type: reference
 title: "commitizen"
-description: Computes the framework's single version from Conventional Commits and keeps skills/*/SKILL.md, skillset.txt's ref:, and README.md in lockstep via .cz.toml's version_files.
+description: Computes the framework's single version from Conventional Commits and keeps skills/*/SKILL.md, skillset.txt's ref:, README.md, and the pinned schema URLs in lockstep via .cz.toml's version_files.
 tier: workflow
 kind: tooling
 role: —
 resource: "CLI `cz` (installed in CI via `uv tool install commitizen==4.18.1`) / config at `.cz.toml`"
 tags: [tooling, release, versioning]
-updated: "2026-09-18"
+updated: "2027-01-01"
 ---
 
 # commitizen
@@ -22,13 +22,15 @@ computing and propagating the framework's single version.
 
 ## How the project uses it
 
-`.cz.toml` pins the initial baseline `version = "2.1.0"`,
+`.cz.toml` holds the current `version`,
 `version_scheme = "semver2"`, `tag_format = "v$version"`, and
-`update_changelog_on_bump = true`. Its `version_files` keeps three
+`update_changelog_on_bump = true`. Its `version_files` keeps four
 things in lockstep on every bump: every `skills/*/SKILL.md`'s
 `^version:` line, `skills/jaiba-configure/assets/skillset.txt`'s
-`^ref:` line, and `README.md`'s `jaiba-framework#v` pinned install
-line. `.github/workflows/bump.yml` (see
+`^ref:` line, `README.md`'s `jaiba-framework#v` pinned install
+line, and every schema URL with `jaiba-framework/v<version>` in
+`jaiba-configure`, `jaiba-orca-orchestrator`, `conduct` and `README.md`
+([ADR-023](../decisions/023-distribution-verification-split.md)). `.github/workflows/bump.yml` (see
 [references/github-actions.md](github-actions.md)) runs
 `cz --no-raise 21 bump --yes` on every push to `master` and pushes the
 resulting commit and tag — see

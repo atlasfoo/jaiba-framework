@@ -3,7 +3,7 @@ type: index
 title: "JAIBA Framework — memory index"
 description: "Entry point to this repository's constitutive memory."
 tags: [index]
-updated: "2026-12-08"
+updated: "2027-01-01"
 ---
 
 # JAIBA Framework — Memory Index
@@ -71,16 +71,19 @@ story.
 - [ADR-020 — Global machine SSOT (~/.jaiba/) and multi-host projection](decisions/020-global-ssot-multi-host-projection.md) — Replaces standalone per-agent silos with a ~/.jaiba/ 3-file SSOT (config.yaml, mappings.yaml, conduct.yaml + conduct.schema.json), Option A ~/.agents/skills/ skillset, and stdlib jaiba_ssot.py projection/migration across N >= 1 enabled hosts.
 - [ADR-021 — Multi-agent orchestration, jaiba-orchestrator-surface, and atomic v2 bindings](decisions/021-multi-agent-orchestration-and-atomic-bindings.md) — Defines declarative jaiba-orchestrator-surface 1.0.0 and the 4-rung dispatch ladder, retires cross-agent-bridge and tier-affinity into ~/.jaiba/conduct.yaml while preserving mono-agent zero-config and trust invariants, and enforces atomic temp + rename v2 bindings.
 - [ADR-022 — First-party optional orchestrator adapters, scoped host caveats, and subagent self-repair](decisions/022-first-party-orchestrator-adapters-and-self-repair.md) — Distributes optional first-party orchestrator adapters (jaiba-orca-orchestrator) outside skillset.txt without auto-activation or ADR-012 exemption, splits host caveats into subagents vs. session scopes with Antigravity tools: projection and Draft 2020-12 raw GitHub schemas, and adds jaiba-configure:probe self-repair, per-model effort exclusions, and sanitized upstream issue drafts.
+- [ADR-023 — Distribution/verification split and scanner-driven hardening](decisions/023-distribution-verification-split.md) — Distributed skills ship only declarative evals/evals.json; suites and fixtures live in tests/<skill>/, schema URLs are pinned to the release tag, and skills.sh scanner findings are fixed at the source.
+- [ADR-024 — Native Markdown memory surfaces with Split-Horizon executive storage](decisions/024-native-markdown-split-horizon-memory.md) — jaiba-memory-surface 2.0.0 stores plain Markdown through the backend's own tools, keeps executive work machine-local by default, and hands it between machines with push/pull checked against a per-machine baseline.
 
 ## `reference`
 
 One file per external surface.
 
 - [Agent model discovery (CLI and ACP)](references/model-discovery.md) — Versioned host CLI docs and ACP schemas guide safe model catalog discovery for `jaiba-configure`; catalogs do not prove inference success.
-- [Engram MCP external memory surface](references/engram-mcp.md) — Model Context Protocol interface for persistent memory; provides bounded tool surface for the optional jaiba-engram-memory adapter under the JAIBA4 protocol.
+- [Engram MCP external memory surface](references/engram-mcp.md) — Model Context Protocol server for persistent memory; backend of the optional jaiba-engram-memory adapter, which stores plain Markdown under jaiba/* keys (jaiba-engram/2).
 - [OKF v0.1 (Open Knowledge Format)](references/okf-v0-1.md) — Draft spec this framework's concept-bundle memory layout borrows its shape from — not a runtime dependency.
 - [`skills` CLI (`npx skills`)](references/skills-cli.md) — Package manager for Agent Skills; installs/updates this repo's vendored external skills and is how downstream repos adopt JAIBA itself.
-- [commitizen](references/commitizen.md) — Computes the framework's single version from Conventional Commits and keeps skills/*/SKILL.md, skillset.txt's ref:, and README.md in lockstep via .cz.toml's version_files.
+- [skills.sh catalog and security scanners](references/skills-sh.md) — Public catalog that lists this repo's skills and shows third-party audits (Agent Trust Hub, Socket, Snyk); its findings drive hardening of the distributed packages.
+- [commitizen](references/commitizen.md) — Computes the framework's single version from Conventional Commits and keeps skills/*/SKILL.md, skillset.txt's ref:, README.md, and the pinned schema URLs in lockstep via .cz.toml's version_files.
 - [GitHub Actions (release automation)](references/github-actions.md) — Two workflows — bump.yml (push to master, creates a version tag and generated-notes GitHub Release via a GitHub App) and commit-check.yml (PR, validates Conventional Commits) — both with every `uses:` pinned by full commit SHA.
 - [Orca CLI (local orchestration runtime)](references/orca-cli.md) — External CLI for the optional first-party jaiba-orca-orchestrator adapter; provides local multi-agent worker lifecycle, worktree isolation, and message/wait orchestration under jaiba-orchestrator-surface 1.0.0.
 

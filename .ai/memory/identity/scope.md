@@ -3,7 +3,7 @@ type: scope
 title: "Scope"
 description: "The JAIBA skillset, its memory model, and its subagent battery — not any one project built with it."
 tags: [identity, scope, boundaries]
-updated: "2026-12-08"
+updated: "2027-01-01"
 ---
 
 # Scope
@@ -26,13 +26,15 @@ updated: "2026-12-08"
     a skill into a JAIBA knowledge plugin), `create-memory` (generates,
     conforms, upgrades and installs memory-surface adapters).
   - The first-party reference memory surface: `jaiba-engram-memory`
-    (optional adapter implementing protocol `JAIBA4` / `jaiba-engram-storage/4`).
+    (optional adapter for Engram, `jaiba-engram/2`), including the offline
+    migrator for its JAIBA3 and JAIBA4 stores.
   - The first-party optional orchestrator adapter: `jaiba-orca-orchestrator`
     (outside `assets/skillset.txt`, opt-in pinned offer implementing
     `jaiba-orchestrator-surface` 1.0.0 over local Orca CLI).
   - The memory model itself: the concept-bundle and legacy-flat layouts
-    of `.ai/memory/`, the `.ai/work/` executive-memory shape, external
-    surfaces under `jaiba-memory-surface` 1.1.0, and the dual-resolution rule.
+    of `.ai/memory/`, the executive-memory shape and its
+    Split-Horizon locations with `push`/`pull`, external surfaces under
+    `jaiba-memory-surface` 2.0.0, and the dual-resolution rule.
   - The subagent battery: `executor-high/-medium/-low`, `code-analyst`,
     `business-analyst`, `verify`, `researcher` — their invocation contract and
     concurrency policy.

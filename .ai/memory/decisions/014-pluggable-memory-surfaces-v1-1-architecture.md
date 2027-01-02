@@ -3,10 +3,11 @@ type: decision
 id: ADR-014
 title: "Pluggable memory surfaces v1.1 architecture (archetypes, executive journal, portable bindings, and traceless onboarding)"
 description: "Evolves jaiba-memory-surface to 1.1.0: adds document-tree and record-store archetypes, executive journal with O(delta) patch operations, pure Python 3 stdlib package scripts with an Efficiency Gate and upgrade/repair mode, portable binding v2 format with Step 0 Binding-First discovery, and traceless onboarding with a single cutover gate."
-status: accepted
+status: superseded
+superseded-by: "[ADR-024](024-native-markdown-split-horizon-memory.md)"
 date: "2026-11-08"
 tags: [memory, architecture, surfaces, archetypes, journal, engram, traceless]
-updated: "2026-11-08"
+updated: "2027-01-01"
 ---
 
 # ADR-014: Pluggable memory surfaces v1.1 architecture (archetypes, executive journal, portable bindings, and traceless onboarding)
