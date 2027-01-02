@@ -38,6 +38,9 @@ executive:
   work-dir: "<home>/.jaiba/work/<repo-slug>-<sha12>/contexts/<context-id>/"  # local-traceless
   # context-locator: "<sanitized-exact-context-locator>"   # e.g. .ai/work for local-repo
   handoff-state: active                      # active | handed-off
+  # handoff-base:                            # last verified push/pull of this machine
+  #   context-id: "<context-id>"
+  #   objects: {plan: "<norm-sha256>"}
   # role: worker                             # read-only worker link
 provenance:
   consolidated-from: []
@@ -47,7 +50,7 @@ provenance:
 ## Checks Before Writing
 
 - `filesystem`: use the §6 defaults (`built-in`, namespace `filesystem`, `local-repo`, `.ai/work`) and omit `backend`.
-- `executive-capable: false` adapters allow only `local-traceless` or `local-repo`. On `executive-capable: true` adapters, `push`/`pull` uses the resolved work-dir (`executive.work-dir` or `.ai/work/`), compares hashes via the handoff registry, adopts `context-id` on `pull`, and resets `handoff-state: active` on remote closure.
+- `executive-capable: false` adapters allow only `local-traceless` or `local-repo`. On `executive-capable: true` adapters, `push`/`pull` uses the resolved work-dir (`executive.work-dir` or `.ai/work/`), compares hashes against `handoff-base`, refuses `push` while `handed-off`, adopts `context-id` on `pull`, and on remote closure resets `handoff-state: active` and drops `handoff-base`. A missing `handoff-base` is never inferred from the registry.
 - Verify `backend.project` against resolved project + session-start ACK (mismatch = `conflict`).
 - Never store secrets, raw remote URLs, payloads, `conformance-status`, `active-procedure-reference`, `procedure-provenance`, or install paths.
 - Write atomically (`.tmp.<pid>` + rename) and verify by exact readback. Never overwrite a malformed or mismatched binding; a `1.x` contract is `unsupported-version`.

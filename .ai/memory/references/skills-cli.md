@@ -7,7 +7,7 @@ kind: tooling
 role: —
 resource: "CLI `npx skills`"
 tags: [tooling, distribution, skills]
-updated: "2026-09-15"
+updated: "2027-01-01"
 ---
 
 # `skills` CLI (`npx skills`)
@@ -35,12 +35,15 @@ Two directions:
 - **Outbound:** `README.md`'s "Getting Started" section documents this
   as the literal install path for adopting JAIBA itself, always pinned
   to the release tag commitizen maintains —
-  `npx skills add atlasfoo/jaiba-framework#v2.1.0 --skill
+  `npx skills add atlasfoo/jaiba-framework#v<version> --skill
   jaiba-configure -g` — and `npx skills update` as the upgrade path.
   `jaiba-configure`'s own skillset install (`assets/skillset.txt`)
   follows the same `#<ref>` pin (see
   [ADR-009](../decisions/009-first-party-pinned-skillset.md),
   [ADR-011](../decisions/011-commitizen-single-version-source.md)).
+  Before installing, it resolves the tag to a commit with `git ls-remote`
+  and blocks the remote install if it cannot; a clean local checkout at
+  that exact tag is the verified alternative.
 
 ## How to consult it
 

@@ -77,9 +77,9 @@ constitutive editing is authorized beyond append-log.
    concepts and changes to `scope`, `quality-gate` or `sub-unit` when
    warranted. Name the concept by `type:` and preserve citations; only
    `jaiba-init:update-brain` enacts these proposals, under either layout.
-4. **Suggest a final conventional-commit message**, inferred from the work
-   (`feat` / `fix` / `refactor` / `perf` / `chore` / `docs`). Do not run git
-   unasked. Assign a stable close ID before the first append attempt and
+4. **Suggest a final commit message** that follows the project's
+   established commit discipline. Do not run git unasked. Assign a
+   stable close ID before the first append attempt and
    bind the prepared payload to the exact project/context and inventory.
 5. **Present and confirm.** Show the summary and its recoverable proposed
    log address, close ID, scope and exact cleanup inventory (local work
@@ -131,8 +131,9 @@ constitutive editing is authorized beyond append-log.
      handoff registry (`jaiba/work/registry`, or delete the registry if
      empty) with readback verification, and atomically update the `v2`
      binding (`.tmp.<pid>` + rename + exact readback per `resolution.md`
-     §6) to `executive.handoff-state: active` (including when closing a
-     `handed-off` context remotely). If cleanup is `partial` or fails
+     §6) to `executive.handoff-state: active` without
+     `executive.handoff-base` (including when closing a `handed-off`
+     context remotely). If cleanup is `partial` or fails
      verification, leave `executive.handoff-state` unchanged and report
      the pending residuals.
 7. **Report and hand off.** Give the verified log's recoverable address,

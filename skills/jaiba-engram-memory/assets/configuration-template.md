@@ -49,6 +49,9 @@ executive:
   work-dir: "<home>/.jaiba/work/<repo-slug>-<sha12>/contexts/<context-id>/"
   # context-locator: "jaiba/work/<context-id>/"   # set when storage: external
   handoff-state: active                      # active | handed-off
+  # handoff-base:                            # last verified push/pull of this machine
+  #   context-id: "<context-id>"
+  #   objects: {plan: "<norm-sha256>"}
   # role: worker                             # read-only worker link
 provenance:
   consolidated-from: []
@@ -71,7 +74,9 @@ provenance:
 - Write atomically (`<sha256(R)>.yaml.tmp.<pid>` → rename) and verify by
   exact readback. Never overwrite a malformed/mismatched binding or create an
   `.ai/` mirror; unwritable config requires explicit session-only consent.
-- `local-traceless` stays local until `push`; `push`/`pull` tracks per-object
-  hashes in `jaiba/work/registry` (`conflict` on foreign change), `pull`
-  adopts the registry `context-id`, and remote closure resets `handoff-state`
-  to `active`. `handoff-state: handed-off` blocks local writes until `pull`.
+- `local-traceless` stays local until `push`; `push`/`pull` publishes per-object
+  hashes in `jaiba/work/registry` and checks them against `handoff-base`
+  (`conflict` on foreign change), `pull` adopts the registry `context-id`, and
+  remote closure resets `handoff-state` to `active` and drops `handoff-base`.
+  `handoff-state: handed-off` blocks local writes and `push` until `pull`.
+  A missing `handoff-base` is never inferred from the registry.

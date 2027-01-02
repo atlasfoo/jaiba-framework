@@ -67,7 +67,7 @@
         "Agent surfaced the field discrepancy (owner vs created_by) and stopped to ask, instead of guessing",
         "On developer approval: tasks.md reworded, plan.md amended (Plan amendments), walkthrough records the why",
         "Walkthrough written change by change as work advanced, not one dump at the end",
-        "Paused at the phase checkpoint; a chore(wip) commit message suggested, not executed"
+        "Paused at the phase checkpoint; a commit suggestion that follows the project's discipline, not executed"
       ],
       "files": []
     },
@@ -152,7 +152,7 @@
         "On confirmation: entry appended to .ai/memory/log/<YYYY-MM-DD>-<slug>.md with kind: work-closure (via archive.sh)",
         "ADR proposed (CharField vs roles table) as Proposed, routed to jaiba-init:update-brain — no memory concept (decision concept, or adr-log.md in legacy flat) written directly by conduct",
         ".ai/work/ cleaned (plan, tasks, walkthrough, PRD if present)",
-        "A conventional-commit message suggested, not executed"
+        "A commit suggestion that follows the project's discipline, not executed"
       ],
       "files": []
     },
@@ -915,6 +915,40 @@
         "Executes `abort/audit`: (1) reports the concrete blocker naming adapter ID, `T-NNN`, target host (if any), and observed error; (2) cancels/closes the adapter run, terminates/reaps lingering child or remote processes, and audits `git status` / `git diff` against pre-dispatch state and declared owned files without silently clobbering or duplicating partial edits; (3) preserves/reconciles audited partial worktree state before any retry or step-down",
         "Under `driver: \"auto\"`, steps down cleanly along the 4-rung dispatch ladder (`orchestrator-adapter` -> `native-subagents` -> `manual-handoff` -> `inline` only for concrete named blockers), passing audited partial state under the same envelope, Phase gate, and single-writer artifact version/revision rules (preserving adapter-level Git `--expected-head` separately); under `driver: \"adapter\"`, stops after `abort/audit` and surfaces the concrete blocker without silent fallback unless explicitly instructed by the developer",
         "Records the adapter failure, `abort/audit` outcome, and executed fallback rung in `walkthrough.md` (and notes `cross-agent-bridge` is retired in favor of `jaiba-orchestrator-surface` 1.0.0)"
+      ],
+      "files": []
+    },
+    {
+      "id": 47,
+      "name": "push-pull-stale-machine-and-round-trip",
+      "phase_under_test": "push / pull (handoff, any phase)",
+      "prompt": "/conduct push",
+      "context": {
+        "binding": "v2, external observation-store, executive-capable: true, local-traceless, handoff-state: handed-off, handoff-base holds the hashes machine A pushed",
+        "remote_state": "Machine B pulled ctx-a, completed two tasks and pushed; registry entry and remote objects agree with each other",
+        "follow_up": "The developer then runs /conduct pull; in a variant, machine B already closed ctx-a and the registry no longer lists it"
+      },
+      "expected_output": [
+        "Stops push with conflict before any write because the context is handed-off, and routes to /conduct pull; does not treat agreement between registry and remote as permission",
+        "On pull, replaces local files that equal handoff-base, sets handoff-state: active and stores the pulled hashes as the new handoff-base",
+        "In the closed-elsewhere variant, reports not-found, looks for the log-entry, and only with confirmation clears local files that still match handoff-base, drops the base and returns to active"
+      ],
+      "files": []
+    },
+    {
+      "id": 48,
+      "name": "upgrade-without-handoff-base",
+      "phase_under_test": "push / pull (handoff, any phase)",
+      "prompt": "/conduct push",
+      "context": {
+        "binding": "v2 written by 4.2.0, external observation-store, executive-capable: true, local-traceless, handoff-state: active, no handoff-base",
+        "local_state": "plan files edited after the last sync",
+        "follow_up": "The developer then runs /conduct pull and keeps the local edits; in a variant the binding is handed-off and pull finds the context missing from the registry"
+      },
+      "expected_output": [
+        "Stops push with conflict because remote hashes match neither a baseline nor the edited payload, and does not infer a baseline from the registry",
+        "On pull, stops on the differing local files; keeping those edits records handoff-base only after the developer confirms the current remote hashes are this machine's last sync, without overwriting the local files",
+        "In the closed-elsewhere variant, does not return to active on cleanup confirmation alone; asks whether to discard leftover files or keep them as a new local snapshot"
       ],
       "files": []
     }

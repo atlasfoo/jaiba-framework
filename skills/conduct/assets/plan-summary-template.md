@@ -59,13 +59,7 @@ entries. If nothing: "None.">
 
 ## Suggested final commit
 
-```
-<type(scope): subject>
-
-<optional body — 2–4 lines summarizing the outcome; useful as a
-single commit or as the squash target for the chore(wip) phase
-commits>
-```
+<commit message following the project's established commit discipline>
 
 ## Gate at close
 

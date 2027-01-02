@@ -226,6 +226,14 @@ class TestSplitHorizon(unittest.TestCase):
         pull = cases["push-then-pull"]
         self.assertEqual(pull["expected_handoff_state"], "active")
         self.assertIn("verbatim", pull["payload"])
+        stale = cases["stale-machine-push"]
+        self.assertEqual(stale["expected"], "conflict")
+        self.assertFalse(stale["expected_write"])
+        self.assertEqual(cases["round-trip-pull"]["expected_handoff_state"], "active")
+        upgrade = cases["upgrade-without-handoff-base"]
+        self.assertIn("conflict", upgrade["expected"])
+        self.assertFalse(upgrade["expected_write"])
+        self.assertIn("registry", upgrade["baseline"])
         sem = cases["push-semantic-fact-store"]
         self.assertEqual(sem["expected"], "missing-capability")
         self.assertFalse(sem["expected_write"])
@@ -237,6 +245,22 @@ class TestSplitHorizon(unittest.TestCase):
         binding = (SKILL_DIR / "assets/binding-template.md").read_text(encoding="utf-8")
         for token in ("local-traceless | local-repo | external", "handoff-state", '"2.0.0"'):
             self.assertIn(token, binding)
+
+    def test_push_pull_baseline_is_per_machine_everywhere(self) -> None:
+        # The shared registry is rewritten by the other machine, so every document
+        # that defines push/pull must name the per-machine baseline.
+        for rel in (
+            "skills/create-memory/references/memory-surface-contract.md",
+            "skills/create-memory/references/resolution.md",
+            "skills/create-memory/assets/binding-template.md",
+            "skills/conduct/SKILL.md",
+            "skills/conduct/references/summarize-mode.md",
+            "skills/jaiba-engram-memory/SKILL.md",
+            "skills/jaiba-engram-memory/references/engram-mapping.md",
+            "skills/jaiba-engram-memory/assets/configuration-template.md",
+        ):
+            with self.subTest(doc=rel):
+                self.assertIn("handoff-base", (REPO_ROOT / rel).read_text(encoding="utf-8"))
 
 
 class TestScriptsAst(unittest.TestCase):

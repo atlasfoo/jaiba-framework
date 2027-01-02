@@ -3,7 +3,7 @@ type: quality-gate
 title: "Quality Gate"
 description: "Evals and JSON-asset validity, shell-script syntax, description-length, contract lockstep, version lockstep, actions-pinned-by-SHA, injection-fixture probe, orphaned-citation review, and Python stdlib eval suites."
 tags: [identity, quality-gate, verification]
-updated: "2026-12-08"
+updated: "2027-01-01"
 ---
 
 # Quality Gate
@@ -29,8 +29,7 @@ workflow.
 A phase is **not done** until all of these pass. If any fails, fix it
 atomically before moving on.
 
-- **Evals & JSON asset validity:** `jq empty skills/*/evals/evals.json skills/*/assets/*.json skills/jaiba-orca-orchestrator/evals/fixtures/*.json` — every
-  skill's eval fixture file, adapter JSON fixture, and JSON schema/asset
+- **Evals & JSON asset validity:** `jq empty skills/*/evals/evals.json skills/*/assets/*.json tests/jaiba-orca-orchestrator/fixtures/*.json` — every skill's `evals.json`, adapter JSON fixture, and JSON schema/asset
   (`config.schema.json`, `mappings.schema.json`, and `conduct.schema.json` per
   [ADR-020](../decisions/020-global-ssot-multi-host-projection.md) and
   [ADR-022](../decisions/022-first-party-orchestrator-adapters-and-self-repair.md)) must be valid JSON.
@@ -55,6 +54,9 @@ atomically before moving on.
   `.cz.toml`, e.g. `v2.1.0`), so compare those two against `v` +
   `.cz.toml`'s `version`, not against the bare field directly (see
   [ADR-011](../decisions/011-commitizen-single-version-source.md)).
+  Schema URLs (`jaiba-framework/v<version>`) follow the same tag; none may
+  point at `master`
+  ([ADR-023](../decisions/023-distribution-verification-split.md)).
 - **Actions pinned by SHA:** every `uses:` in
   `.github/workflows/*.yml` must carry a 40-hex-char commit SHA, never
   a tag or branch — `grep -hE '^\s*uses:' .github/workflows/*.yml |
@@ -73,13 +75,14 @@ summary and require corrective action before closing.
   'constitution\.md|adr-log\.md|reference-index\.md' skills/ AGENTS.md
   README.md`, reviewed manually — every remaining hit must be
   deliberate (the documented legacy branch, or migration-mapping
-  prose), never a dead live-read path.
+  prose), never a dead live-read path. Same review for the retired 1.x
+  memory terms: `1\.1\.0|executive-journal|JAIBA4|agent-relay`.
 - **Dual-layout regression check:** exercise the `conduct` chain (or
   the relevant skill directly) against both supported `.ai/memory/`
   layouts — a flat-legacy fixture and a concept-bundle fixture — with
   no false-positive breakage warning on the flat one.
 - **Injection fixture probe:** run `check-tools.sh` against
-  `skills/doctor/evals/fixtures/injected-skills/` into a temporary
+  `tests/doctor/fixtures/injected-skills/` into a temporary
   root; the generated `.atl/tool-layout.md` must show a non-zero
   `Rejected (failed validation)` count and must never render any of
   the fixture's malicious values (see
@@ -87,16 +90,14 @@ summary and require corrective action before closing.
 - **No versioned executive artifacts:** `git status --short` shows
   nothing under `.ai/work/` (requires `.ai/.gitignore` to exist and
   cover it).
-- **Python stdlib test suites:** run
-  `python3 -m unittest discover skills/doctor/evals`,
-  `python3 -m unittest discover skills/jaiba-configure/evals`,
-  `python3 -m unittest discover skills/conduct/evals` and
-  `python3 -m unittest discover skills/jaiba-orca-orchestrator/evals` — all
-  must pass (153 tests across `doctor` (12), `jaiba-configure` (48),
-  `conduct` (25), and `jaiba-orca-orchestrator` (68); see
-  [ADR-020](../decisions/020-global-ssot-multi-host-projection.md),
-  [ADR-021](../decisions/021-multi-agent-orchestration-and-atomic-bindings.md), and
-  [ADR-022](../decisions/022-first-party-orchestrator-adapters-and-self-repair.md)).
+- **Clean distribution:** `find skills -path '*/evals/*' -type f -not
+  -name evals.json -not -path '*/__pycache__/*'` must produce no output
+  ([ADR-023](../decisions/023-distribution-verification-split.md)).
+- **Python stdlib test suites:** run `python3 -m unittest discover -s
+  tests/<skill>` for `conduct`, `create-memory`, `doctor`,
+  `jaiba-configure`, `jaiba-engram-memory` and
+  `jaiba-orca-orchestrator` — all must pass. They need only the standard
+  library and work offline; they are independent and can run in parallel.
 
 **Security scan:** none configured — omitted, not `[MISSING]`; this
 repo ships no executable application code for a scanner to analyze.

@@ -115,8 +115,8 @@ Never retry a blind upsert when a write outcome is unknown.
 they are **not** restricted to `execute` and do **not** require
 `status: approved`, `tasks`, or unchecked tasks. Follow that canonical
 procedure (parameterized over resolved work-dir `executive.work-dir` or
-`.ai/work/`, hash-checked via the adapter's handoff registry such as
-`jaiba/work/registry` with `conflict` on foreign changes, `title =
+`.ai/work/`, hash-checked against the binding's `executive.handoff-base`
+with `conflict` on foreign changes or on `push` while `handed-off`, `title =
 topic_key` + exact-key verify before registry/`handoff-state` updates on
 Engram, adopting `context-id` into the `v2` binding on `pull`, and
 returning `missing-capability` with zero writes on `filesystem` or
@@ -180,9 +180,9 @@ blocker**, recorded in the walkthrough; keep delegating unaffected tasks:
 5. **At the phase boundary, append the phase-checkpoint block**
    to the walkthrough: outcome in 3–6 lines, decisions worth keeping,
    deviations, ADR candidates, gate result.
-6. **Suggest a commit** — default `chore(wip): <phase name>` (the
-   phase header carries a suggestion). The developer decides; run git
-   only if asked.
+6. **Suggest a commit** — a message that follows the project's
+   established commit discipline (the phase header carries a
+   suggestion). The developer decides; run git only if asked.
 7. **Pause.** The next phase starts on the next continuation cue.
 
 ## Delegating to executors (waves)
@@ -447,8 +447,9 @@ tasks template's example. Developer: *"continue"*.
    disjoint, otherwise serialize them through their matching load
    executors. Review and log each result, then update its checkbox.
 4. Run the Phase gate after the work is integrated and all results are
-   reviewed. Append the phase-checkpoint block; suggest
-   `chore(wip): itinerary collaborator domain model`; pause.
+   reviewed. Append the phase-checkpoint block; suggest a commit
+   message that follows the project's established commit discipline;
+   pause.
 
 ## Common failure modes
 

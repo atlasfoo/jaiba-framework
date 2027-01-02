@@ -92,8 +92,7 @@ Group tasks into phases by **architectural cohesion**, not
 chronology. Each phase:
 
 - Has a single nameable theme, declares `depends on:` prior phases,
-  and leaves the codebase reversible, buildable, and gate-passing —
-  a safe `chore(wip)` commit point.
+  and leaves the codebase reversible, buildable, and gate-passing.
 - Is the unit of human review and the unit of session recovery:
   the selected executive context is durable and multisession, so a fresh session
   resumes from the first phase with unchecked tasks.

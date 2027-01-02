@@ -81,10 +81,10 @@ The full procedure is `references/native-plan-client.md`.
   binding).
 - **Explicit handoff — `/conduct push` and `/conduct pull`.** Standalone
   Split-Horizon operations available in **any phase** (draft `spec`,
-  approved plan without `tasks`, `execute`, `validate`, `summarize`, or
-  while `handed-off`), bypassing the `handed-off` stop and independent of
-  `execute`'s `status: approved` + unchecked-tasks preconditions
-  (`## On-demand push / pull handoff`). Require `executive-capable: true`
+  approved plan without `tasks`, `execute`, `validate`, `summarize`),
+  independent of `execute`'s `status: approved` + unchecked-tasks
+  preconditions (`## On-demand push / pull handoff`). Only `pull` bypasses
+  the `handed-off` stop; `push` while `handed-off` is a `conflict`. Require `executive-capable: true`
   (built-in `filesystem` and `semantic-fact-store` fail closed with
   `missing-capability` and zero writes).
 
@@ -211,28 +211,31 @@ per worktree; extra plans park in
 `~/.jaiba/work/<repo-slug>-<sha12(R)>/contexts/<other-slug>/` (outside
 `.ai/work/`, even when active storage is `local-repo`; never merge
 multiple contexts into one `.ai/work/`). On-demand **`push`/`pull`**
-(`## On-demand push / pull handoff`, available in **any phase**, bypassing
-the `handed-off` stop; plain UTF-8 Markdown; requires
+(`## On-demand push / pull handoff`, available in **any phase**; only
+`pull` bypasses the `handed-off` stop; plain UTF-8 Markdown; requires
 `executive-capable: true`; `filesystem` and `semantic-fact-store` return
 `missing-capability` without writes) transfers one context using the
 resolved work-dir (`executive.work-dir` or `.ai/work/`):
 
-- **`push`** checks normalized SHA-256 hashes against the adapter's
+- **`push`** stops with `conflict` while `handed-off`, checks the adapter's
   handoff registry (e.g. `jaiba/work/registry`) and remote
-  `jaiba/work/<ctx>/*` (`conflict` on foreign change), publishes plain
+  `jaiba/work/<ctx>/*` hashes against this machine's
+  `executive.handoff-base` (`conflict` on foreign change), publishes plain
   UTF-8 Markdown verbatim (`title = topic_key` on Engram), verifies exact
   key existence (and full readback for approved `external` artifacts),
   records `{context-id, machine-id, pushed-at, objects: {<name>: <norm-sha256>}}`
-  in the registry, and sets `executive.handoff-state: handed-off`.
-  Resuming locally in any phase while `handed-off` without `/conduct pull`
+  in the registry, and sets `executive.handoff-state: handed-off` with the
+  new `executive.handoff-base`. Resuming locally in any phase while `handed-off` without `/conduct pull`
   (or remote closure / explicit reconciliation) stops with `conflict`.
 - **`pull`** reads the handoff registry (`jaiba/work/registry`; ask if
-  `>1` contexts), checks remote/local normalized SHA-256 hashes (`conflict`
-  on foreign/unmerged divergence), reads remote `jaiba/work/<ctx>/*`
+  `>1` contexts), checks remote hashes against the registry and local ones
+  against the registry or `executive.handoff-base` (`conflict` on
+  foreign/unmerged divergence), reads remote `jaiba/work/<ctx>/*`
   verbatim (verifying ownership, rejecting `truncated`, trimming adapter
   wrapper), hydrates the resolved local work-dir, **adopts `<ctx>` as
   `executive.context-id` into the `v2` binding**, and sets
-  `executive.handoff-state: active`. Remote closure in `summarize` also
+  `executive.handoff-state: active` with the pulled hashes as
+  `executive.handoff-base`. Remote closure in `summarize` also
   drops `<ctx>` from the registry and resets `executive.handoff-state` to
   `active`.
 
@@ -461,8 +464,25 @@ Single-context handoff, not a migration manifest or surface switch:
   single-writer access. Parameterized over the **resolved work-dir**
   (`executive.work-dir` for `local-traceless`, `.ai/work/` for
   `local-repo`).
+- **Baseline:** `executive.handoff-base: {context-id, objects: {<name>:
+  <norm-sha256>}}` in the `v2` binding holds the hashes of **this
+  machine's** last verified `push` or `pull`. The registry entry cannot
+  serve as baseline: the other machine replaces it on its own `push`, so
+  registry and remote would agree while this machine is stale. A base for
+  another `context-id`, or none (bindings written by 4.2.0), counts as no
+  baseline — never infer one from the registry. Without a baseline,
+  `push` or `pull` that cannot match remote or local hashes stops with
+  `conflict`, shows the hashes, and asks. Only if the developer confirms
+  that the current remote hashes are the last state this machine synced,
+  record those remote hashes as `handoff-base` without overwriting local
+  files. After that, `push` may publish local edits and `pull` may keep
+  them. If the developer does not confirm, leave files and binding
+  unchanged.
 - **`push` (`/conduct push`):**
-  1. Read every present artifact in the resolved local work-dir
+  1. If `executive.handoff-state: handed-off`, stop with `conflict` and
+     zero writes: another machine may have advanced this context. Route to
+     `/conduct pull`. Otherwise read every present artifact in the resolved
+     local work-dir
      (`{PRD.md,plan.md,tasks.md,walkthrough.md}` — draft or partial sets
      are valid; no `status: approved` or `tasks.md` required). Reject any
      payload over the adapter's operating cap (`limit-exceeded`) or
@@ -471,12 +491,14 @@ Single-context handoff, not a migration manifest or surface switch:
      `jaiba/work/registry`) and any existing remote `jaiba/work/<ctx>/*`
      objects via the adapter's exact-key lookup (verify trailer ownership,
      reject `truncated`, trim wrapper). Compute normalized SHA-256 per
-     object (`\n` EOL, outer-trimmed + single trailing LF). If any remote
-     hash differs from the last pushed/pulled hash in the registry (or a
-     remote object exists with unknown/foreign hash), stop with `conflict`
-     — never overwrite foreign changes.
+     object (`\n` EOL, outer-trimmed + single trailing LF). Every hash found remotely for `<ctx>`, in an object or in its registry
+     entry, must equal either `handoff-base` or the local payload about to
+     be written (an earlier `partial` push being retried). Anything else,
+     including a differing remote object without a baseline, stops with
+     `conflict` before the first write — never overwrite foreign changes.
   3. Write each present local object verbatim as plain UTF-8 Markdown to
-     `jaiba/work/<ctx>/{prd,plan,tasks,walkthrough}` (`jaiba_managed: true`,
+     `jaiba/work/<ctx>/{prd,plan,tasks,walkthrough}` (no added frontmatter:
+     ownership is the exact key, trailer and registry entry;
      `title = topic_key` on Engram, explicit `project`, ACK `project`
      checked). After each create, verify the exact key via exact-key
      lookup before updating the registry or `handoff-state` (catches
@@ -488,14 +510,23 @@ Single-context handoff, not a migration manifest or surface switch:
      rev/scope/count). Only after verified write + registry update,
      atomically update the `v2` binding (`.tmp.<pid>` + rename + exact
      readback per `resolution.md` §6) to `executive.handoff-state:
-     handed-off`. Any partial/unknown outcome stops with `partial` and
+     handed-off` and `executive.handoff-base` = the pushed hashes. Any
+     partial/unknown outcome stops with `partial` and
      leaves `handoff-state` unchanged until reconciled.
 - **`pull` (`/conduct pull`):**
   1. Bypasses the `handed-off` stop (all other preconditions above still
      apply). Exact-read the adapter's handoff registry
      (`jaiba/work/registry`; verify trailer, reject `truncated`, trim
-     wrapper). If empty or cleanly absent, report `not-found` and leave
-     the binding unchanged. If `>1` contexts exist and the developer did
+     wrapper). If empty or cleanly absent, or without the context asked for,
+     report `not-found` and leave the binding unchanged. When this machine
+     is `handed-off` on that missing context, it was probably closed
+     elsewhere: look for its `log-entry`, and only with the developer's
+     confirmation clear the local files that still match `handoff-base`,
+     drop the base and return to `active`. If there is no `handoff-base`,
+     leftover local files match nothing: do not return to `active` on
+     that confirmation alone. Stop and ask whether to discard those
+     files or keep them as a new local snapshot; return to `active`
+     only after that decision. If `>1` contexts exist and the developer did
      not name one, **ask** which `context-id` to pull — never guess or
      remain pinned to a freshly minted local `context-id`.
   2. Exact-read every remote `jaiba/work/<ctx>/*` object for the selected
@@ -505,17 +536,25 @@ Single-context handoff, not a migration manifest or surface switch:
   3. Check the resolved local work-dir (for `local-traceless`, target
      `~/.jaiba/work/<repo-slug>-<sha12(R)>/contexts/<ctx>/`; for
      `local-repo`, target `.ai/work/` and stop on conflicting files from
-     another context). If local files exist with normalized SHA-256
-     diverging from the last known registry hash, stop with `conflict`
-     and reconcile rather than overwriting local edits.
+     another context). An existing local file may be replaced only if its
+     normalized SHA-256 equals the registry hash (already current) or
+     `handoff-base` (unedited since this machine's last sync). Otherwise,
+     or when it differs and there is no baseline, stop with `conflict`:
+     show the difference, keep a copy outside the work-dir, and replace it
+     only on the developer's explicit decision. If the developer keeps
+     the local files, they may confirm that the current remote hashes
+     are this machine's last sync; then record those hashes as
+     `handoff-base` without replacing the local files. Without that
+     confirmation, leave the binding and files unchanged. After recording
+     that baseline, set `handoff-state: active` so local work can resume.
   4. Write the trimmed Markdown bodies verbatim into the resolved local
      work-dir and verify hashes match.
   5. Atomically update the `v2` binding (`.tmp.<pid>` + rename + exact
      readback per `resolution.md` §6): **adopt `<ctx>` as
      `executive.context-id`** (updating `executive.work-dir` when
-     `local-traceless`) and set `executive.handoff-state: active`. Retain
-     the registry entry as the hash baseline for the next `push` (remote
-     closure in `summarize` removes it).
+     `local-traceless`), set `executive.handoff-state: active` and set
+     `executive.handoff-base` = the pulled hashes. Keep the registry entry
+     (remote closure in `summarize` removes it).
 
 ## Delegation
 
@@ -663,11 +702,12 @@ the codebase actually shows:
 
 JAIBA does not prescribe a versioning strategy. Within this skill:
 
-- **At the end of every executed phase**, suggest `chore(wip): <phase
-  name>` and let the developer decide. No autonomous commits.
-- **At `summarize`**, propose a conventional-commit message inferred
-  from the work's nature — the natural squash target for the phase-wise
-  WIP commits.
+- **At the end of every executed phase**, suggest a commit message that
+  follows the project's established commit discipline, and let the
+  developer decide. No autonomous commits.
+- **At `summarize`**, suggest a commit message that follows the
+  project's established commit discipline, and let the developer
+  decide. No autonomous commits.
 - **If the developer asks you to run a git command — do it.** The
   no-autonomous-commits rule means "don't act unasked", not "refuse
   git".
@@ -707,8 +747,9 @@ JAIBA does not prescribe a versioning strategy. Within this skill:
   `jaiba/work/<ctx>/*` keys (delete or archived-pointer fallback), drops
   `<ctx>` from the adapter's handoff registry (`jaiba/work/registry`, or
   deletes the registry when empty), and atomically resets
-  `executive.handoff-state: active` in the `v2` binding (including when
-  closing a `handed-off` context remotely). `archive.sh` applies only to
+  `executive.handoff-state: active`, dropping `executive.handoff-base`, in
+  the `v2` binding (including when closing a `handed-off` context
+  remotely). `archive.sh` applies only to
   `filesystem` `local-repo` (`.ai/work/`). `/conduct push` and
   `/conduct pull` are available in any phase to hand off or resume a
   context (`## On-demand push / pull handoff`).
@@ -736,11 +777,12 @@ JAIBA does not prescribe a versioning strategy. Within this skill:
 - **Removing or rewriting a criterion after `status` leaves `draft`.**
   That edit fails `conflict`. Do not set `status` back to `draft` to
   force it through.
-- **Resuming a `handed-off` context locally without `/conduct pull`, or
-  calling `push`/`pull` when `executive-capable: false` or on built-in
+- **Resuming or `push`ing a `handed-off` context without `/conduct pull`, or calling `push`/`pull` when `executive-capable: false` or on built-in
   `filesystem`.** Both fail closed (`conflict` / `missing-capability`).
-  `/conduct push` and `/conduct pull` run in any phase (bypassing the
-  `handed-off` stop on `pull`).
+  `/conduct push` and `/conduct pull` run in any phase, but only `pull`
+  bypasses the `handed-off` stop. Comparing a `push` with the registry
+  instead of `executive.handoff-base` silently erases the other machine's
+  progress.
 - **Letting a bounded worktree worker (`executive.role: worker` or
   `/conduct execute T-NNN`) write `~/.jaiba/work/`, `.ai/work/`,
   `~/.jaiba/memory/bindings/` (incl. Level 3 auto-generation), or external

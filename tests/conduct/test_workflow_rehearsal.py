@@ -70,6 +70,7 @@ class HistoricalCapturedRehearsal(unittest.TestCase):
             'skills/conduct/references/validate-mode.md': 'ADR-014',
             'skills/conduct/assets/tasks-template.md': 'T-008',
             'skills/conduct/assets/plan-template.md': 'T-028',
+            'skills/conduct/assets/plan-summary-template.md': 'PR-28',
             'skills/conduct/scripts/archive.sh': 'PR-22',
             'skills/ask/SKILL.md': 'T-006',
             'skills/ask/references/handoff.md': 'ADR-017',
