@@ -55,9 +55,8 @@ created: <YYYY-MM-DD>
 >   host can resume at a phase or wave boundary using these hints
 >   without re-configuring or migrating memory.
 > - Phases are **multisession checkpoints**: architectural cohesion,
->   reversible/buildable at close, gate green, safe `chore(wip)`
->   commit point. A phase cannot start until `depends on:` phases are
->   fully checked.
+>   reversible/buildable at close, gate green. A phase cannot start
+>   until `depends on:` phases are fully checked.
 > - If TDD is enabled, every implementation task is preceded by a
 >   failing-test task in the same phase.
 
@@ -67,7 +66,7 @@ created: <YYYY-MM-DD>
 
 - **Depends on:** none
 - **Reversible:** yes
-- **Suggested commit:** `chore(wip): <short phase summary>`
+- **Suggested commit:** <message following the project's established commit discipline>
 
 - [ ] **T-001** — <task, concrete and imperative>
   `load: <high|medium|low>` · `depends-on: none` · `covers: <PREFIX>-NNN` · `affinity: <host[/model]>` *(omit when N = 1 or unconfigured)*
@@ -80,7 +79,7 @@ created: <YYYY-MM-DD>
 
 - **Depends on:** Phase 1
 - **Reversible:** yes
-- **Suggested commit:** `chore(wip): <short phase summary>`
+- **Suggested commit:** <message following the project's established commit discipline>
 
 - [ ] **T-003** — <task>
   `load: <high|medium|low>` · `depends-on: [T-002]` · `covers: —`
@@ -95,7 +94,7 @@ TDD-enabled worked example (delete when filling the template):
 ## Phase 1 — Domain model
 - **Depends on:** none
 - **Reversible:** yes
-- **Suggested commit:** `chore(wip): itinerary collaborator domain model`
+- **Suggested commit:** <message following the project's established commit discipline>
 
 - [ ] **T-001** — Write failing test for `ItineraryCollaborator` creation and role validation
   `load: medium` · `depends-on: none` · `covers: ITIN-001`

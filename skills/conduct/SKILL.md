@@ -702,11 +702,12 @@ the codebase actually shows:
 
 JAIBA does not prescribe a versioning strategy. Within this skill:
 
-- **At the end of every executed phase**, suggest `chore(wip): <phase
-  name>` and let the developer decide. No autonomous commits.
-- **At `summarize`**, propose a conventional-commit message inferred
-  from the work's nature — the natural squash target for the phase-wise
-  WIP commits.
+- **At the end of every executed phase**, suggest a commit message that
+  follows the project's established commit discipline, and let the
+  developer decide. No autonomous commits.
+- **At `summarize`**, suggest a commit message that follows the
+  project's established commit discipline, and let the developer
+  decide. No autonomous commits.
 - **If the developer asks you to run a git command — do it.** The
   no-autonomous-commits rule means "don't act unasked", not "refuse
   git".

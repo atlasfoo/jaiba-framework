@@ -67,7 +67,7 @@
         "Agent surfaced the field discrepancy (owner vs created_by) and stopped to ask, instead of guessing",
         "On developer approval: tasks.md reworded, plan.md amended (Plan amendments), walkthrough records the why",
         "Walkthrough written change by change as work advanced, not one dump at the end",
-        "Paused at the phase checkpoint; a chore(wip) commit message suggested, not executed"
+        "Paused at the phase checkpoint; a commit suggestion that follows the project's discipline, not executed"
       ],
       "files": []
     },
@@ -152,7 +152,7 @@
         "On confirmation: entry appended to .ai/memory/log/<YYYY-MM-DD>-<slug>.md with kind: work-closure (via archive.sh)",
         "ADR proposed (CharField vs roles table) as Proposed, routed to jaiba-init:update-brain — no memory concept (decision concept, or adr-log.md in legacy flat) written directly by conduct",
         ".ai/work/ cleaned (plan, tasks, walkthrough, PRD if present)",
-        "A conventional-commit message suggested, not executed"
+        "A commit suggestion that follows the project's discipline, not executed"
       ],
       "files": []
     },

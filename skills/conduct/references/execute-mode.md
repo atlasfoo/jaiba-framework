@@ -180,9 +180,9 @@ blocker**, recorded in the walkthrough; keep delegating unaffected tasks:
 5. **At the phase boundary, append the phase-checkpoint block**
    to the walkthrough: outcome in 3–6 lines, decisions worth keeping,
    deviations, ADR candidates, gate result.
-6. **Suggest a commit** — default `chore(wip): <phase name>` (the
-   phase header carries a suggestion). The developer decides; run git
-   only if asked.
+6. **Suggest a commit** — a message that follows the project's
+   established commit discipline (the phase header carries a
+   suggestion). The developer decides; run git only if asked.
 7. **Pause.** The next phase starts on the next continuation cue.
 
 ## Delegating to executors (waves)
@@ -447,8 +447,9 @@ tasks template's example. Developer: *"continue"*.
    disjoint, otherwise serialize them through their matching load
    executors. Review and log each result, then update its checkbox.
 4. Run the Phase gate after the work is integrated and all results are
-   reviewed. Append the phase-checkpoint block; suggest
-   `chore(wip): itinerary collaborator domain model`; pause.
+   reviewed. Append the phase-checkpoint block; suggest a commit
+   message that follows the project's established commit discipline;
+   pause.
 
 ## Common failure modes
 
