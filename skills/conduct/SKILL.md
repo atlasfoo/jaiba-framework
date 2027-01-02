@@ -470,7 +470,14 @@ Single-context handoff, not a migration manifest or surface switch:
   serve as baseline: the other machine replaces it on its own `push`, so
   registry and remote would agree while this machine is stale. A base for
   another `context-id`, or none (bindings written by 4.2.0), counts as no
-  baseline — never infer one from the registry.
+  baseline — never infer one from the registry. Without a baseline,
+  `push` or `pull` that cannot match remote or local hashes stops with
+  `conflict`, shows the hashes, and asks. Only if the developer confirms
+  that the current remote hashes are the last state this machine synced,
+  record those remote hashes as `handoff-base` without overwriting local
+  files. After that, `push` may publish local edits and `pull` may keep
+  them. If the developer does not confirm, leave files and binding
+  unchanged.
 - **`push` (`/conduct push`):**
   1. If `executive.handoff-state: handed-off`, stop with `conflict` and
      zero writes: another machine may have advanced this context. Route to
@@ -515,7 +522,11 @@ Single-context handoff, not a migration manifest or surface switch:
      is `handed-off` on that missing context, it was probably closed
      elsewhere: look for its `log-entry`, and only with the developer's
      confirmation clear the local files that still match `handoff-base`,
-     drop the base and return to `active`. If `>1` contexts exist and the developer did
+     drop the base and return to `active`. If there is no `handoff-base`,
+     leftover local files match nothing: do not return to `active` on
+     that confirmation alone. Stop and ask whether to discard those
+     files or keep them as a new local snapshot; return to `active`
+     only after that decision. If `>1` contexts exist and the developer did
      not name one, **ask** which `context-id` to pull — never guess or
      remain pinned to a freshly minted local `context-id`.
   2. Exact-read every remote `jaiba/work/<ctx>/*` object for the selected
@@ -530,7 +541,12 @@ Single-context handoff, not a migration manifest or surface switch:
      `handoff-base` (unedited since this machine's last sync). Otherwise,
      or when it differs and there is no baseline, stop with `conflict`:
      show the difference, keep a copy outside the work-dir, and replace it
-     only on the developer's explicit decision.
+     only on the developer's explicit decision. If the developer keeps
+     the local files, they may confirm that the current remote hashes
+     are this machine's last sync; then record those hashes as
+     `handoff-base` without replacing the local files. Without that
+     confirmation, leave the binding and files unchanged. After recording
+     that baseline, set `handoff-state: active` so local work can resume.
   4. Write the trimmed Markdown bodies verbatim into the resolved local
      work-dir and verify hashes match.
   5. Atomically update the `v2` binding (`.tmp.<pid>` + rename + exact

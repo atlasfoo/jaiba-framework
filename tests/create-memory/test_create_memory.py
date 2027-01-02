@@ -230,6 +230,10 @@ class TestSplitHorizon(unittest.TestCase):
         self.assertEqual(stale["expected"], "conflict")
         self.assertFalse(stale["expected_write"])
         self.assertEqual(cases["round-trip-pull"]["expected_handoff_state"], "active")
+        upgrade = cases["upgrade-without-handoff-base"]
+        self.assertIn("conflict", upgrade["expected"])
+        self.assertFalse(upgrade["expected_write"])
+        self.assertIn("registry", upgrade["baseline"])
         sem = cases["push-semantic-fact-store"]
         self.assertEqual(sem["expected"], "missing-capability")
         self.assertFalse(sem["expected_write"])

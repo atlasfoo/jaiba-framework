@@ -50,7 +50,7 @@ provenance:
 ## Checks Before Writing
 
 - `filesystem`: use the §6 defaults (`built-in`, namespace `filesystem`, `local-repo`, `.ai/work`) and omit `backend`.
-- `executive-capable: false` adapters allow only `local-traceless` or `local-repo`. On `executive-capable: true` adapters, `push`/`pull` uses the resolved work-dir (`executive.work-dir` or `.ai/work/`), compares hashes against `handoff-base`, refuses `push` while `handed-off`, adopts `context-id` on `pull`, and on remote closure resets `handoff-state: active` and drops `handoff-base`.
+- `executive-capable: false` adapters allow only `local-traceless` or `local-repo`. On `executive-capable: true` adapters, `push`/`pull` uses the resolved work-dir (`executive.work-dir` or `.ai/work/`), compares hashes against `handoff-base`, refuses `push` while `handed-off`, adopts `context-id` on `pull`, and on remote closure resets `handoff-state: active` and drops `handoff-base`. A missing `handoff-base` is never inferred from the registry.
 - Verify `backend.project` against resolved project + session-start ACK (mismatch = `conflict`).
 - Never store secrets, raw remote URLs, payloads, `conformance-status`, `active-procedure-reference`, `procedure-provenance`, or install paths.
 - Write atomically (`.tmp.<pid>` + rename) and verify by exact readback. Never overwrite a malformed or mismatched binding; a `1.x` contract is `unsupported-version`.

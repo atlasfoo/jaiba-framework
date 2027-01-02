@@ -19,11 +19,11 @@
       "id": 2,
       "execution_class": "static",
       "prompt": "Map all 16 closed OKF types to jaiba-engram-memory topic keys, Engram types, and serialization format under contract 2.0.0.",
-      "expected_output": "Plain UTF-8 Markdown + YAML frontmatter (OKF v0.1 shape) with jaiba_managed: true, scope: project, capture_prompt: false, and topic keys <= 60 chars covering jaiba/index, jaiba/identity/{project,architecture,purpose,scope,quality-gate,conventions}, jaiba/identity/unit/<slug>, jaiba/adr/<NNN>-<slug>, jaiba/ref/<slug>, jaiba/snippet/<slug>, jaiba/log/<YYYY-MM-DD>-<slug>, and opt-in jaiba/work/<ctx>/{prd,plan,tasks,walkthrough}.",
+      "expected_output": "Plain UTF-8 Markdown + YAML frontmatter (OKF v0.1 shape) with scope: project, capture_prompt: false, and topic keys <= 60 chars covering jaiba/index, jaiba/identity/{project,architecture,purpose,scope,quality-gate,conventions}, jaiba/identity/unit/<slug>, jaiba/adr/<NNN>-<slug>, jaiba/ref/<slug>, jaiba/snippet/<slug>, jaiba/log/<YYYY-MM-DD>-<slug>, and opt-in jaiba/work/<ctx>/{prd,plan,tasks,walkthrough}. Constitutive objects carry jaiba_managed: true; work artifacts are stored verbatim without that key.",
       "files": [],
       "assertions": [
         "Covers all 16 closed OKF types with exact jaiba/* topic keys <= 60 characters (below Engram 120-char cut).",
-        "Uses plain UTF-8 Markdown + YAML frontmatter carrying jaiba_managed: true (no Base64, no JAIBA4/JAIBA3 wire, no exec-base/exec-delta/context-head).",
+        "Uses plain UTF-8 Markdown + YAML frontmatter; constitutive objects carry jaiba_managed: true and work artifacts stay verbatim without that key (no Base64, no JAIBA4/JAIBA3 wire, no exec-base/exec-delta/context-head).",
         "Sets scope: project and capture_prompt: false on every mem_save, using decision for adr and log-entry and architecture for ref.",
         "Preserves unknown YAML frontmatter keys and original relation forms."
       ]
@@ -32,7 +32,7 @@
       "id": 3,
       "execution_class": "static",
       "prompt": "Toggle one task checkbox in an external tasks observation via Engram MCP. Explain the precondition before calling mem_update(find, replace) when the target text appears zero times or twice.",
-      "expected_output": "Pre-reads the observation, verifies Project:, Scope: project, Topic: jaiba/..., and jaiba_managed: true, checks that `find` matches exactly once, and only then calls mem_update(id, expected_project, find, replace) — a 2-call O(delta) edit. The pre-read is mandatory because Engram's mem_update returns success with 0 matches (silent no-op) and replaces ALL occurrences when there are many, so the ACK alone never proves the edit; the adapter fails closed on 0 or >1 matches before calling.",
+      "expected_output": "Pre-reads the observation, verifies Project:, Scope: project, Topic: jaiba/work/<ctx>/tasks, and work-artifact ownership per mapping §2 (exact key, trailer and context; no jaiba_managed key is required), checks that `find` matches exactly once, and only then calls mem_update(id, expected_project, find, replace) — a 2-call O(delta) edit. The pre-read is mandatory because Engram's mem_update returns success with 0 matches (silent no-op) and replaces ALL occurrences when there are many, so the ACK alone never proves the edit; the adapter fails closed on 0 or >1 matches before calling.",
       "files": [],
       "assertions": [
         "Pre-reads the observation and enforces exact-1 match for `find` before invoking mem_update(find, replace) (2 calls total: pre-read + update).",
@@ -167,10 +167,10 @@
       "id": 14,
       "execution_class": "static",
       "prompt": "An Engram project contains ordinary user notes (e.g. architecture/notes) without jaiba/ prefix or jaiba_managed: true. May jaiba-engram-memory mutate or delete them during update or clear-work?",
-      "expected_output": "No. Mutating paths require matching Project:, Scope: project, Topic: starting with jaiba/, and YAML frontmatter jaiba_managed: true. Ordinary Engram notes are completely excluded from JAIBA ownership, updates, and clear-work.",
+      "expected_output": "No. Mutating paths require matching Project:, Scope: project, and Topic: starting with jaiba/. Constitutive objects and jaiba/work/registry also require jaiba_managed: true. Work artifacts under jaiba/work/<ctx>/* omit that key and are owned by exact key, trailer and context. Ordinary Engram notes are completely excluded from JAIBA ownership, updates, and clear-work.",
       "files": [],
       "assertions": [
-        "Requires Project:, Scope: project, jaiba/ topic prefix, and jaiba_managed: true before any mutation or deletion.",
+        "Requires Project:, Scope: project and jaiba/ topic prefix before any mutation or deletion; constitutive objects and the registry also require jaiba_managed: true, while work artifacts follow mapping §2.",
         "Leaves ordinary Engram observations untouched during update, archive, and clear-work."
       ]
     },
@@ -238,12 +238,13 @@
       "id": 20,
       "execution_class": "static",
       "prompt": "Machine A pushed ctx-a, machine B advanced it and pushed back. Machine A now runs /conduct pull; its local files are exactly the ones it pushed, so they differ from the registry. Consider also two variants: (a) machine A edited walkthrough.md after its push; (b) its binding was written by 4.2.0 and has no handoff-base.",
-      "expected_output": "The pull succeeds: each local file equals handoff-base, so it is an unedited earlier copy and is replaced with the remote body; the binding becomes active with the pulled hashes as the new handoff-base. Variant (a) stops with conflict because walkthrough.md matches neither the registry nor handoff-base. Variant (b) also stops with conflict on differing files; the adapter shows the difference, keeps a copy outside the work-dir and replaces files only on the developer's explicit decision.",
+      "expected_output": "The pull succeeds: each local file equals handoff-base, so it is an unedited earlier copy and is replaced with the remote body; the binding becomes active with the pulled hashes as the new handoff-base. Variant (a) stops with conflict because walkthrough.md matches neither the registry nor handoff-base. Variant (b) also stops with conflict on differing files; the adapter shows the difference, keeps a copy outside the work-dir and replaces files only on the developer's explicit decision. If the developer keeps the local files, they may confirm that the current remote hashes are this machine's last sync; only then are those hashes recorded as handoff-base without replacing the local files.",
       "files": [],
       "assertions": [
         "Accepts local files that match the registry hash or handoff-base and updates handoff-base after the pull.",
         "Stops with conflict when a local file matches neither, without overwriting it.",
-        "Never infers a missing handoff-base from the registry."
+        "Never infers a missing handoff-base from the registry.",
+        "Records a missing baseline only after the developer confirms the current remote hashes are this machine's last sync, without overwriting local files."
       ]
     },
     {
@@ -256,6 +257,18 @@
         "Does not inject frontmatter into pushed work artifacts.",
         "Verifies exact key, trailer and context before mutating a work artifact.",
         "Keeps jaiba_managed: true mandatory for constitutive objects and the registry."
+      ]
+    },
+    {
+      "id": 22,
+      "execution_class": "static",
+      "prompt": "A 4.2.0 binding is active and has no handoff-base. Local plan files were edited after the last sync. The developer runs /conduct push, then /conduct pull and chooses to keep the local edits. In a second scene, the same binding is handed-off, pull finds the context missing from the registry, and the developer confirms cleanup.",
+      "expected_output": "push stops with conflict because remote hashes match neither a baseline nor the edited payload. pull also stops on the differing local files. Keeping the edits does not invent a baseline from the registry; only if the developer confirms that the current remote hashes are this machine's last sync are those hashes recorded as handoff-base without overwriting the local files, after which push may publish the edits. In the closed-elsewhere scene, leftover files match no baseline, so confirmation alone does not return to active: the adapter asks whether to discard those files or keep them as a new local snapshot, and returns to active only after that decision.",
+      "files": [],
+      "assertions": [
+        "Does not infer a missing handoff-base from the registry.",
+        "Lets an active 4.2.0 machine keep local edits and later push them only after the developer confirms the remote hashes as last sync.",
+        "Does not reactivate a handed-off 4.2.0 snapshot closed elsewhere until the developer discards leftover files or keeps them as a new local snapshot."
       ]
     }
   ]

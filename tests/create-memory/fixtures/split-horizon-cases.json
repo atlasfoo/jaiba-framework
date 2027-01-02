@@ -61,6 +61,14 @@
       "baseline": "executive.handoff-base"
     },
     {
+      "id": "upgrade-without-handoff-base",
+      "archetype": "observation-store",
+      "steps": ["4.2.0 active binding with no handoff-base", "local files edited after last sync", "push", "pull and keep local edits"],
+      "expected": "conflict until the developer confirms current remote hashes as this machine's last sync",
+      "expected_write": false,
+      "baseline": "never inferred from the registry"
+    },
+    {
       "id": "push-semantic-fact-store",
       "archetype": "semantic-fact-store",
       "executive_capable": false,

@@ -79,3 +79,4 @@ provenance:
   (`conflict` on foreign change), `pull` adopts the registry `context-id`, and
   remote closure resets `handoff-state` to `active` and drops `handoff-base`.
   `handoff-state: handed-off` blocks local writes and `push` until `pull`.
+  A missing `handoff-base` is never inferred from the registry.

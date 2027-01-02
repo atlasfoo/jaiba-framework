@@ -934,6 +934,23 @@
         "In the closed-elsewhere variant, reports not-found, looks for the log-entry, and only with confirmation clears local files that still match handoff-base, drops the base and returns to active"
       ],
       "files": []
+    },
+    {
+      "id": 48,
+      "name": "upgrade-without-handoff-base",
+      "phase_under_test": "push / pull (handoff, any phase)",
+      "prompt": "/conduct push",
+      "context": {
+        "binding": "v2 written by 4.2.0, external observation-store, executive-capable: true, local-traceless, handoff-state: active, no handoff-base",
+        "local_state": "plan files edited after the last sync",
+        "follow_up": "The developer then runs /conduct pull and keeps the local edits; in a variant the binding is handed-off and pull finds the context missing from the registry"
+      },
+      "expected_output": [
+        "Stops push with conflict because remote hashes match neither a baseline nor the edited payload, and does not infer a baseline from the registry",
+        "On pull, stops on the differing local files; keeping those edits records handoff-base only after the developer confirms the current remote hashes are this machine's last sync, without overwriting the local files",
+        "In the closed-elsewhere variant, does not return to active on cleanup confirmation alone; asks whether to discard leftover files or keep them as a new local snapshot"
+      ],
+      "files": []
     }
   ]
 }
