@@ -57,7 +57,7 @@
       "id": 5,
       "execution_class": "static",
       "prompt": "Two git worktrees share the same repository bound to jaiba-engram-memory. Where does executive state live by default, and how do push and pull behave?",
-      "expected_output": "Default executive.storage is local-traceless under ~/.jaiba/work/<repo-slug>-<sha12(R)>/contexts/<ctx>/ with zero repo files; distinct worktrees keep separate bindings/contexts while sharing unified constitutive jaiba/* memory. push compares normalized SHA-256 hashes against jaiba/work/registry and remote objects (conflict on foreign change), writes plain Markdown (title = topic_key), verifies exact keys, registers {context-id, machine-id, pushed-at, objects} in jaiba/work/registry, and sets handoff-state: handed-off. pull reads jaiba/work/registry, checks hashes (conflict on divergence), hydrates verbatim, adopts context-id into the binding, and sets active.",
+      "expected_output": "Default executive.storage is local-traceless under ~/.jaiba/work/<repo-slug>-<sha12(R)>/contexts/<ctx>/ with zero repo files; distinct worktrees keep separate bindings/contexts while sharing unified constitutive jaiba/* memory. push is a conflict while handed-off and otherwise compares the normalized SHA-256 of the registry entry and remote objects with the binding handoff-base (conflict on foreign change), writes plain Markdown (title = topic_key), verifies exact keys, registers {context-id, machine-id, pushed-at, objects} in jaiba/work/registry, and sets handoff-state: handed-off. pull reads jaiba/work/registry, checks remote hashes against the registry and local hashes against the registry or handoff-base (conflict on divergence), hydrates verbatim, adopts context-id into the binding, sets active, and stores the synced hashes as handoff-base.",
       "files": [],
       "assertions": [
         "Defaults observation-store executive.storage to local-traceless at ~/.jaiba/work/<repo-slug>-<sha12(R)>/contexts/<ctx>/ with zero repo files.",
@@ -220,6 +220,42 @@
         "Sets title equal to the full topic_key on every mem_save.",
         "Verifies the exact topic_key exists after create before updating jaiba/index or handoff-state.",
         "Notes Engram 3.9.0 silently dedupes identical content+title+type across different topic_keys under a success ACK."
+      ]
+    },
+    {
+      "id": 19,
+      "execution_class": "static",
+      "prompt": "Machine A pushed context ctx-a and is handed-off. Machine B pulled it, completed two tasks and pushed again. The developer, back on machine A, runs /conduct push. The registry hash and the remote object hash agree with each other. What happens?",
+      "expected_output": "push stops with conflict and writes nothing, because machine A is handed-off. Registry and remote agreeing proves nothing: machine B rewrote both. The adapter routes to /conduct pull. Even if handoff-state were active, the remote hashes match neither machine A's handoff-base nor its local payload, so push would still be a conflict.",
+      "files": [],
+      "assertions": [
+        "Refuses push with conflict and zero writes while handoff-state is handed-off, and routes to pull.",
+        "Uses the binding's executive.handoff-base as the baseline, never the shared registry alone.",
+        "Does not overwrite the progress machine B pushed."
+      ]
+    },
+    {
+      "id": 20,
+      "execution_class": "static",
+      "prompt": "Machine A pushed ctx-a, machine B advanced it and pushed back. Machine A now runs /conduct pull; its local files are exactly the ones it pushed, so they differ from the registry. Consider also two variants: (a) machine A edited walkthrough.md after its push; (b) its binding was written by 4.2.0 and has no handoff-base.",
+      "expected_output": "The pull succeeds: each local file equals handoff-base, so it is an unedited earlier copy and is replaced with the remote body; the binding becomes active with the pulled hashes as the new handoff-base. Variant (a) stops with conflict because walkthrough.md matches neither the registry nor handoff-base. Variant (b) also stops with conflict on differing files; the adapter shows the difference, keeps a copy outside the work-dir and replaces files only on the developer's explicit decision.",
+      "files": [],
+      "assertions": [
+        "Accepts local files that match the registry hash or handoff-base and updates handoff-base after the pull.",
+        "Stops with conflict when a local file matches neither, without overwriting it.",
+        "Never infers a missing handoff-base from the registry."
+      ]
+    },
+    {
+      "id": 21,
+      "execution_class": "static",
+      "prompt": "Plan and tasks files created from the conduct templates have no jaiba_managed key. How does push store them, and how is ownership verified before a later push or clear-work changes them?",
+      "expected_output": "They are stored verbatim, without adding jaiba_managed, so that pull restores them unchanged and hashes stay comparable. Ownership is the exact jaiba/work/<ctx>/* topic key, the trailer (Project:, Scope: project, Topic:) and <ctx> in the registry, handoff-base or the binding's context-id. Every other managed object still requires jaiba_managed: true.",
+      "files": [],
+      "assertions": [
+        "Does not inject frontmatter into pushed work artifacts.",
+        "Verifies exact key, trailer and context before mutating a work artifact.",
+        "Keeps jaiba_managed: true mandatory for constitutive objects and the registry."
       ]
     }
   ]

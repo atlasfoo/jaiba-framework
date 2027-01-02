@@ -57,7 +57,7 @@ Independent `context-id` per `R`; extra plans park in `~/.jaiba/work/<repo-slug>
 - `contract`: `{id: jaiba-memory-surface, version: "2.0.0"}` · `backend`: `{project}`
 - `surface`: `{adapter-id, adapter-version, category: memory-surface, namespace, registry-locator, confirmed-candidate-ids}`
 - `project`: `{project-id, identity, alias-id?}`
-- `executive`: `{storage: local-traceless|local-repo|external, context-id, work-dir?, context-locator?, handoff-state: active|handed-off, role?}`
+- `executive`: `{storage: local-traceless|local-repo|external, context-id, work-dir?, context-locator?, handoff-state: active|handed-off, handoff-base?, role?}`; `handoff-base: {context-id, objects: {<name>: <norm-sha256>}}` = this machine's last verified `push`/`pull`
 - Meta: `last-verified-{by,at}`, `created-at`, `machine-id`, `provenance.{consolidated-from, chosen-legacy-locator?}`
 
 **`filesystem` defaults:** `adapter-id: "filesystem"`, `adapter-version: "built-in"`, `namespace: "filesystem"`, `registry-locator: ".ai/memory/index.md"`, `project-id: "<host>/<path>"`|`fs-<sha16(R)>`, `storage: local-repo`, `context-id: "ctx-<sha16(R)>"`, `context-locator: ".ai/work"`, `handoff-state: active`.

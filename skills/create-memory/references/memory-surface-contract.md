@@ -41,7 +41,7 @@ Never infer from names. `external`/`push`/`pull` with `executive-capable: false`
 
 Per-worktree `R`: separate bindings/`contexts/<ctx>/`, shared constitutive memory. One active `context-id`; extra plans park in `~/.jaiba/work/<repo-slug>-<sha12(R)>/contexts/<other-slug>/` (outside `.ai/work/`).
 
-- **`push`/`pull`** (`executive-capable: true`, plain Markdown, any `conduct` phase, resolved work-dir): `push` checks hashes vs `jaiba/work/registry`/remote (`conflict` on foreign change), writes `jaiba/work/<ctx>/*`, logs `{context-id, machine-id, pushed-at, objects: {<name>: <norm-sha256>}}` in registry, sets `handoff-state: handed-off` (local resume=`conflict`). `pull` checks hashes (`conflict` on divergence), hydrates verbatim, adopts `context-id` into binding, sets `active`. Remote closure resets `handoff-state: active`.
+- **`push`/`pull`** (`executive-capable: true`, plain Markdown, any `conduct` phase, resolved work-dir): `push` is a `conflict` while `handed-off`; checks remote + `jaiba/work/registry` hashes vs the binding's `handoff-base` (this machine's last sync; `conflict` on foreign change), writes verbatim `jaiba/work/<ctx>/*`, logs `{context-id, machine-id, pushed-at, objects: {<name>: <norm-sha256>}}` in registry, sets `handoff-state: handed-off` + new `handoff-base` (local resume=`conflict`). `pull` checks remote vs registry and local vs registry or `handoff-base` (`conflict` on divergence), hydrates verbatim, adopts `context-id` into binding, sets `active` + new `handoff-base`. Remote closure resets `handoff-state: active`, drops `handoff-base`.
 - **Shareability:** traceless gives no cross-machine sync (constitutive is backend-dependent); `~/.jaiba/work/` stays local until `push`.
 
 ## 6. Catalogue, Reads, FTS5

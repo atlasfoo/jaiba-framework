@@ -115,8 +115,8 @@ Never retry a blind upsert when a write outcome is unknown.
 they are **not** restricted to `execute` and do **not** require
 `status: approved`, `tasks`, or unchecked tasks. Follow that canonical
 procedure (parameterized over resolved work-dir `executive.work-dir` or
-`.ai/work/`, hash-checked via the adapter's handoff registry such as
-`jaiba/work/registry` with `conflict` on foreign changes, `title =
+`.ai/work/`, hash-checked against the binding's `executive.handoff-base`
+with `conflict` on foreign changes or on `push` while `handed-off`, `title =
 topic_key` + exact-key verify before registry/`handoff-state` updates on
 Engram, adopting `context-id` into the `v2` binding on `pull`, and
 returning `missing-capability` with zero writes on `filesystem` or

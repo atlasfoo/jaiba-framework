@@ -131,8 +131,9 @@ constitutive editing is authorized beyond append-log.
      handoff registry (`jaiba/work/registry`, or delete the registry if
      empty) with readback verification, and atomically update the `v2`
      binding (`.tmp.<pid>` + rename + exact readback per `resolution.md`
-     §6) to `executive.handoff-state: active` (including when closing a
-     `handed-off` context remotely). If cleanup is `partial` or fails
+     §6) to `executive.handoff-state: active` without
+     `executive.handoff-base` (including when closing a `handed-off`
+     context remotely). If cleanup is `partial` or fails
      verification, leave `executive.handoff-state` unchanged and report
      the pending residuals.
 7. **Report and hand off.** Give the verified log's recoverable address,

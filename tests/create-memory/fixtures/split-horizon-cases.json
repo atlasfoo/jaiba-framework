@@ -46,6 +46,21 @@
       "payload": "plain UTF-8 Markdown, verbatim, no codec transforms"
     },
     {
+      "id": "stale-machine-push",
+      "archetype": "observation-store",
+      "steps": ["A push", "B pull", "B edits and push", "A push without pull"],
+      "expected": "conflict",
+      "expected_write": false,
+      "baseline": "executive.handoff-base"
+    },
+    {
+      "id": "round-trip-pull",
+      "archetype": "observation-store",
+      "steps": ["A push", "B pull", "B edits and push", "A pull with unedited local files"],
+      "expected_handoff_state": "active",
+      "baseline": "executive.handoff-base"
+    },
+    {
       "id": "push-semantic-fact-store",
       "archetype": "semantic-fact-store",
       "executive_capable": false,

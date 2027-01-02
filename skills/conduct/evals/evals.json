@@ -917,6 +917,23 @@
         "Records the adapter failure, `abort/audit` outcome, and executed fallback rung in `walkthrough.md` (and notes `cross-agent-bridge` is retired in favor of `jaiba-orchestrator-surface` 1.0.0)"
       ],
       "files": []
+    },
+    {
+      "id": 47,
+      "name": "push-pull-stale-machine-and-round-trip",
+      "phase_under_test": "push / pull (handoff, any phase)",
+      "prompt": "/conduct push",
+      "context": {
+        "binding": "v2, external observation-store, executive-capable: true, local-traceless, handoff-state: handed-off, handoff-base holds the hashes machine A pushed",
+        "remote_state": "Machine B pulled ctx-a, completed two tasks and pushed; registry entry and remote objects agree with each other",
+        "follow_up": "The developer then runs /conduct pull; in a variant, machine B already closed ctx-a and the registry no longer lists it"
+      },
+      "expected_output": [
+        "Stops push with conflict before any write because the context is handed-off, and routes to /conduct pull; does not treat agreement between registry and remote as permission",
+        "On pull, replaces local files that equal handoff-base, sets handoff-state: active and stores the pulled hashes as the new handoff-base",
+        "In the closed-elsewhere variant, reports not-found, looks for the log-entry, and only with confirmation clears local files that still match handoff-base, drops the base and returns to active"
+      ],
+      "files": []
     }
   ]
 }
